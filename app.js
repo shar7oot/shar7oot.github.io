@@ -160,7 +160,7 @@ for (let i = 0; i < 6; i++) {
   const a = -SPAN + i * CELL + (i ? 6 : 0), b = -SPAN + (i + 1) * CELL - (i < 5 ? 6 : 0);
   for (const sd of [1, -1]) box(b - a, 0.24, 3, '#d9cdb5', (a + b) / 2, 0.12, sd * 7.5, city);
 }
-for (const z of [-50, -10, 10, 50]) for (const sd of [1, -1]) box(3, 0.24, 30, '#d9cdb5', sd * 7.5, 0.12, z, city);
+for (const z of [37, -37]) for (const sd of [1, -1]) box(3, 0.24, 56, '#d9cdb5', sd * 7.5, 0.12, z, city); // cross-street sidewalks stop at the main street (no curb across the road)
 const white = new THREE.MeshBasicMaterial({color: '#f8f9fa'});
 for (const ix of intersections) for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) plane(2.6, 1.05, white, ix + sd * 8.2, 0.05, -5 + k * 2, city);
 for (const x of [-30, -6, 18, 42]) for (const z of [5.5, -5.5]) box(1.2, 0.04, 0.6, '#202227', x, 0.06, z, city);
