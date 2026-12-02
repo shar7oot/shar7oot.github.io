@@ -230,6 +230,32 @@ SHOPS.forEach((sh) => {
   box(9.4, 2.5, 0.16, '#ffffff', 0, 4.75, 0.25, g);
   plane(9.2, 2.3, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, sh.bg, [{text: title, y: 132, color: '#fff', font: `900 ${title.length > 10 ? 110 : 150}px ${FONT}`}])}), 0, 4.75, 0.34, g, 0);
 });
+// repair workshop (محلات ثانية: the entry that starts with «ورشة») with a tow truck (سطحة) in front
+const WS = {x: 38, bg: '#e8590c'};
+const wsOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('ورشة'));
+if (wsOwner) {
+  const g = new THREE.Group(); g.position.set(WS.x, 0, -8); city.add(g);
+  box(15.6, 3.3, 0.1, '#2a2d34', 0, 1.65, 0.06, g);
+  const door = canvasTex(128, 128, (c) => { c.fillStyle = '#adb5bd'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#868e96'; for (let y = 0; y < 128; y += 12) c.fillRect(0, y, 128, 3); });
+  for (const x of [-3.9, 3.9]) { const m = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.9, 0.05), toon({map: door})); m.position.set(x, 1.45, 0.13); g.add(m); }
+  box(0.5, 3.3, 0.2, '#2a2d34', 0, 1.65, 0.18, g);
+  for (const x of [-7.2, 7.2]) box(0.3, 0.3, 4.2, '#fcc419', x, 0.15, 2.3, g); // yellow bollards marking the bay
+  const t2 = `${wsOwner.n}`;
+  box(10.4, 2.9, 0.16, '#ffffff', 0, 4.95, 0.25, g);
+  plane(10.2, 2.7, new THREE.MeshBasicMaterial({map: textBoard(1024, 272, WS.bg, [
+    {text: '🔧 ' + t2, y: 108, color: '#fff', font: `900 ${t2.length > 10 ? 104 : 128}px ${FONT}`},
+    {text: wsOwner.h, y: 220, color: '#fff3bf', font: `700 52px Arial, sans-serif`, dir: 'ltr'},
+  ])}), 0, 4.95, 0.34, g, 0);
+  // سطحة: cab + chassis + flatbed carrying a broken-down car, parked at the curb in front
+  const t = new THREE.Group(); t.position.set(WS.x - 1, 0, -3.4); t.rotation.y = Math.PI; city.add(t);
+  box(2.4, 2.2, 2.3, '#f08c00', 4.2, 1.6, 0, t); box(0.08, 0.9, 1.9, '#2b3442', 5.42, 2.05, 0, t); // cab + windscreen
+  box(2.5, 0.12, 2.0, '#2b3442', 4.2, 2.75, 0, t); box(0.3, 0.2, 1.2, '#fa5252', 4.2, 2.88, 0, t); // roof + beacon
+  box(9.4, 0.45, 1.6, '#343a40', 0.6, 0.75, 0, t); // chassis
+  const bed = new THREE.Group(); bed.position.set(-0.6, 1.25, 0); bed.rotation.z = 0.04; t.add(bed);
+  box(7.4, 0.22, 2.4, '#e9ecef', 0, 0, 0, bed); for (const z of [1.2, -1.2]) box(7.4, 0.3, 0.08, '#fd7e14', 0, 0.1, z, bed);
+  const wreck = carMesh('#4dabf7'); wreck.scale.setScalar(0.92); wreck.position.set(-0.2, 0.1, 0); bed.add(wreck);
+  for (const x of [4.3, 0.2, -2.4]) for (const z of [1.05, -1.05]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 12), tm('#1d1f24')); w.rotation.x = Math.PI / 2; w.position.set(x, 0.5, z); t.add(w); }
+}
 // lamps, signal, street sign
 for (const x of [-150, -134, -96, -80, -40, -24, 24, 40, 80, 96, 134, 150]) for (const z of [6.7, -6.7]) {
   const g = new THREE.Group(); g.position.set(x, 0, z); city.add(g);
@@ -276,14 +302,14 @@ const pick = (r) => {
   picked = r; hint.style.opacity = 0;
   const b = r.b, h = b.f * FH;
   const R = Math.max(b.w, b.d) * 0.75;
-  ring.position.set(b.x, h + 0.4, b.z); ring.scale.setScalar(R); ring.visible = true;
+  ring.position.set(b.x, r.up ? 0.3 : h + 0.4, r.up ? b.z + 4 : b.z); ring.scale.setScalar(R); ring.visible = true;
   const sub = (txt, ar) => { tagH.textContent = txt; tagH.style.direction = ar ? 'rtl' : 'ltr'; tagH.style.fontFamily = ar ? FONT : ''; };
   if (r.kind === 'فاضي') { tagN.textContent = '🏗️ بيت فاضي'; sub('علّق باسمك على آخر مقطع ويصير لك!', true); }
   else if (r.kind === 'شارع') { tagN.textContent = `🛣️ ${r.n}`; sub(r.note, true); }
   else if (r.kind === 'محل') { tagN.textContent = `${r.icon} ${r.n}`; r.owner ? sub(r.owner.h || r.owner.n, !r.owner.h) : sub('اللوحة فاضية، علّق باسمك عشان نكتبه عليها!', true); }
   else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; sub(r.h || '', false); }
   if (r.front) { // shops and street signs: look at them from the street
-    flyTo(new THREE.Vector3(b.x - 4, h + 5, b.z + r.front), new THREE.Vector3(b.x, h * 0.85, b.z));
+    flyTo(new THREE.Vector3(b.x - 4, h + (r.up ?? 5), b.z + r.front), new THREE.Vector3(b.x, h * (r.up ? 0.5 : 0.85), b.z + (r.up ? 2 : 0)));
   } else {
     const dist = 34 + R * 1.6;
     flyTo(new THREE.Vector3(b.x - dist * 0.35, h + dist * 0.75, b.z + dist * 0.85), new THREE.Vector3(b.x, h * 0.6, b.z));
@@ -297,6 +323,7 @@ const shopItems = SHOPS.map((sh) => {
   const owner = (data.shops[sh.key] ?? [])[0];
   return {n: owner ? `${sh.word} ${owner.n}` : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
 });
+if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 16, d: 3, f: 1.5}, front: 24, up: 13});
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' ? r.icon : '🏠';
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
