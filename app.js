@@ -277,13 +277,28 @@ const pick = (r) => {
   const b = r.b, h = b.f * FH;
   const R = Math.max(b.w, b.d) * 0.75;
   ring.position.set(b.x, h + 0.4, b.z); ring.scale.setScalar(R); ring.visible = true;
-  if (r.kind === 'فاضي') { tagN.textContent = '🏗️ بيت فاضي'; tagH.textContent = 'علّق باسمك على آخر مقطع ويصير لك!'; tagH.style.direction = 'rtl'; tagH.style.fontFamily = FONT; }
-  else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; tagH.textContent = r.h || ''; tagH.style.direction = 'ltr'; tagH.style.fontFamily = ''; }
-  const dist = 34 + R * 1.6;
-  flyTo(new THREE.Vector3(b.x - dist * 0.35, h + dist * 0.75, b.z + dist * 0.85), new THREE.Vector3(b.x, h * 0.6, b.z));
+  const sub = (txt, ar) => { tagH.textContent = txt; tagH.style.direction = ar ? 'rtl' : 'ltr'; tagH.style.fontFamily = ar ? FONT : ''; };
+  if (r.kind === 'فاضي') { tagN.textContent = '🏗️ بيت فاضي'; sub('علّق باسمك على آخر مقطع ويصير لك!', true); }
+  else if (r.kind === 'شارع') { tagN.textContent = `🛣️ ${r.n}`; sub(r.note, true); }
+  else if (r.kind === 'محل') { tagN.textContent = `${r.icon} ${r.n}`; r.owner ? sub(r.owner.h || r.owner.n, !r.owner.h) : sub('اللوحة فاضية، علّق باسمك عشان نكتبه عليها!', true); }
+  else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; sub(r.h || '', false); }
+  if (r.front) { // shops and street signs: look at them from the street
+    flyTo(new THREE.Vector3(b.x - 4, h + 5, b.z + r.front), new THREE.Vector3(b.x, h * 0.85, b.z));
+  } else {
+    const dist = 34 + R * 1.6;
+    flyTo(new THREE.Vector3(b.x - dist * 0.35, h + dist * 0.75, b.z + dist * 0.85), new THREE.Vector3(b.x, h * 0.6, b.z));
+  }
   if (r.kind !== 'فاضي') history.replaceState(null, '', `?بيت=${encodeURIComponent(r.n + (r.h ? ' ' + r.h : ''))}`);
 };
-const everyone = [...homes, ...palmHomes];
+// the first street (its name sign) and the shops are searchable and tappable too
+const streets = [{n: streetName, h: '', kind: 'شارع', note: 'أول شارع في مدينة شرحوت', b: {x: 6.5, z: -7.5, w: 3, d: 3, f: 1.15}, front: 13}];
+const shopIcon = {'بقالات': '🛒', 'مغاسل': '🧺', 'مطاعم': '🍽️'};
+const shopItems = SHOPS.map((sh) => {
+  const owner = (data.shops[sh.key] ?? [])[0];
+  return {n: owner ? `${sh.word} ${owner.n}` : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
+});
+const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' ? r.icon : '🏠';
+const everyone = [...homes, ...palmHomes, ...streets, ...shopItems];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
 const show = () => {
@@ -292,7 +307,7 @@ const show = () => {
   const hits = everyone.filter((r) => norm(r.n + r.h).includes(v)).slice(0, 12);
   const wait = data.pending.filter((r) => norm(r.n + r.h).includes(v));
   res.innerHTML = '';
-  hits.forEach((r) => { const b = document.createElement('button'); b.innerHTML = `<span>${r.kind === 'نخلة' ? '🌴' : '🏠'} ${r.n}</span><small>${r.h}</small>`; b.onclick = () => { pick(r); res.hidden = true; q.blur(); }; res.appendChild(b); });
+  hits.forEach((r) => { const b = document.createElement('button'); b.innerHTML = `<span>${icon(r)} ${r.n}</span><small>${r.h}</small>`; b.onclick = () => { pick(r); res.hidden = true; q.blur(); }; res.appendChild(b); });
   wait.forEach((r) => { const d = document.createElement('div'); d.className = 'msg'; d.textContent = `🏗️ ${r.n}: بيتك ينبني الحين، يطلع في الحلقة الجاية!`; res.appendChild(d); });
   if (!hits.length && !wait.length) { const d = document.createElement('div'); d.className = 'msg'; d.innerHTML = 'ما لقينا هالاسم 🤔<br>علّق باسمك على آخر مقطع لـ @shar7oot وبيكون لك بيت في المدينة!'; res.appendChild(d); }
   res.hidden = false;
@@ -304,10 +319,12 @@ const panel = document.getElementById('panel'), list = document.getElementById('
 const section = (title, rows) => {
   if (!rows.length) return;
   const h = document.createElement('h3'); h.textContent = title; list.appendChild(h);
-  rows.forEach((r) => { const b = document.createElement('button'); b.innerHTML = `<span>${r.n}</span><small>${r.h}</small>`; b.onclick = () => { panel.classList.remove('open'); pick(r); }; list.appendChild(b); });
+  rows.forEach((r) => { const b = document.createElement('button'); b.innerHTML = `<span>${r.kind === 'محل' || r.kind === 'شارع' ? icon(r) + ' ' : ''}${r.n}</span><small>${r.h}</small>`; b.onclick = () => { panel.classList.remove('open'); pick(everyone.find((x) => x.kind === r.kind && x.n === r.n && x.b === r.b) ?? r); }; list.appendChild(b); });
 };
 section(`🏠 البيوت (${AR(homes.length)})`, homes);
 section(`🌴 النخل (${AR(palmHomes.length)})`, palmHomes);
+section(`🛣️ الشوارع (${AR(streets.length)})`, streets);
+section(`🏪 المحلات (${AR(shopItems.length)})`, shopItems.map((r) => ({...r, h: r.owner ? r.h : 'اللوحة فاضية'})));
 if (data.pending.length) { const h = document.createElement('h3'); h.textContent = `🏗️ ينبنون في الحلقة الجاية (${AR(data.pending.length)})`; list.appendChild(h); data.pending.forEach((r) => { const d = document.createElement('div'); d.className = 'msg'; d.textContent = `${r.n} ${r.h}`; list.appendChild(d); }); }
 document.getElementById('listBtn').onclick = () => panel.classList.add('open');
 document.getElementById('closeP').onclick = () => panel.classList.remove('open');
@@ -323,6 +340,9 @@ canvas.addEventListener('pointerup', (e) => {
   ray.setFromCamera(ptr, camera);
   for (const h of ray.intersectObjects(city.children, true)) {
     const p = h.point;
+    if (Math.hypot(p.x - 6.5, p.z + 7.5) < 1.8 && p.y > 0.3) { pick(streets[0]); return; }
+    const shop = shopItems.find((r) => Math.abs(p.x - r.x) < 8.4 && p.z > -8.7 && p.z < -6 && p.y > 0.3);
+    if (shop) { pick(shop); return; }
     const palm = palmHomes.find((r) => Math.hypot(p.x - r.b.x, p.z - r.b.z) < 3.5 && p.y > 0.5);
     if (palm) { pick(palm); return; }
     const b = blds.find((b) => Math.abs(p.x - b.x) <= b.w / 2 + 0.3 && Math.abs(p.z - b.z) <= b.d / 2 + 0.3 && p.y > 0.3);
@@ -351,7 +371,7 @@ renderer.setAnimationLoop(() => {
   if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = picked.b.f * FH + 0.4 + Math.sin(t * 4) * 0.15; }
   renderer.render(scene, camera);
   if (picked) {
-    P.set(picked.b.x, picked.b.f * FH + 2.5, picked.b.z).project(camera);
+    P.set(picked.b.x, picked.b.f * FH + (picked.front ? 1.1 : 2.5), picked.b.z).project(camera);
     if (P.z < 1) { tag.style.display = 'block'; tag.style.left = `${(P.x * 0.5 + 0.5) * innerWidth}px`; tag.style.top = `${(-P.y * 0.5 + 0.5) * innerHeight - 10}px`; } else tag.style.display = 'none';
   }
 });
