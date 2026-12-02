@@ -132,7 +132,7 @@ const carMesh = (color) => {
 };
 
 // ---------- build the city ----------
-const data = await fetch('./data/city.json').then((r) => r.json());
+const data = await fetch('./data/city.json?t=' + Date.now()).then((r) => r.json());
 await Promise.race([document.fonts.load(`900 40px Cairo`).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
 document.getElementById('day').textContent = `وصلنا اليوم ${AR(data.day)}، وفيها ${AR(data.houses.length)} بيت`;
 
