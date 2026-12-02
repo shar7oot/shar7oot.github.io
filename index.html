@@ -45,7 +45,6 @@
   .tag:after { content: ''; position: absolute; left: 50%; bottom: -12px; margin-left: -9px; border: 9px solid transparent; border-top-color: var(--yellow); border-bottom: 0; }
   .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: var(--navy); color: var(--yellow); font-weight: 900; font-size: 24px; z-index: 9; transition: opacity .5s; }
 </style>
-<script type="importmap">{"imports": {"three": "./lib/three.module.min.js"}}</script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -71,6 +70,11 @@
 </div>
 <div class="tag" id="tag"><b id="tagN"></b><small id="tagH"></small></div>
 <div class="loading" id="loading"><div>🏗️</div><div>نبني المدينة…</div></div>
+<script>
+  // if the city can't start (old phone browser / in-app browser), say so instead of spinning forever
+  window.addEventListener('error', function () { var l = document.getElementById('loading'); if (l) l.innerHTML = '<div>😕</div><div style="font-size:18px;text-align:center;padding:0 24px">المتصفح هذا ما يشغّل المدينة.<br>افتح الرابط في Safari أو Chrome</div>'; });
+  setTimeout(function () { var l = document.getElementById('loading'); if (l && l.style.opacity !== '0') l.innerHTML = '<div>😕</div><div style="font-size:18px;text-align:center;padding:0 24px">المدينة ما فتحت.<br>افتح الرابط في Safari أو Chrome</div>'; }, 15000);
+</script>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

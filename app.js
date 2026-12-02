@@ -1,6 +1,6 @@
 // مدينة شرحوت: the followers' 3D city page. Same layout as the Day 8 video (same seeded random), final state of the streets episode.
 // Data: data/city.json (built from «سكان مدينة شرحوت.xlsx» by tools/build_site.py).
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 import {OrbitControls} from './lib/OrbitControls.js';
 
 // ---------- Remotion's deterministic random (identical results to the video) ----------
@@ -51,7 +51,7 @@ const layout = () => {
 const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([105, 190, 255]), 3, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const toon = (o) => new THREE.MeshToonMaterial({gradientMap: gradient, ...o});
 const MATS = {};
-const tm = (c) => (MATS[c] ??= toon({color: c}));
+const tm = (c) => (MATS[c] || (MATS[c] = toon({color: c})));
 const canvasTex = (w, h, draw, rep = false) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'));
@@ -133,12 +133,13 @@ const carMesh = (color) => {
 
 // ---------- build the city ----------
 const data = await fetch('./data/city.json').then((r) => r.json());
-await document.fonts.load(`900 40px Cairo`).catch(() => {});
+await Promise.race([document.fonts.load(`900 40px Cairo`).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
 document.getElementById('day').textContent = `وصلنا اليوم ${AR(data.day)}، وفيها ${AR(data.houses.length)} بيت`;
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+const PHONE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+renderer.setPixelRatio(Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#dfe7ec'); scene.fog = new THREE.Fog('#dfe7ec', 260, 700);
@@ -146,7 +147,7 @@ const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 2000);
 scene.add(new THREE.HemisphereLight('#fffaf0', '#b9a98c', 1.2));
 const sun = new THREE.DirectionalLight('#fff4e0', 2.1);
 sun.position.set(-90, 160, 110); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -200, right: 200, top: 200, bottom: -200, near: 1, far: 500});
+sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, {left: -200, right: 200, top: 200, bottom: -200, near: 1, far: 500});
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.08; scene.add(sun);
 
 const city = new THREE.Group(); scene.add(city);
