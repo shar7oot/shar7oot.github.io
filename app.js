@@ -276,10 +276,11 @@ const pick = (r) => {
   const b = r.b, h = b.f * FH;
   const R = Math.max(b.w, b.d) * 0.75;
   ring.position.set(b.x, h + 0.4, b.z); ring.scale.setScalar(R); ring.visible = true;
-  tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; tagH.textContent = r.h || '';
+  if (r.kind === 'فاضي') { tagN.textContent = '🏗️ بيت فاضي'; tagH.textContent = 'علّق باسمك على آخر مقطع ويصير لك!'; tagH.style.direction = 'rtl'; tagH.style.fontFamily = FONT; }
+  else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; tagH.textContent = r.h || ''; tagH.style.direction = 'ltr'; tagH.style.fontFamily = ''; }
   const dist = 34 + R * 1.6;
   flyTo(new THREE.Vector3(b.x - dist * 0.35, h + dist * 0.75, b.z + dist * 0.85), new THREE.Vector3(b.x, h * 0.6, b.z));
-  history.replaceState(null, '', `?بيت=${encodeURIComponent(r.n + (r.h ? ' ' + r.h : ''))}`);
+  if (r.kind !== 'فاضي') history.replaceState(null, '', `?بيت=${encodeURIComponent(r.n + (r.h ? ' ' + r.h : ''))}`);
 };
 const everyone = [...homes, ...palmHomes];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
@@ -310,6 +311,24 @@ if (data.pending.length) { const h = document.createElement('h3'); h.textContent
 document.getElementById('listBtn').onclick = () => panel.classList.add('open');
 document.getElementById('closeP').onclick = () => panel.classList.remove('open');
 canvas.addEventListener('pointerdown', () => { controls.autoRotate = false; hint.style.opacity = 0; res.hidden = true; }, {once: false});
+
+// tap a house (or a named palm) to select it; a short tap only, not a drag
+const ray = new THREE.Raycaster(); ray.params.Line.threshold = 0.1;
+const ptr = new THREE.Vector2(); let down = null;
+canvas.addEventListener('pointerdown', (e) => { down = {x: e.clientX, y: e.clientY}; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
+  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  for (const h of ray.intersectObjects(city.children, true)) {
+    const p = h.point;
+    const palm = palmHomes.find((r) => Math.hypot(p.x - r.b.x, p.z - r.b.z) < 3.5 && p.y > 0.5);
+    if (palm) { pick(palm); return; }
+    const b = blds.find((b) => Math.abs(p.x - b.x) <= b.w / 2 + 0.3 && Math.abs(p.z - b.z) <= b.d / 2 + 0.3 && p.y > 0.3);
+    if (b) { pick(homes.find((r) => r.b === b) ?? {n: '', h: '', b, kind: 'فاضي'}); return; }
+    if (p.y < 0.3) return; // ground / street: nothing to pick
+  }
+});
 
 // deep link: ?بيت=اسم
 { const p = new URLSearchParams(location.search).get('بيت'); if (p) { const v = norm(p); const r = everyone.find((x) => norm(x.n + x.h) === v) ?? everyone.find((x) => norm(x.n + x.h).includes(v)); if (r) setTimeout(() => pick(r), 900); } }
