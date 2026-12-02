@@ -262,12 +262,36 @@ for (const x of [-150, -134, -96, -80, -40, -24, 24, 40, 80, 96, 134, 150]) for 
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 8), tm('#495057')); p.position.y = 3.6; g.add(p);
   box(0.12, 0.12, 2, '#495057', 0, 7.1, -Math.sign(z), g); box(0.45, 0.18, 0.7, '#ced4da', 0, 7.0, -Math.sign(z) * 1.9, g);
 }
-const lights = [];
+const lights = []; // (the centre traffic light was replaced by the roundabout)
+// roundabout in the centre with the city flag (شرحوت's profile picture)
+const RB = 4.6;
+let flagGeo = null;
 {
-  const g = new THREE.Group(); g.position.set(7.6, 0, 7.6); city.add(g);
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.8, 8), tm('#343a40')); p.position.y = 2.4; g.add(p);
-  box(0.6, 1.6, 0.5, '#212529', 0, 4.9, 0, g);
-  ['#fa5252', '#fcc419', '#40c057'].forEach((c, k) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 14), new THREE.MeshBasicMaterial({color: c})); m.rotation.z = Math.PI / 2; m.position.set(-0.31, 5.4 - k * 0.5, 0); g.add(m); lights.push([m, c]); });
+  const g = new THREE.Group(); city.add(g);
+  const cyl = (r, h, c, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48), c.isMaterial ? c : tm(c)); m.position.y = y; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  plane(2 * RB + 3, 2 * RB + 3, new THREE.MeshBasicMaterial({color: '#41465a'}), 0, 0.02, 0, g); // asphalt over the old crossing marks
+  cyl(RB, 0.4, toon({map: canvasTex(256, 16, (c) => { for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#f8f9fa' : '#e03131'; c.fillRect(i * 16, 0, 16, 16); } })}), 0.2); // red/white curb
+  cyl(RB - 0.35, 0.46, '#69b04a', 0.23); // grass
+  cyl(1.5, 0.7, '#e9dcc0', 0.6); cyl(1.2, 0.3, '#f5c343', 1.05); // flag plinth
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; const f = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), tm(['#f03e3e', '#fcc419', '#f8f9fa'][k % 3])); f.position.set(Math.cos(a) * (RB - 1), 0.6, Math.sin(a) * (RB - 1)); g.add(f); }
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 13, 10), tm('#ced4da')); pole.position.y = 7.4; pole.castShadow = true; g.add(pole);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), tm('#f5c343')); knob.position.y = 14; g.add(knob);
+  const tex = canvasTex(768, 512, (c) => { c.fillStyle = '#fbb040'; c.fillRect(0, 0, 768, 512); });
+  const img = new Image(); img.onload = () => { const c = tex.image.getContext('2d'); c.drawImage(img, 128, 0, 512, 512); tex.needsUpdate = true; }; img.src = './img/flag.jpg';
+  flagGeo = new THREE.PlaneGeometry(6, 4, 24, 1); flagGeo.translate(3, 0, 0); flagGeo.userData.x = Float32Array.from(flagGeo.attributes.position.array);
+  const flag = new THREE.Mesh(flagGeo, toon({map: tex, side: THREE.DoubleSide})); flag.position.set(0.12, 11.6, 0); flag.castShadow = true; g.add(flag);
+}
+// big welcome sign: stands on the sand behind the city, facing it (seen above the rooftops)
+{
+  const g = new THREE.Group(); g.position.set(0, 0, -188); city.add(g);
+  const W = 64, H = 13, Y = 15;
+  for (const x of [-24, 0, 24]) { box(1.4, Y, 1.4, '#495057', x, Y / 2, 0, g); box(4, 0.6, 4, '#868e96', x, 0.3, 0, g); }
+  box(W + 2, H + 2, 1, '#2A2D34', 0, Y + H / 2 - 1, 0, g);
+  const face = textBoard(2048, 416, '#F5C343', [
+    {text: 'مدينة شرحوت ترحب بكم', y: 230, color: '#2A2D34', font: `900 172px ${FONT}`},
+  ], '#2A2D34');
+  for (const s of [1, -1]) { const m = plane(W, H, new THREE.MeshBasicMaterial({map: face}), 0, Y + H / 2 - 1, s * 0.52, g, 0); if (s < 0) m.rotation.y = Math.PI; }
+  for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({color: '#fff3bf'})); b.position.set(-W / 2 + 4 + k * ((W - 8) / 8), Y + H, 0.2); g.add(b); }
 }
 const streetName = data.streets[0] ? `شارع ${data.streets[0]}` : 'شارع ؟؟؟';
 {
@@ -302,14 +326,15 @@ const pick = (r) => {
   picked = r; hint.style.opacity = 0;
   const b = r.b, h = b.f * FH;
   const R = Math.max(b.w, b.d) * 0.75;
-  ring.position.set(b.x, r.up ? 0.3 : h + 0.4, r.up ? b.z + 4 : b.z); ring.scale.setScalar(R); ring.visible = true;
+  ring.position.set(b.x, r.up ? 0.3 : h + 0.4, b.z + (r.ringDz ?? (r.up ? 4 : 0))); ring.scale.setScalar(R); ring.visible = !r.noRing;
   const sub = (txt, ar) => { tagH.textContent = txt; tagH.style.direction = ar ? 'rtl' : 'ltr'; tagH.style.fontFamily = ar ? FONT : ''; };
   if (r.kind === 'فاضي') { tagN.textContent = '🏗️ بيت فاضي'; sub('علّق باسمك على آخر مقطع ويصير لك!', true); }
   else if (r.kind === 'شارع') { tagN.textContent = `🛣️ ${r.n}`; sub(r.note, true); }
+  else if (r.kind === 'معلم') { tagN.textContent = `${r.icon} ${r.n}`; sub(r.note, true); }
   else if (r.kind === 'محل') { tagN.textContent = `${r.icon} ${r.n}`; r.owner ? sub(r.owner.h || r.owner.n, !r.owner.h) : sub('اللوحة فاضية، علّق باسمك عشان نكتبه عليها!', true); }
   else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; sub(r.h || '', false); }
   if (r.front) { // shops and street signs: look at them from the street
-    flyTo(new THREE.Vector3(b.x - 4, h + (r.up ?? 5), b.z + r.front), new THREE.Vector3(b.x, h * (r.up ? 0.5 : 0.85), b.z + (r.up ? 2 : 0)));
+    flyTo(new THREE.Vector3(b.x - 4, h + (r.up ?? 5), b.z + r.front), new THREE.Vector3(b.x, r.ty ?? h * (r.up ? 0.5 : 0.85), b.z + (r.up ? 2 : 0)));
   } else {
     const dist = 34 + R * 1.6;
     flyTo(new THREE.Vector3(b.x - dist * 0.35, h + dist * 0.75, b.z + dist * 0.85), new THREE.Vector3(b.x, h * 0.6, b.z));
@@ -324,8 +349,12 @@ const shopItems = SHOPS.map((sh) => {
   return {n: owner ? `${sh.word} ${owner.n}` : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
 });
 if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 16, d: 3, f: 1.5}, front: 24, up: 13});
-const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' ? r.icon : '🏠';
-const everyone = [...homes, ...palmHomes, ...streets, ...shopItems];
+const landmarks = [
+  {n: 'دوّار العلم', h: '', kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت في نص المدينة', b: {x: 0, z: 0, w: 12, d: 12, f: 1}, front: 30, up: 10, ringDz: 0, ty: 7},
+  {n: 'لوحة مدينة شرحوت ترحب بكم', h: '', kind: 'معلم', icon: '🏙️', note: 'أكبر لوحة في المدينة', b: {x: 0, z: -188, w: 64, d: 2, f: 7}, front: 130, up: 4, noRing: true, ty: 18},
+];
+const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
+const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
 const show = () => {
@@ -346,11 +375,12 @@ const panel = document.getElementById('panel'), list = document.getElementById('
 const section = (title, rows) => {
   if (!rows.length) return;
   const h = document.createElement('h3'); h.textContent = title; list.appendChild(h);
-  rows.forEach((r) => { const b = document.createElement('button'); b.innerHTML = `<span>${r.kind === 'محل' || r.kind === 'شارع' ? icon(r) + ' ' : ''}${r.n}</span><small>${r.h}</small>`; b.onclick = () => { panel.classList.remove('open'); pick(everyone.find((x) => x.kind === r.kind && x.n === r.n && x.b === r.b) ?? r); }; list.appendChild(b); });
+  rows.forEach((r) => { const b = document.createElement('button'); b.innerHTML = `<span>${r.kind === 'محل' || r.kind === 'شارع' || r.kind === 'معلم' ? icon(r) + ' ' : ''}${r.n}</span><small>${r.h}</small>`; b.onclick = () => { panel.classList.remove('open'); pick(everyone.find((x) => x.kind === r.kind && x.n === r.n && x.b === r.b) ?? r); }; list.appendChild(b); });
 };
 section(`🏠 البيوت (${AR(homes.length)})`, homes);
 section(`🌴 النخل (${AR(palmHomes.length)})`, palmHomes);
 section(`🛣️ الشوارع (${AR(streets.length)})`, streets);
+section(`🚩 معالم المدينة (${AR(landmarks.length)})`, landmarks);
 section(`🏪 المحلات (${AR(shopItems.length)})`, shopItems.map((r) => ({...r, h: r.owner ? r.h : 'اللوحة فاضية'})));
 if (data.pending.length) { const h = document.createElement('h3'); h.textContent = `🏗️ ينبنون في الحلقة الجاية (${AR(data.pending.length)})`; list.appendChild(h); data.pending.forEach((r) => { const d = document.createElement('div'); d.className = 'msg'; d.textContent = `${r.n} ${r.h}`; list.appendChild(d); }); }
 document.getElementById('listBtn').onclick = () => panel.classList.add('open');
@@ -393,9 +423,16 @@ renderer.setAnimationLoop(() => {
     if (fly.k >= 1) fly = null;
   }
   controls.update();
-  traffic.forEach((c) => { const L = 2 * SPAN; let s = c.x0 + c.lane * c.v * t; s = ((s + SPAN) % L + L) % L - SPAN; c.c.position.set(s, 0.05, c.lane * 3); c.c.rotation.y = c.lane > 0 ? 0 : Math.PI; });
+  traffic.forEach((c) => {
+    const L = 2 * SPAN; let s = c.x0 + c.lane * c.v * t; s = ((s + SPAN) % L + L) % L - SPAN;
+    // swing around the roundabout: lane offset grows near x = 0
+    const R = 10, k = Math.abs(s) < R ? Math.cos((s / R) * Math.PI / 2) ** 2 : 0, off = 3 + k * (RB + 1.6 - 3);
+    const dk = Math.abs(s) < R ? -Math.sin((s / R) * Math.PI) * (Math.PI / (2 * R)) * (RB + 1.6 - 3) : 0;
+    c.c.position.set(s, 0.05, c.lane * off); c.c.rotation.y = (c.lane > 0 ? 0 : Math.PI) - Math.atan(dk);
+  });
+  if (flagGeo) { const p = flagGeo.attributes.position, b = flagGeo.userData.x; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 1.1 - t * 4) * 0.35 * (x / 6)); } p.needsUpdate = true; }
   const ph = Math.floor((t * 0.5) % 3); lights.forEach(([m, c], k) => m.material.color.set(2 - ph === k ? c : '#3b3f45'));
-  if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = picked.b.f * FH + 0.4 + Math.sin(t * 4) * 0.15; }
+  if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = (picked.up ? 0.3 : picked.b.f * FH + 0.4) + Math.sin(t * 4) * 0.15; }
   renderer.render(scene, camera);
   if (picked) {
     P.set(picked.b.x, picked.b.f * FH + (picked.front ? 1.1 : 2.5), picked.b.z).project(camera);
