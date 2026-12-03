@@ -142,7 +142,7 @@ const PHONE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 renderer.setPixelRatio(Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#dfe7ec'); scene.fog = new THREE.Fog('#dfe7ec', 260, 700);
+scene.background = new THREE.Color('#cfe6f3'); scene.fog = new THREE.Fog('#cfe6f3', 300, 900);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 2000);
 scene.add(new THREE.HemisphereLight('#fffaf0', '#b9a98c', 1.2));
 const sun = new THREE.DirectionalLight('#fff4e0', 2.1);
@@ -153,7 +153,7 @@ sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.08; scene.add(sun);
 const city = new THREE.Group(); scene.add(city);
 const gt = groundTex(); gt.repeat.set(2 * GI, 2 * GI);
 plane(2 * SPAN, 2 * SPAN, toon({map: gt}), 0, 0, 0, city);
-plane(SPAN * 10, SPAN * 10, new THREE.MeshBasicMaterial({color: '#e6cf9c'}), 0, -0.05, 0, city);
+plane(SPAN * 10, SPAN * 10, toon({color: '#6fb44e'}), 0, -0.05, 0, city); // grass outside the city
 // main street dashes + cross street + sidewalks + crossings
 const intersections = [-112, -56, 0, 56, 112];
 for (let i = 0; i < 6; i++) {
@@ -293,6 +293,62 @@ let flagGeo = null;
   for (const s of [1, -1]) { const m = plane(W, H, new THREE.MeshBasicMaterial({map: face}), 0, Y + H / 2 - 1, s * 0.52, g, 0); if (s < 0) m.rotation.y = Math.PI; }
   for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({color: '#fff3bf'})); b.position.set(-W / 2 + 4 + k * ((W - 8) / 8), Y + H, 0.2); g.add(b); }
 }
+// ---------- nature around the city: forest right at the edge, green mountains behind it, a waterfall behind the welcome sign ----------
+let fallTex = null;
+{
+  const EDGE = SPAN + 2, OUT = 300;
+  // forest: pines + round trees, instanced (no shadows: cheap on phones)
+  const pines = [], rounds = [];
+  for (let n = 0; n < 5200 && pines.length + rounds.length < (PHONE ? 1400 : 2400); n++) {
+    const x = (random('fx' + n) - 0.5) * 2 * OUT, z = (random('fz' + n) - 0.5) * 2 * OUT;
+    const m = Math.max(Math.abs(x), Math.abs(z));
+    if (m < EDGE || m > OUT) continue;
+    if (Math.abs(x) < 40 && z < -176 && z > -200) continue; // clearing around the welcome sign posts
+    if (Math.abs(x) < 34 && z < -330) continue;             // the lake / waterfall
+    const s = 0.8 + random('fs' + n) * 0.9;
+    (random('ft' + n) < 0.6 ? pines : rounds).push([x, z, s, random('fc' + n)]);
+  }
+  const trunkG = new THREE.CylinderGeometry(0.35, 0.5, 3, 6); trunkG.translate(0, 1.5, 0);
+  const pineG = new THREE.ConeGeometry(3, 9, 7); pineG.translate(0, 7, 0);
+  const roundG = new THREE.IcosahedronGeometry(3.6, 0); roundG.translate(0, 5.6, 0);
+  const all = [...pines, ...rounds];
+  const trunks = instanced(trunkG, tm('#7a5537'), all.length);
+  const pineM = instanced(pineG, toon({color: '#ffffff'}), pines.length), roundM = instanced(roundG, toon({color: '#ffffff'}), rounds.length);
+  const greens = ['#2f7d32', '#3d8b37', '#4c9a2a', '#2b6e3f', '#5aa843'].map((c) => new THREE.Color(c));
+  all.forEach((p, i) => setI(trunks, i, [p[0], 0, p[1]], 0, [p[2], p[2], p[2]]));
+  pines.forEach((p, i) => { setI(pineM, i, [p[0], 0, p[1]], p[3] * 6, [p[2], p[2] * (0.9 + p[3] * 0.4), p[2]]); pineM.setColorAt(i, greens[Math.floor(p[3] * 5)]); });
+  rounds.forEach((p, i) => { setI(roundM, i, [p[0], 0, p[1]], p[3] * 6, [p[2], p[2], p[2]]); roundM.setColorAt(i, greens[4 - Math.floor(p[3] * 5)]); });
+  for (const m of [trunks, pineM, roundM]) { m.castShadow = false; m.receiveShadow = false; city.add(m); }
+  // green mountains in a ring (low-poly cones), snowless, darker towards the top
+  const mg = new THREE.ConeGeometry(1, 1, 8, 1); mg.translate(0, 0.5, 0);
+  const peaks = [];
+  for (let k = 0; k < 46; k++) {
+    const a = (k / 46) * Math.PI * 2 + random('ma' + k) * 0.1, r = 360 + random('mr' + k) * 90;
+    const x = Math.sin(a) * r, z = -Math.cos(a) * r;
+    if (Math.abs(x) < 40 && z < 0) continue; // gap for the waterfall (straight behind the sign)
+    peaks.push([x, z, 70 + random('mh' + k) * 90, 70 + random('mw' + k) * 50, random('mc' + k)]);
+  }
+  peaks.push([-62, -415, 150, 70, 0.3], [62, -415, 140, 70, 0.7]); // the two mountains that hold the waterfall
+  const mtn = instanced(mg, toon({color: '#ffffff', flatShading: true}), peaks.length);
+  const mcol = ['#4f9a45', '#5fae4f', '#3f8a44', '#6bb85a'].map((c) => new THREE.Color(c));
+  peaks.forEach((p, i) => { setI(mtn, i, [p[0], -2, p[1]], p[4] * 3, [p[3], p[2], p[3]]); mtn.setColorAt(i, mcol[Math.floor(p[4] * 4)]); });
+  mtn.castShadow = mtn.receiveShadow = false; city.add(mtn);
+  // the waterfall: a cliff between the two mountains, falling water (scrolling texture), a lake and foam
+  const W = 26, TOP = 96, ZC = -392;
+  box(64, TOP, 30, '#4a8f3f', 0, TOP / 2 - 2, ZC - 18, city);
+  box(64, 4, 30, '#5fae4f', 0, TOP, ZC - 18, city);
+  for (const x of [-26, -14, 16, 27]) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(5 + random('rk' + x) * 3, 0), tm('#6b7280')); r.position.set(x, 3, ZC - 1); city.add(r); }
+  fallTex = canvasTex(64, 256, (c) => {
+    c.fillStyle = '#7cc8f0'; c.fillRect(0, 0, 64, 256);
+    for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(255,255,255,${0.35 + random('wf' + i) * 0.5})`; c.fillRect(random('wx' + i) * 64, random('wy' + i) * 256, 2 + random('ww' + i) * 4, 20 + random('wl' + i) * 50); }
+  }, true);
+  fallTex.repeat.set(2, 2);
+  const fall = new THREE.Mesh(new THREE.PlaneGeometry(W, TOP), new THREE.MeshBasicMaterial({map: fallTex, transparent: true, opacity: 0.95}));
+  fall.position.set(0, TOP / 2 - 1, ZC - 2.6); city.add(fall);
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(30, 40), new THREE.MeshBasicMaterial({color: '#4aa8e0'}));
+  lake.rotation.x = -Math.PI / 2; lake.scale.set(1.25, 1, 1); lake.position.set(0, 0.06, ZC + 22); city.add(lake);
+  for (let k = 0; k < 14; k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(2 + random('fo' + k) * 2.5, 8, 6), new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0.85})); f.position.set((random('fox' + k) - 0.5) * (W + 4), 0.5, ZC + 1 + random('foz' + k) * 5); f.scale.y = 0.5; city.add(f); }
+}
 const streetName = data.streets[0] ? `شارع ${data.streets[0]}` : 'شارع ؟؟؟';
 {
   const g = new THREE.Group(); g.position.set(6.5, 0, -7.5); city.add(g);
@@ -306,7 +362,7 @@ const traffic = Array.from({length: 9}, (_, i) => { const c = carMesh(CAR_COLORS
 // ---------- camera + controls ----------
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
-controls.maxPolarAngle = 1.38; controls.minDistance = 12; controls.maxDistance = 420;
+controls.maxPolarAngle = 1.38; controls.minDistance = 12; controls.maxDistance = 320; // stays inside the mountain ring
 controls.autoRotate = true; controls.autoRotateSpeed = 0.45;
 controls.screenSpacePanning = false;
 const HOME = {pos: new THREE.Vector3(-120, 150, 200), tgt: new THREE.Vector3(0, 0, -10)};
@@ -430,6 +486,7 @@ renderer.setAnimationLoop(() => {
     const dk = Math.abs(s) < R ? -Math.sin((s / R) * Math.PI) * (Math.PI / (2 * R)) * (RB + 1.6 - 3) : 0;
     c.c.position.set(s, 0.05, c.lane * off); c.c.rotation.y = (c.lane > 0 ? 0 : Math.PI) - Math.atan(dk);
   });
+  if (fallTex) fallTex.offset.y = (t * 0.9) % 1;
   if (flagGeo) { const p = flagGeo.attributes.position, b = flagGeo.userData.x; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 1.1 - t * 4) * 0.35 * (x / 6)); } p.needsUpdate = true; }
   const ph = Math.floor((t * 0.5) % 3); lights.forEach(([m, c], k) => m.material.color.set(2 - ph === k ? c : '#3b3f45'));
   if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = (picked.up ? 0.3 : picked.b.f * FH + 0.4) + Math.sin(t * 4) * 0.15; }
