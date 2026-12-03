@@ -43,6 +43,12 @@
   .tag b { display: block; font-size: 20px; font-weight: 900; color: var(--yellow); }
   .tag small { font: 700 13px Arial, sans-serif; color: #ffd8a8; direction: ltr; display: block; }
   .tag:after { content: ''; position: absolute; left: 50%; bottom: -12px; margin-left: -9px; border: 9px solid transparent; border-top-color: var(--yellow); border-bottom: 0; }
+  .walk { position: fixed; inset: auto 0 0 0; padding: 0 14px max(16px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
+  .walk[hidden] { display: none; }
+  .pad { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
+  .pad button { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--yellow); background: rgba(42,45,52,.88); color: var(--yellow); font-size: 28px; font-weight: 900; box-shadow: 0 8px 22px rgba(0,0,0,.3); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .walk .btn { margin-bottom: 4px; }
+  .walk .whint { position: fixed; bottom: calc(160px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-weight: 800; color: #fff; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.8); pointer-events: none; }
   .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: var(--navy); color: var(--yellow); font-weight: 900; font-size: 24px; z-index: 9; transition: opacity .5s; }
 </style>
 </head>
@@ -61,8 +67,14 @@
 </div>
 <div class="hint" id="hint">👆 اسحب عشان تلف • قرّب بإصبعين</div>
 <div class="bottom">
-  <button class="btn y" id="listBtn">🏠 سكان المدينة</button>
-  <button class="btn" id="homeBtn">🏙️ المدينة كاملة</button>
+  <button class="btn y" id="listBtn">🏠 السكان</button>
+  <button class="btn" id="homeBtn">🏙️ المدينة</button>
+  <button class="btn y" id="mktBtn">🛒 السوق</button>
+</div>
+<div class="walk" id="walk" hidden>
+  <button class="btn" id="exitWalk">🏙️ اطلع</button>
+  <div class="whint">👆 اسحب عشان تلف • اضغط ⬆ وامش</div>
+  <div class="pad"><button id="fwd" aria-label="قدّام">⬆</button><button id="back" aria-label="ورا">⬇</button></div>
 </div>
 <div class="panel" id="panel">
   <header><b>سكان مدينة شرحوت</b><button id="closeP" aria-label="إغلاق">✕</button></header>
@@ -75,6 +87,6 @@
   window.addEventListener('error', function () { var l = document.getElementById('loading'); if (l) l.innerHTML = '<div>😕</div><div style="font-size:18px;text-align:center;padding:0 24px">المتصفح هذا ما يشغّل المدينة.<br>افتح الرابط في Safari أو Chrome</div>'; });
   setTimeout(function () { var l = document.getElementById('loading'); if (l && l.style.opacity !== '0') l.innerHTML = '<div>😕</div><div style="font-size:18px;text-align:center;padding:0 24px">المدينة ما فتحت.<br>افتح الرابط في Safari أو Chrome</div>'; }, 15000);
 </script>
-<script type="module" src="./app.js?v=1796256356"></script>
+<script type="module" src="./app.js?v=1796260762"></script>
 </body>
 </html>

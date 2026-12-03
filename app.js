@@ -360,6 +360,94 @@ const streetName = data.streets[0] ? `شارع ${data.streets[0]}` : 'شارع �
   box(2.5, 0.85, 0.08, '#ffffff', 0, 3.6, 0, g);
   plane(2.4, 0.75, new THREE.MeshBasicMaterial({map: textBoard(512, 160, '#1c5fb8', [{text: streetName, y: 84, color: '#fff', font: `900 ${streetName.length > 10 ? 60 : 78}px ${FONT}`}])}), 0, 3.6, 0.06, g, 0);
 }
+// ---------- سوق الفهم (Day 9): the market on the north-east block, same layout as the episode ----------
+// Two shop rows face a central aisle (x = 84): west fronts at x = 78 (face +x), east fronts at x = 90 (face -x);
+// shop centres along z: -16.5 .. -40.5; covered walkway; entrance arch on the main street side (z = -10.8).
+const MK = {ax: 84, zs: [-16.5, -24.5, -32.5, -40.5], west: 78, east: 90};
+const MSHOPS = [
+  {side: 1, z: MK.zs[0], word: 'بقالة', bg: '#2f9e44', icon: '🛒', goods: ['#ff6b6b', '#ffd43b', '#4dabf7', '#69db7c', '#f8f9fa']},
+  {side: 1, z: MK.zs[1], word: 'ملحمة', bg: '#c92a2a', icon: '🥩', goods: ['#d6455a', '#e8590c', '#c92a2a']},
+  {side: 1, z: MK.zs[2], word: 'خضار', bg: '#5c940d', icon: '🥕', goods: ['#2f9e44', '#f08c00', '#e03131', '#82c91e']},
+  {side: 1, z: MK.zs[3], word: 'حلويات', bg: '#d6336c', icon: '🍬', goods: ['#f783ac', '#ffd8a8', '#b197fc', '#ffe066']},
+  {side: -1, z: MK.zs[0], word: 'عطور', bg: '#7048e8', icon: '🌸', goods: ['#b197fc', '#ffd43b', '#e599f7', '#fcc2d7']},
+  {side: -1, z: MK.zs[1], word: 'مطعم', bg: '#e8590c', icon: '🍽️', goods: ['#ffa94d', '#ffe066']},
+  {side: -1, z: MK.zs[2], word: 'ملابس', bg: '#1c7ed6', icon: '👕', goods: ['#4dabf7', '#ff8787', '#f8f9fa', '#ffd43b', '#69db7c']},
+  {side: -1, z: MK.zs[3], word: 'جوالات', bg: '#343a40', icon: '📱', goods: ['#212529', '#495057', '#e9ecef']},
+];
+const mkFront = (side) => (side > 0 ? MK.west : MK.east);
+const marketName = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('سوق')) ?? {n: 'سوق الفهم', h: '@512p_'};
+let chimSmoke = [];
+const shopLamps = []; // only on while walking inside (from above they light up the roofs)
+const mkWalkers = [];
+{
+  const M = new THREE.Group(); city.add(M);
+  // paving
+  const pave = canvasTex(256, 256, (g) => { g.fillStyle = '#b9bdc2'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(60,60,70,0.3)'; g.lineWidth = 2; for (let i = 0; i <= 256; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } }, true);
+  pave.repeat.set(6, 5);
+  plane(44, 38, toon({map: pave}), MK.ax, 0.04, -29, M);
+  const shopMat = {wall: tm('#f4ead6'), side: tm('#e6d3ae'), roof: tm('#c97b4a'), post: tm('#6b4a2a')};
+  MSHOPS.forEach((d, i) => {
+    const g = new THREE.Group(); g.position.set(mkFront(d.side), 0, d.z); g.rotation.y = d.side > 0 ? Math.PI / 2 : -Math.PI / 2; M.add(g);
+    box(7.6, 3.8, 0.3, '#f4ead6', 0, 1.9, -9, g);
+    for (const x of [-3.8, 3.8]) box(0.3, 3.8, 9, '#e6d3ae', x, 1.9, -4.5, g);
+    for (const x of [-3.75, 3.75]) box(0.45, 3.8, 0.45, '#6b4a2a', x, 1.9, 0, g);
+    box(8, 0.3, 9.3, '#c97b4a', 0, 3.95, -4.5, g);
+    box(7.6, 0.5, 0.3, '#2a2d34', 0, 3.55, 0, g);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(8, 0.06, 1.8), toon({map: canvasTex(256, 64, (c) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#fff' : d.bg; c.fillRect(k * 32, 0, 32, 64); } })}));
+    aw.position.set(0, 3.25, 0.85); aw.rotation.x = 0.42; aw.castShadow = true; g.add(aw);
+    box(7.2, 1.95, 0.14, '#ffffff', 0, 4.75, 0.25, g);
+    plane(7, 1.75, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, d.bg, [{text: d.word, y: 132, color: '#fff', font: `900 150px ${FONT}`}])}), 0, 4.75, 0.33, g, 0);
+    // interior: counter, back shelves with goods
+    box(5, 1, 1, '#a0784f', 0, 0.5, -5, g);
+    const lamp = new THREE.PointLight('#fff1d6', 14, 11, 1.6); lamp.position.set(0, 3.3, -4.5); lamp.visible = false; shopLamps.push(lamp); g.add(lamp);
+    box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
+    for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
+    for (let k = 0; k < 15; k++) { const c = d.goods[k % d.goods.length]; box(0.6, 0.45, 0.4, c, -2.6 + (k % 5) * 1.3, 1.17 + Math.floor(k / 5) * 0.8, -8.1, g); }
+    if (d.word === 'خضار') for (let k = 0; k < 3; k++) { box(1.3, 0.5, 1, '#c8a06a', -1.6 + k * 1.6, 1.25, -5, g); for (let v = 0; v < 6; v++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), tm(d.goods[(k + v) % d.goods.length])); m.position.set(-2 + k * 1.6 + (v % 3) * 0.4, 1.6, -5.22 + Math.floor(v / 3) * 0.44); g.add(m); } }
+    if (d.word === 'ملحمة' || d.word === 'بقالة') { // display fridge with glass
+      box(5.4, 1.1, 1.4, '#e9ecef', 0, 0.55, -1.6, g);
+      const gl = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.8, 1.1), new THREE.MeshBasicMaterial({color: '#a5d8ff', transparent: true, opacity: 0.45})); gl.position.set(0, 1.45, -1.5); g.add(gl);
+      for (let k = 0; k < 4; k++) box(0.8, 0.3, 0.6, d.goods[k % d.goods.length], -1.8 + k * 1.2, 1.2, -1.5, g);
+    }
+    if (d.word === 'بقالة') { box(0.9, 0.24, 0.7, '#f1f3f5', 1.6, 1.12, -5, g); const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 16), tm('#adb5bd')); pan.position.set(1.6, 1.3, -5); g.add(pan); }
+    if (d.word === 'مطعم') { // oven, hood, chimney, two tables
+      box(2.6, 1.4, 1.4, '#495057', 0, 0.7, -7.6, g); box(2.8, 0.6, 1.6, '#ced4da', 0, 2.7, -7.6, g);
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.6, 12), tm('#adb5bd')); ch.position.set(0, 4.6, -7.6); ch.castShadow = true; g.add(ch);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.5, 0.4, 12), tm('#868e96')); cap.position.set(0, 6.5, -7.6); g.add(cap);
+      for (const x of [-2, 2]) { box(1.4, 0.1, 1.4, '#f8f9fa', x, 0.9, -2.6, g); box(0.12, 0.9, 0.12, '#495057', x, 0.45, -2.6, g); }
+      const w = new THREE.Vector3(); ch.getWorldPosition(w);
+      chimSmoke = Array.from({length: 8}, (_, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({color: '#ced4da', transparent: true, opacity: 0.4})); m.userData = {x: w.x, z: w.z, k: k / 8}; M.add(m); return m; });
+    }
+    if (d.word === 'ملابس') for (let k = 0; k < 5; k++) box(0.9, 1.3, 0.1, d.goods[k], -2.4 + k * 1.2, 2.1, -5.6, g);
+    if (d.word === 'عطور') for (let k = 0; k < 10; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.5, 8), tm(d.goods[k % 4])); b.position.set(-2 + (k % 5) * 1, 1.25, -5 + Math.floor(k / 5) * 0.4); g.add(b); }
+    if (d.word === 'جوالات') for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.6), new THREE.MeshBasicMaterial({color: k % 2 ? '#212529' : '#1c7ed6'})); p.position.set(-2 + k * 0.8, 1.04, -5); g.add(p); }
+    if (d.word === 'حلويات') for (let k = 0; k < 8; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 12), tm(d.goods[k % 4])); c.position.set(-2.1 + (k % 4) * 1.4, 1.13, -5.2 + Math.floor(k / 4) * 0.45); g.add(c); }
+  });
+  // covered walkway: posts + striped fabric roof
+  for (const z of [-44.5, -36.5, -28.5, -20.5, -12.5]) for (const x of [78.7, 89.3]) box(0.35, 6.6, 0.35, '#8c6a45', x, 3.3, z, M);
+  const canopy = toon({map: canvasTex(64, 256, (g) => { for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#e9b949' : '#fbf3df'; g.fillRect(0, k * 32, 64, 32); } }), side: THREE.DoubleSide});
+  for (const sd of [1, -1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.15, 34), canopy); m.position.set(MK.ax - sd * 3.25, 7.45, -28.5); m.rotation.z = sd * 0.17; m.castShadow = true; M.add(m); }
+  // ATM + cameras
+  { const g = new THREE.Group(); g.position.set(80.3, 0, -12.2); M.add(g); box(1.1, 2.2, 0.8, '#1971c2', 0, 1.1, 0, g); plane(0.7, 0.45, new THREE.MeshBasicMaterial({color: '#99e9f2'}), 0, 1.55, 0.41, g, 0); plane(0.9, 0.2, new THREE.MeshBasicMaterial({color: '#fff'}), 0, 2.05, 0.41, g, 0); }
+  for (const [x, z] of [[78.7, -12.5], [89.3, -12.5], [78.7, -28.5], [89.3, -28.5]]) { const g = new THREE.Group(); g.position.set(x + (x < MK.ax ? 0.5 : -0.5), 5.6, z); g.rotation.y = x < MK.ax ? 0.6 : Math.PI - 0.6; M.add(g); box(0.7, 0.35, 0.35, '#f8f9fa', 0, 0, 0, g); }
+  // entrance arch with the market's name and who chose it
+  { const g = new THREE.Group(); g.position.set(MK.ax, 0, -10.8); M.add(g);
+    for (const x of [-6.6, 6.6]) box(0.9, 9.2, 0.9, '#2A2D34', x, 4.6, 0, g);
+    box(14.4, 3.6, 0.6, '#2A2D34', 0, 9.4, 0, g);
+    const face = textBoard(1536, 384, '#2A2D34', [{text: marketName.n, y: 160, color: '#F5C343', font: `900 170px ${FONT}`}, {text: marketName.h, y: 300, color: '#ffffff', font: '700 58px Arial, sans-serif', dir: 'ltr'}], '#F5C343');
+    for (const s of [1, -1]) { const m = plane(13.6, 3.4, new THREE.MeshBasicMaterial({map: face}), 0, 9.4, s * 0.31, g, 0); if (s < 0) m.rotation.y = Math.PI; }
+  }
+  // shoppers walking up and down the aisle
+  const person = (kind) => {
+    const g = new THREE.Group();
+    const body = kind === 'abaya' ? '#1f1f24' : '#f8f9fa';
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.56, 10), tm(body)); b.position.y = 0.78; b.castShadow = true; g.add(b);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), tm(kind === 'abaya' ? '#1f1f24' : '#d9a77a')); h.position.y = 1.74; g.add(h);
+    if (kind !== 'abaya') { const s = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), tm(kind === 'red' ? '#d63a3a' : '#f1f3f5')); s.position.y = 1.8; s.scale.set(1.12, 0.9, 1.12); g.add(s); }
+    return g;
+  };
+  for (let i = 0; i < 12; i++) { const k = ['red', 'white', 'abaya'][i % 3]; const p = person(k); M.add(p); mkWalkers.push({p, x: 80.6 + random('mwx' + i) * 6.8, z0: -12 - random('mwz' + i) * 34, v: (random('mwv' + i) < 0.5 ? -1 : 1) * (0.9 + random('mws' + i) * 0.6)}); }
+}
 // moving traffic
 const traffic = Array.from({length: 9}, (_, i) => { const c = carMesh(CAR_COLORS[Math.floor(random('tc' + i) * CAR_COLORS.length)]); city.add(c); return {c, lane: i % 2 ? 1 : -1, x0: -150 + i * 37, v: 8 + random('tv' + i) * 3}; });
 
@@ -383,6 +471,8 @@ const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48), new THREE.M
 ring.rotation.x = Math.PI / 2; ring.visible = false; scene.add(ring);
 let picked = null;
 const pick = (r) => {
+  if (r.walk) { enterWalk(...r.walk); return; }
+  if (walk) exitWalk();
   picked = r; hint.style.opacity = 0;
   const b = r.b, h = b.f * FH;
   const R = Math.max(b.w, b.d) * 0.75;
@@ -413,8 +503,10 @@ const landmarks = [
   {n: 'دوّار العلم', h: '', kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت في نص المدينة', b: {x: 0, z: 0, w: 12, d: 12, f: 1}, front: 30, up: 10, ringDz: 0, ty: 7},
   {n: 'لوحة مدينة شرحوت ترحب بكم', h: '', kind: 'معلم', icon: '🏙️', note: 'أكبر لوحة في المدينة', b: {x: 0, z: -188, w: 64, d: 2, f: 7}, front: 130, up: 4, noRing: true, ty: 18},
 ];
+landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒', note: 'اضغط 🛒 السوق وتمشّى بين المحلات 🚶', b: {x: MK.ax, z: -28, w: 24, d: 38, f: 3}, front: 62, up: 38, noRing: true, ty: 1});
+const mktShops = MSHOPS.map((d) => ({n: `${d.word} (${marketName.n})`, h: '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
-const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks];
+const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
 const show = () => {
@@ -442,6 +534,7 @@ section(`🌴 النخل (${AR(palmHomes.length)})`, palmHomes);
 section(`🛣️ الشوارع (${AR(streets.length)})`, streets);
 section(`🚩 معالم المدينة (${AR(landmarks.length)})`, landmarks);
 section(`🏪 المحلات (${AR(shopItems.length)})`, shopItems.map((r) => ({...r, h: r.owner ? r.h : 'اللوحة فاضية'})));
+section(`🛒 محلات ${marketName.n} (${AR(mktShops.length)})`, mktShops.map((r) => ({...r, h: 'ادخل 🚶'})));
 if (data.pending.length) { const h = document.createElement('h3'); h.textContent = `🏗️ ينبنون في الحلقة الجاية (${AR(data.pending.length)})`; list.appendChild(h); data.pending.forEach((r) => { const d = document.createElement('div'); d.className = 'msg'; d.textContent = `${r.n} ${r.h}`; list.appendChild(d); }); }
 document.getElementById('listBtn').onclick = () => panel.classList.add('open');
 document.getElementById('closeP').onclick = () => panel.classList.remove('open');
@@ -452,6 +545,7 @@ const ray = new THREE.Raycaster(); ray.params.Line.threshold = 0.1;
 const ptr = new THREE.Vector2(); let down = null;
 canvas.addEventListener('pointerdown', (e) => { down = {x: e.clientX, y: e.clientY}; });
 canvas.addEventListener('pointerup', (e) => {
+  if (walk) return;
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
@@ -471,6 +565,77 @@ canvas.addEventListener('pointerup', (e) => {
 // deep link: ?بيت=اسم
 { const p = new URLSearchParams(location.search).get('بيت'); if (p) { const v = norm(p); const r = everyone.find((x) => norm(x.n + x.h) === v) ?? everyone.find((x) => norm(x.n + x.h).includes(v)); if (r) setTimeout(() => pick(r), 900); } }
 
+// ---------- walk mode: step inside the market at eye level ----------
+// drag to look around; hold ⬆ / ⬇ (or arrow keys / W S) to walk; ← → keys turn. You can walk the aisle and into any
+// shop through its open front; walls, counters and the street side stop you.
+let walk = null, mv = 0, turn = 0;
+const EYE = 1.65;
+const walkUI = document.getElementById('walk'), bottomUI = document.querySelector('.bottom');
+const canStand = (x, z) => {
+  if (z > -11.4 || z < -45.6 || x < 69.6 || x > 98.4) return false;
+  if (x > 78.4 && x < 89.6) return true; // the aisle
+  const zc = MK.zs.find((c) => Math.abs(z - c) < 3.3);
+  if (zc === undefined) return false;
+  const depth = x < MK.ax ? MK.west - x : x - MK.east; // metres inside the shop
+  if (depth > 4.2 && depth < 5.7 && Math.abs(z - zc) < 2.7) return false; // the counter
+  const shop = MSHOPS.find((d) => d.z === zc && (x < MK.ax ? d.side > 0 : d.side < 0));
+  if ((shop.word === 'بقالة' || shop.word === 'ملحمة') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if (shop.word === 'مطعم' && depth > 1.8 && depth < 3.4 && Math.abs(Math.abs(z - zc) - 2) < 0.9) return false; // tables
+  return true;
+};
+const enterWalk = (x, z, yaw) => {
+  walk = {x, z, yaw, pitch: -0.05}; fly = null; picked = null; ring.visible = false; tag.style.display = 'none';
+  controls.enabled = false; controls.autoRotate = false; hint.style.opacity = 0; res.hidden = true; panel.classList.remove('open');
+  walkUI.hidden = false; bottomUI.style.display = 'none'; document.querySelector('.search').style.display = 'none'; shopLamps.forEach((l) => { l.visible = true; });
+  history.replaceState(null, '', `?بيت=${encodeURIComponent(marketName.n)}`);
+};
+const exitWalk = () => {
+  if (!walk) return;
+  const ahead = new THREE.Vector3(walk.x - Math.sin(walk.yaw) * 6, 1, walk.z - Math.cos(walk.yaw) * 6);
+  controls.target.copy(ahead); walk = null; mv = 0; turn = 0;
+  controls.enabled = true; walkUI.hidden = true; bottomUI.style.display = ''; document.querySelector('.search').style.display = ''; shopLamps.forEach((l) => { l.visible = false; });
+  flyTo(new THREE.Vector3(MK.ax - 30, 46, 30), new THREE.Vector3(MK.ax, 0, -28));
+  history.replaceState(null, '', location.pathname);
+};
+const updateWalk = (dt) => {
+  walk.yaw += turn * dt * 1.6;
+  if (mv) {
+    const sp = 3.2 * mv * dt, nx = walk.x - Math.sin(walk.yaw) * sp, nz = walk.z - Math.cos(walk.yaw) * sp;
+    if (canStand(nx, nz)) { walk.x = nx; walk.z = nz; } else if (canStand(nx, walk.z)) walk.x = nx; else if (canStand(walk.x, nz)) walk.z = nz;
+  }
+  const bob = mv ? Math.sin(performance.now() / 140) * 0.04 : 0;
+  camera.position.set(walk.x, EYE + bob, walk.z);
+  camera.lookAt(walk.x - Math.sin(walk.yaw) * Math.cos(walk.pitch), EYE + bob + Math.sin(walk.pitch), walk.z - Math.cos(walk.yaw) * Math.cos(walk.pitch));
+};
+// look around by dragging (one finger / mouse)
+let look = null;
+canvas.addEventListener('pointerdown', (e) => { if (walk) look = {x: e.clientX, y: e.clientY}; });
+addEventListener('pointermove', (e) => {
+  if (!walk || !look) return;
+  walk.yaw += (e.clientX - look.x) * 0.006; walk.pitch = Math.max(-0.6, Math.min(0.5, walk.pitch - (e.clientY - look.y) * 0.004));
+  look = {x: e.clientX, y: e.clientY};
+});
+addEventListener('pointerup', () => { look = null; });
+const hold = (id, v) => {
+  const b = document.getElementById(id);
+  const on = (e) => { e.preventDefault(); mv = v; }, off = () => { if (mv === v) mv = 0; };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+};
+hold('fwd', 1); hold('back', -1);
+addEventListener('keydown', (e) => {
+  if (!walk || e.target === q) return;
+  if (e.key === 'ArrowUp' || e.key === 'w') mv = 1; else if (e.key === 'ArrowDown' || e.key === 's') mv = -1;
+  else if (e.key === 'ArrowLeft' || e.key === 'a') turn = 1; else if (e.key === 'ArrowRight' || e.key === 'd') turn = -1;
+  else if (e.key === 'Escape') exitWalk(); else return;
+  e.preventDefault();
+});
+addEventListener('keyup', (e) => {
+  if (['ArrowUp', 'ArrowDown', 'w', 's'].includes(e.key)) mv = 0;
+  if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(e.key)) turn = 0;
+});
+document.getElementById('exitWalk').onclick = exitWalk;
+document.getElementById('mktBtn').onclick = () => enterWalk(MK.ax, -8.5 - 3, 0);
+
 // ---------- loop ----------
 const clock = new THREE.Clock();
 const P = new THREE.Vector3();
@@ -482,7 +647,9 @@ renderer.setAnimationLoop(() => {
     camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e);
     if (fly.k >= 1) fly = null;
   }
-  controls.update();
+  if (walk) updateWalk(dt); else controls.update();
+  mkWalkers.forEach((w) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; w.p.position.set(w.x, 0.05 + Math.abs(Math.sin(t * 5 + w.x)) * 0.04, z); w.p.rotation.y = w.v > 0 ? Math.PI : 0; });
+  chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
   traffic.forEach((c) => {
     const L = 2 * SPAN; let s = c.x0 + c.lane * c.v * t; s = ((s + SPAN) % L + L) % L - SPAN;
     // swing around the roundabout: lane offset grows near x = 0
