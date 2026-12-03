@@ -385,6 +385,53 @@ const mkWalkers = [];
   const pave = canvasTex(256, 256, (g) => { g.fillStyle = '#b9bdc2'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(60,60,70,0.3)'; g.lineWidth = 2; for (let i = 0; i <= 256; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); } }, true);
   pave.repeat.set(6, 5);
   plane(44, 38, toon({map: pave}), MK.ax, 0.04, -29, M);
+  // ---- produce, digital scale and cashier (shown up close in walk mode) ----
+  const PG = {
+    sph: new THREE.SphereGeometry(1, 12, 9), cone: new THREE.ConeGeometry(1, 1, 6), cap: new THREE.CapsuleGeometry(0.06, 0.3, 4, 8),
+    banana: new THREE.TorusGeometry(0.17, 0.042, 6, 10, Math.PI / 2.4), small: new THREE.SphereGeometry(0.045, 7, 5),
+  };
+  const pineTex = canvasTex(64, 64, (g) => { g.fillStyle = '#d9a03a'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#7a5418'; g.lineWidth = 3; for (let i = -64; i < 128; i += 12) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke(); g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } });
+  const melonTex = canvasTex(64, 64, (g) => { g.fillStyle = '#2b8a3e'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#69db7c'; for (let i = 0; i < 64; i += 10) g.fillRect(i, 0, 4, 64); });
+  const M_ = {pine: toon({map: pineTex}), melon: toon({map: melonTex})};
+  const mesh = (geo, mat, p, s, parent, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r); parent.add(m); return m; };
+  const PRODUCE = {
+    tomato: (p, g, k) => { mesh(PG.sph, tm(k % 3 ? '#e03131' : '#f03e3e'), p, [0.13, 0.11, 0.13], g); mesh(PG.cone, tm('#2f9e44'), [p[0], p[1] + 0.11, p[2]], [0.06, 0.03, 0.06], g); },
+    cucumber: (p, g, k) => mesh(PG.cap, tm(k % 2 ? '#2b8a3e' : '#37b24d'), p, [1, 1, 1], g, [0, k * 0.7, Math.PI / 2]),
+    apple: (p, g, k) => { mesh(PG.sph, tm(k % 4 === 1 ? '#94d82d' : '#c92a2a'), p, [0.12, 0.11, 0.12], g); mesh(PG.cap, tm('#5c3d1e'), [p[0], p[1] + 0.12, p[2]], [0.25, 0.12, 0.25], g); },
+    grapes: (p, g, k) => { for (let i = 0; i < 14; i++) { const lv = Math.floor(i / 4); mesh(PG.small, tm(k % 2 ? '#7048e8' : '#5f3dc4'), [p[0] + Math.cos(i * 2.1) * (0.11 - lv * 0.025), p[1] + 0.12 - lv * 0.05, p[2] + Math.sin(i * 2.1) * (0.11 - lv * 0.025)], [1, 1, 1], g); } },
+    banana: (p, g, k) => { for (let i = 0; i < 4; i++) mesh(PG.banana, tm(i % 2 ? '#fcc419' : '#ffd43b'), [p[0] + i * 0.05 - 0.08, p[1], p[2]], [1, 1, 1], g, [Math.PI / 2 + 0.2, k * 0.8, 0.3 + i * 0.12]); },
+    pineapple: (p, g) => { mesh(PG.sph, M_.pine, [p[0], p[1] + 0.12, p[2]], [0.13, 0.22, 0.13], g); for (let i = 0; i < 5; i++) mesh(PG.cone, tm('#2f9e44'), [p[0] + Math.cos(i * 1.26) * 0.04, p[1] + 0.4, p[2] + Math.sin(i * 1.26) * 0.04], [0.04, 0.22, 0.04], g, [Math.cos(i * 1.26) * 0.4, 0, -Math.sin(i * 1.26) * 0.4]); },
+    orange: (p, g, k) => { mesh(PG.sph, tm(k % 3 ? '#f08c00' : '#fd7e14'), p, [0.12, 0.115, 0.12], g); mesh(PG.cone, tm('#2f9e44'), [p[0], p[1] + 0.12, p[2] + 0.03], [0.04, 0.02, 0.06], g); },
+    melon: (p, g) => mesh(PG.sph, M_.melon, p, [0.32, 0.25, 0.25], g, [0, 0.3, 0]),
+  };
+  // a slanted crate full of one kind of produce
+  const produceCrate = (kind, x, y, z, g, cols = 4, rows = 3, gap = 0.24) => {
+    const c = new THREE.Group(); c.position.set(x, y, z); c.rotation.x = 0.22; g.add(c);
+    box(1.05, 0.3, 0.85, '#c8a06a', 0, 0.15, 0, c);
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) PRODUCE[kind]([(i - (cols - 1) / 2) * gap, 0.34, (j - (rows - 1) / 2) * gap], c, i + j * cols);
+  };
+  // digital scale: steel pan + green display
+  const digitalScale = (x, y, z, g) => {
+    box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
+    mesh(new THREE.BoxGeometry(0.62, 0.02, 0.48), tm('#adb5bd'), [x, y + 0.14, z - 0.02], [1, 1, 1], g);
+    const scr = textBoard(256, 96, '#0b1d12', [{text: '1.250 kg', y: 50, color: '#51cf66', font: '700 52px Arial, sans-serif', dir: 'ltr'}], '#495057');
+    const pole = box(0.08, 0.3, 0.08, '#adb5bd', x, y + 0.27, z + 0.3, g);
+    void pole; plane(0.42, 0.16, new THREE.MeshBasicMaterial({map: scr}), x, y + 0.46, z + 0.31, g, 0);
+  };
+  // cashier: till with a tilted screen, keypad, drawer, receipt and a card machine
+  const cashier = (x, y, z, g) => {
+    box(0.8, 0.22, 0.6, '#343a40', x, y + 0.11, z, g); // drawer
+    box(0.55, 0.06, 0.32, '#495057', x, y + 0.25, z + 0.08, g); // keypad
+    const keys = canvasTex(64, 40, (c) => { c.fillStyle = '#495057'; c.fillRect(0, 0, 64, 40); c.fillStyle = '#e9ecef'; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) c.fillRect(4 + i * 15, 4 + j * 12, 11, 8); c.fillStyle = '#51cf66'; c.fillRect(49, 28, 11, 8); });
+    plane(0.5, 0.28, new THREE.MeshBasicMaterial({map: keys}), x, y + 0.285, z + 0.08, g);
+    box(0.06, 0.32, 0.06, '#212529', x, y + 0.4, z - 0.18, g);
+    const scr = textBoard(320, 200, '#1864ab', [{text: 'المجموع', y: 60, color: '#fff', font: `900 46px ${FONT}`}, {text: '25.50 ر.س', y: 140, color: '#ffe066', font: `900 54px ${FONT}`}], '#212529');
+    const s = plane(0.48, 0.3, new THREE.MeshBasicMaterial({map: scr}), x, y + 0.625, z - 0.13, g, 0); s.rotation.x = -0.25;
+    box(0.52, 0.34, 0.04, '#212529', x, y + 0.62, z - 0.18, g).rotation.x = -0.25;
+    box(0.14, 0.18, 0.02, '#ffffff', x + 0.32, y + 0.34, z - 0.1, g); // receipt
+    box(0.14, 0.04, 0.24, '#111', x - 0.55, y + 0.02, z + 0.12, g); // card machine
+    plane(0.1, 0.07, new THREE.MeshBasicMaterial({color: '#74c0fc'}), x - 0.55, y + 0.045, z + 0.08, g);
+  };
   const shopMat = {wall: tm('#f4ead6'), side: tm('#e6d3ae'), roof: tm('#c97b4a'), post: tm('#6b4a2a')};
   MSHOPS.forEach((d, i) => {
     const g = new THREE.Group(); g.position.set(mkFront(d.side), 0, d.z); g.rotation.y = d.side > 0 ? Math.PI / 2 : -Math.PI / 2; M.add(g);
@@ -402,14 +449,30 @@ const mkWalkers = [];
     const lamp = new THREE.PointLight('#fff1d6', 14, 11, 1.6); lamp.position.set(0, 3.3, -4.5); lamp.visible = false; shopLamps.push(lamp); g.add(lamp);
     box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
     for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
-    for (let k = 0; k < 15; k++) { const c = d.goods[k % d.goods.length]; box(0.6, 0.45, 0.4, c, -2.6 + (k % 5) * 1.3, 1.17 + Math.floor(k / 5) * 0.8, -8.1, g); }
-    if (d.word === 'خضار') for (let k = 0; k < 3; k++) { box(1.3, 0.5, 1, '#c8a06a', -1.6 + k * 1.6, 1.25, -5, g); for (let v = 0; v < 6; v++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), tm(d.goods[(k + v) % d.goods.length])); m.position.set(-2 + k * 1.6 + (v % 3) * 0.4, 1.6, -5.22 + Math.floor(v / 3) * 0.44); g.add(m); } }
+    if (d.word === 'خضار') { const K = ['tomato', 'apple', 'orange', 'grapes', 'banana', 'cucumber']; for (let k = 0; k < 9; k++) { const c = new THREE.Group(); c.position.set(-2.1 + (k % 3) * 2.1, 0.95 + Math.floor(k / 3) * 0.8, -8.15); c.scale.setScalar(0.85); g.add(c); produceCrate(K[k % K.length], 0, 0, 0, c, 4, 2, 0.24); c.children[0].rotation.x = 0; } }
+    else for (let k = 0; k < 15; k++) { const c = d.goods[k % d.goods.length]; box(0.6, 0.45, 0.4, c, -2.6 + (k % 5) * 1.3, 1.17 + Math.floor(k / 5) * 0.8, -8.1, g); }
+    if (d.word === 'خضار') {
+      // two tiered stands (low crates in front, high at the back) on each side, the middle left free to walk to the counter
+      const SL = [[-1, ['tomato', 'cucumber'], ['apple', 'grapes']], [1, ['banana', 'pineapple'], ['orange', 'apple']]];
+      for (const [s, front, back] of SL) {
+        for (const [y, z] of [[0.42, -1.9], [0.86, -2.85]]) { box(2.3, 0.08, 0.95, '#8c6a45', s * 2.6, y, z, g); for (const lx of [-1.05, 1.05]) box(0.08, y, 0.08, '#6b4a2a', s * 2.6 + lx, y / 2, z + 0.4, g); }
+        front.forEach((k, j) => k === 'pineapple' ? produceCrate(k, s * (2.05 + j * 1.1), 0.46, -1.9, g, 2, 2, 0.42) : produceCrate(k, s * (2.05 + j * 1.1), 0.46, -1.9, g));
+        back.forEach((k, j) => produceCrate(k, s * (2.05 + j * 1.1), 0.9, -2.85, g));
+      }
+      // watermelons piled on a pallet by the door, one cut open
+      box(1.2, 0.12, 1, '#a0784f', -2.7, 0.06, -0.7, g);
+      for (let k = 0; k < 5; k++) PRODUCE.melon([-3.0 + (k % 3) * 0.32, 0.36 + Math.floor(k / 3) * 0.36, -0.85 + (k % 2) * 0.32], g);
+      { const half = new THREE.Group(); half.position.set(-2.5, 0.42, -0.35); g.add(half);
+        mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M_.melon, [0, 0, 0], [0.3, 0.24, 0.24], half, [Math.PI, 0, 0]);
+        const cut = plane(0.58, 0.46, new THREE.MeshBasicMaterial({map: canvasTex(128, 100, (c) => { c.fillStyle = '#2b8a3e'; c.beginPath(); c.ellipse(64, 50, 62, 48, 0, 0, 7); c.fill(); c.fillStyle = '#f5f5dc'; c.beginPath(); c.ellipse(64, 50, 56, 43, 0, 0, 7); c.fill(); c.fillStyle = '#e8384f'; c.beginPath(); c.ellipse(64, 50, 52, 39, 0, 0, 7); c.fill(); c.fillStyle = '#212529'; for (let i = 0; i < 18; i++) c.fillRect(30 + (i * 37) % 70, 24 + (i * 23) % 52, 4, 6); }), transparent: true}), 0, 0.005, 0, half); void cut; }
+      digitalScale(-1.3, 1.0, -5, g); cashier(1.2, 1.0, -5, g);
+    }
     if (d.word === 'ملحمة' || d.word === 'بقالة') { // display fridge with glass
       box(5.4, 1.1, 1.4, '#e9ecef', 0, 0.55, -1.6, g);
       const gl = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.8, 1.1), new THREE.MeshBasicMaterial({color: '#a5d8ff', transparent: true, opacity: 0.45})); gl.position.set(0, 1.45, -1.5); g.add(gl);
       for (let k = 0; k < 4; k++) box(0.8, 0.3, 0.6, d.goods[k % d.goods.length], -1.8 + k * 1.2, 1.2, -1.5, g);
     }
-    if (d.word === 'بقالة') { box(0.9, 0.24, 0.7, '#f1f3f5', 1.6, 1.12, -5, g); const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 16), tm('#adb5bd')); pan.position.set(1.6, 1.3, -5); g.add(pan); }
+    if (d.word === 'بقالة') { digitalScale(1.4, 1.0, -5, g); cashier(-1.2, 1.0, -5, g); }
     if (d.word === 'مطعم') { // oven, hood, chimney, two tables
       box(2.6, 1.4, 1.4, '#495057', 0, 0.7, -7.6, g); box(2.8, 0.6, 1.6, '#ced4da', 0, 2.7, -7.6, g);
       const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.6, 12), tm('#adb5bd')); ch.position.set(0, 4.6, -7.6); ch.castShadow = true; g.add(ch);
@@ -580,6 +643,7 @@ const canStand = (x, z) => {
   if (depth > 4.2 && depth < 5.7 && Math.abs(z - zc) < 2.7) return false; // the counter
   const shop = MSHOPS.find((d) => d.z === zc && (x < MK.ax ? d.side > 0 : d.side < 0));
   if ((shop.word === 'بقالة' || shop.word === 'ملحمة') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if (shop.word === 'خضار' && depth > 0.3 && depth < 3.4 && Math.abs(z - zc) > 1.3) return false; // produce stands + melons
   if (shop.word === 'مطعم' && depth > 1.8 && depth < 3.4 && Math.abs(Math.abs(z - zc) - 2) < 0.9) return false; // tables
   return true;
 };
