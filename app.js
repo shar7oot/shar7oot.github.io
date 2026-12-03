@@ -516,6 +516,27 @@ const mkWalkers = [];
   const watch = (x, y, z, g, col) => { box(0.05, 0.06, 0.015, '#212529', x, y + 0.04, z, g); box(0.022, 0.1, 0.01, col, x, y + 0.04, z - 0.005, g); plane(0.04, 0.05, SCR[2], x, y + 0.04, z + 0.008, g, 0); };
   const buds = (x, y, z, g) => { mesh(new THREE.CapsuleGeometry(0.03, 0.02, 4, 8), tm('#f8f9fa'), [x, y + 0.035, z], [1, 1, 0.6], g, [0, 0, Math.PI / 2]); };
   const phoneBox = (x, y, z, g, k) => { box(0.12, 0.22, 0.05, '#f8f9fa', x, y + 0.11, z, g); plane(0.08, 0.16, SCR[k % SCR.length], x, y + 0.11, z + 0.026, g, 0); };
+  // ---- grocery: packaged products on gondola shelves, drinks fridge, sacks and water packs ----
+  const labelTex = (bg, stripe, word) => canvasTex(64, 96, (c) => { c.fillStyle = bg; c.fillRect(0, 0, 64, 96); c.fillStyle = stripe; c.fillRect(0, 30, 64, 26); c.fillStyle = bg; c.font = '900 16px Tahoma'; c.textAlign = 'center'; c.fillText(word, 32, 49); c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.arc(32, 74, 10, 0, 7); c.fill(); });
+  const LBL = [['#e03131', '#ffd43b', 'رقائق'], ['#1c7ed6', '#ffffff', 'حليب'], ['#f08c00', '#ffffff', 'عصير'], ['#2f9e44', '#ffe066', 'شاي'], ['#7048e8', '#ffffff', 'بسكويت'], ['#c92a2a', '#ffffff', 'معكرونة'], ['#e8590c', '#fff3bf', 'كورن'], ['#0b7285', '#ffffff', 'تونة']].map(([a, b, w]) => toon({map: labelTex(a, b, w)}));
+  const GROC = {
+    cereal: (x, y, z, g, k, ry) => { const m = mesh(new THREE.BoxGeometry(0.2, 0.28, 0.07), LBL[k % LBL.length], [x, y + 0.14, z], [1, 1, 1], g, [0, ry, 0]); void m; },
+    chips: (x, y, z, g, k, ry) => mesh(PG.sph, LBL[(k * 3) % LBL.length], [x, y + 0.13, z], [0.1, 0.13, 0.045], g, [0, ry, 0]),
+    can: (x, y, z, g, k) => { mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 10), tm(['#e03131', '#2f9e44', '#1c7ed6', '#fab005', '#0b7285'][k % 5]), [x, y + 0.055, z], [1, 1, 1], g); mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.01, 10), tm('#ced4da'), [x, y + 0.115, z], [1, 1, 1], g); },
+    bottle: (x, y, z, g, k) => { mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.24, 10), glassMat(['#a5d8ff', '#ffc078', '#b2f2bb', '#ffa8a8'][k % 4], 0.75), [x, y + 0.12, z], [1, 1, 1], g); mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 8), tm(['#1c7ed6', '#f08c00', '#2f9e44', '#e03131'][k % 4]), [x, y + 0.255, z], [1, 1, 1], g); },
+    carton: (x, y, z, g, k, ry) => mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), LBL[k % 2 ? 1 : 2], [x, y + 0.1, z], [1, 1, 1], g, [0, ry, 0]),
+  };
+  const KINDS = ['cereal', 'chips', 'can', 'bottle', 'carton'];
+  // a gondola along a side wall (x = ±3.2), its products facing the middle of the shop
+  const gondola = (x, g, start) => {
+    const s = Math.sign(x), ry = -s * Math.PI / 2;
+    box(0.06, 1.95, 3.6, '#e9ecef', x + s * 0.28, 0.975, -2.6, g); box(0.6, 0.12, 3.62, '#1c7ed6', x, 2.0, -2.6, g); for (const z of [-0.8, -4.4]) box(0.56, 1.95, 0.05, '#dee2e6', x, 0.975, z, g);
+    [0.08, 0.55, 1.02, 1.49].forEach((y, r) => {
+      box(0.52, 0.03, 3.5, '#ced4da', x, y, -2.6, g);
+      const kind = KINDS[(start + r) % KINDS.length], n = kind === 'cereal' ? 13 : kind === 'chips' ? 14 : 22;
+      for (let i = 0; i < n; i++) GROC[kind](x - s * 0.08, y + 0.015, -0.95 - i * (3.3 / n), g, i + r, ry);
+    });
+  };
   // digital scale: steel pan + green display
   const digitalScale = (x, y, z, g) => {
     box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
@@ -561,6 +582,7 @@ const mkWalkers = [];
     else if (d.word === 'حلويات') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 5; k++) { const x = -2.6 + k * 1.3; if (y < 1.5) SWEETS.choc(x, y + 0.04, -8.1, g, ['#c92a2a', '#5c3d1e', '#7048e8', '#1c7ed6', '#e64980'][k]); else if (y < 2) SWEETS.jar(x, y + 0.04, -8.1, g, [['#f03e3e', '#ffd43b'], ['#69db7c', '#ffffff'], ['#e599f7', '#4dabf7'], ['#ff922b', '#f8f9fa'], ['#5c3d1e', '#e0b23a']][k]); else SWEETS.cake(x, y + 0.04, -8.1, g, 0.6); } }
     else if (d.word === 'عطور') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 9; k++) bottle(-2.7 + k * 0.68, y + 0.04, -8.1, g, (k + y * 10) % 4 | 0, PERF[(k + Math.round(y * 3)) % PERF.length], 1.25); }
     else if (d.word === 'ملحمة') { for (let k = 0; k < 18; k++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 10), tm(['#c92a2a', '#f08c00', '#fab005', '#5c940d', '#8f5b3a', '#e8590c'][k % 6])); j.position.set(-2.6 + (k % 6) * 1.04, 1.1 + Math.floor(k / 6) * 0.8, -8.1); g.add(j); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 10), tm('#dee2e6')); lid.position.set(j.position.x, j.position.y + 0.21, -8.1); g.add(lid); } }
+    else if (d.word === 'بقالة') { [0.9, 1.7, 2.5].forEach((y, r) => { const kind = ['cereal', 'can', 'bottle'][r], n = kind === 'cereal' ? 18 : 30; for (let i = 0; i < n; i++) GROC[kind](-1.7 + i * (4.8 / n), y + 0.02, -8.1, g, i + r * 3, 0); }); }
     else for (let k = 0; k < 15; k++) { const c = d.goods[k % d.goods.length]; box(0.6, 0.45, 0.4, c, -2.6 + (k % 5) * 1.3, 1.17 + Math.floor(k / 5) * 0.8, -8.1, g); }
     if (d.word === 'خضار') {
       // two tiered stands (low crates in front, high at the back) on each side, the middle left free to walk to the counter
@@ -578,7 +600,7 @@ const mkWalkers = [];
         const cut = plane(0.58, 0.46, new THREE.MeshBasicMaterial({map: canvasTex(128, 100, (c) => { c.fillStyle = '#2b8a3e'; c.beginPath(); c.ellipse(64, 50, 62, 48, 0, 0, 7); c.fill(); c.fillStyle = '#f5f5dc'; c.beginPath(); c.ellipse(64, 50, 56, 43, 0, 0, 7); c.fill(); c.fillStyle = '#e8384f'; c.beginPath(); c.ellipse(64, 50, 52, 39, 0, 0, 7); c.fill(); c.fillStyle = '#212529'; for (let i = 0; i < 18; i++) c.fillRect(30 + (i * 37) % 70, 24 + (i * 23) % 52, 4, 6); }), transparent: true}), 0, 0.005, 0, half); void cut; }
       digitalScale(-1.3, 1.0, -5, g); cashier(1.2, 1.0, -5, g);
     }
-    if (d.word === 'ملحمة' || d.word === 'بقالة') { // display fridge with glass
+    if (d.word === 'ملحمة') { // display fridge with glass
       box(5.4, 1.1, 1.4, '#e9ecef', 0, 0.55, -1.6, g);
       const gl = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.8, 1.1), new THREE.MeshBasicMaterial({color: '#a5d8ff', transparent: true, opacity: 0.45})); gl.position.set(0, 1.45, -1.5); g.add(gl);
       if (d.word === 'ملحمة') {
@@ -604,7 +626,23 @@ const mkWalkers = [];
       { const blk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.2, 16), tm('#a0784f')); blk.position.set(0, 1.1, -5); g.add(blk); box(0.08, 0.02, 0.36, '#ced4da', 0.1, 1.22, -5, g); box(0.06, 0.05, 0.18, '#343a40', 0.1, 1.22, -4.72, g); }
       cashier(1.4, 1.0, -5, g);
     }
-    if (d.word === 'بقالة') { digitalScale(1.4, 1.0, -5, g); cashier(-1.2, 1.0, -5, g); }
+    if (d.word === 'بقالة') {
+      gondola(-3.2, g, 0); gondola(3.2, g, 2);
+      // upright drinks fridge with glass doors in the back-left corner
+      { const f = new THREE.Group(); f.position.set(-2.6, 0, -7.0); f.rotation.y = Math.PI / 2; g.add(f);
+        box(1.6, 2.2, 0.8, '#dee2e6', 0, 1.1, 0, f); box(1.5, 2.0, 0.05, '#212529', 0, 1.1, 0.38, f);
+        for (const [y, kind] of [[0.25, 'bottle'], [0.75, 'can'], [1.25, 'bottle'], [1.7, 'carton']]) { box(1.4, 0.02, 0.6, '#f8f9fa', 0, y, 0, f); for (let i = 0; i < 10; i++) GROC[kind](-0.62 + i * 0.138, y + 0.01, 0.15, f, i, 0); }
+        mesh(new THREE.BoxGeometry(1.44, 1.9, 0.02), glassMat('#d0ebff', 0.25), [0, 1.1, 0.42], [1, 1, 1], f);
+        box(0.02, 1.9, 0.03, '#868e96', 0, 1.1, 0.43, f); for (const x of [-0.08, 0.08]) box(0.03, 0.4, 0.04, '#adb5bd', x, 1.2, 0.46, f);
+        const glow = plane(1.4, 0.18, new THREE.MeshBasicMaterial({map: textBoard(256, 34, '#1c7ed6', [{text: 'مشروبات باردة', y: 18, color: '#fff', font: `900 24px ${FONT}`}], '#1c7ed6')}), 0, 2.08, 0.43, f, 0); void glow; }
+      // by the door: rice sacks and packs of water
+      for (let i = 0; i < 4; i++) { const sk = mesh(PG.sph, toon({map: canvasTex(32, 32, (c) => { c.fillStyle = '#f1e3c6'; c.fillRect(0, 0, 32, 32); c.fillStyle = '#c92a2a'; c.fillRect(0, 12, 32, 7); })}), [2.8 - (i % 2) * 0.45, 0.16 + Math.floor(i / 2) * 0.26, -0.55], [0.21, 0.13, 0.16], g); void sk; }
+      for (let p = 0; p < 2; p++) for (let i = 0; i < 6; i++) GROC.bottle(-2.95 + (i % 3) * 0.1 + p * 0.38, 0.02 + Math.floor(i / 3) * 0.26, -0.55 + Math.floor(i / 3) * 0, g, 0);
+      // counter: scale, cashier, a rack of sweets and a basket of bread
+      digitalScale(1.4, 1.0, -5, g); cashier(-1.2, 1.0, -5, g);
+      { box(0.5, 0.5, 0.2, '#e03131', 0.2, 1.25, -5.2, g); for (let i = 0; i < 12; i++) box(0.09, 0.06, 0.04, ['#ffd43b', '#69db7c', '#4dabf7', '#f783ac'][i % 4], 0.05 + (i % 4) * 0.1, 1.1 + Math.floor(i / 4) * 0.13, -5.08, g); }
+      { mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.14, 12), tm('#a0784f'), [-2.0, 1.07, -5], [1, 1, 1], g); for (let i = 0; i < 4; i++) mesh(PG.cap, tm('#d9a35a'), [-2.12 + i * 0.08, 1.18, -5], [1.1, 0.9, 1.1], g, [Math.PI / 2, 0, 0.2]); }
+    }
     if (d.word === 'مطعم') { // oven, hood, chimney, two tables
       box(2.6, 1.4, 1.4, '#495057', 0, 0.7, -7.6, g); box(2.8, 0.6, 1.6, '#ced4da', 0, 2.7, -7.6, g);
       const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.6, 12), tm('#adb5bd')); ch.position.set(0, 4.6, -7.6); ch.castShadow = true; g.add(ch);
@@ -851,7 +889,8 @@ const marketStand = (x, z) => {
   const depth = x < MK.ax ? MK.west - x : x - MK.east; // metres inside the shop
   if (depth > 4.2 && depth < 5.7 && Math.abs(z - zc) < 2.7) return false; // the counter
   const shop = MSHOPS.find((d) => d.z === zc && (x < MK.ax ? d.side > 0 : d.side < 0));
-  if ((shop.word === 'بقالة' || shop.word === 'ملحمة' || shop.word === 'حلويات' || shop.word === 'جوالات') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if ((shop.word === 'ملحمة' || shop.word === 'حلويات' || shop.word === 'جوالات') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if (shop.word === 'بقالة' && ((depth > 0.3 && depth < 4.5 && Math.abs(z - zc) > 2.7) || (depth > 6.4 && Math.abs(z - zc) > 1.6))) return false; // gondolas, sacks, water, drinks fridge
   if (shop.word === 'جوالات' && depth > 0.6 && depth < 4.4 && Math.abs(z - zc) > 2.9) return false; // side displays
   if (shop.word === 'ملابس' && ((depth > 0.4 && depth < 4.5 && Math.abs(z - zc) > 2.6) || (depth > 0.4 && depth < 1.4 && Math.abs(Math.abs(z - zc) - 2.2) < 0.45) || (depth > 5.6 && Math.abs(z - zc) > 2.1))) return false; // racks, mannequins, mirror/curtain
   if (shop.word === 'حلويات' && depth > 2.8 && depth < 3.9 && Math.abs(z - zc) > 2.5) return false; // cake stand + lollipops
