@@ -658,7 +658,7 @@ const landmarks = [
   {n: 'دوّار العلم', h: '', kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت في نص المدينة', b: {x: 0, z: 0, w: 12, d: 12, f: 1}, front: 30, up: 10, ringDz: 0, ty: 7},
   {n: 'لوحة مدينة شرحوت ترحب بكم', h: '', kind: 'معلم', icon: '🏙️', note: 'أكبر لوحة في المدينة', b: {x: 0, z: -188, w: 64, d: 2, f: 7}, front: 130, up: 4, noRing: true, ty: 18},
 ];
-landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒', note: 'اضغط 🛒 السوق وتمشّى بين المحلات 🚶', b: {x: MK.ax, z: -28, w: 24, d: 38, f: 3}, front: 62, up: 38, noRing: true, ty: 1});
+landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒', note: 'اضغط «ادخل السوق» فوق البوابة وتمشّى 🚶', b: {x: MK.ax, z: -28, w: 24, d: 38, f: 3}, front: 62, up: 38, noRing: true, ty: 1});
 const mktShops = MSHOPS.map((d) => ({n: `${d.word} (${marketName.n})`, h: '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
@@ -723,7 +723,7 @@ canvas.addEventListener('pointerup', (e) => {
 // ---------- walk mode: step inside the market at eye level ----------
 // drag to look around; hold ⬆ / ⬇ (or arrow keys / W S) to walk; ← → keys turn. You can walk the aisle and into any
 // shop through its open front; walls, counters and the street side stop you.
-let walk = null, mv = 0, turn = 0;
+let walk = null, mv = 0, side = 0, turn = 0;
 const EYE = 1.65;
 const walkUI = document.getElementById('walk'), bottomUI = document.querySelector('.bottom');
 const canStand = (x, z) => {
@@ -749,18 +749,19 @@ const enterWalk = (x, z, yaw) => {
 const exitWalk = () => {
   if (!walk) return;
   const ahead = new THREE.Vector3(walk.x - Math.sin(walk.yaw) * 6, 1, walk.z - Math.cos(walk.yaw) * 6);
-  controls.target.copy(ahead); walk = null; mv = 0; turn = 0;
+  controls.target.copy(ahead); walk = null; mv = 0; side = 0; turn = 0;
   controls.enabled = true; walkUI.hidden = true; bottomUI.style.display = ''; document.querySelector('.search').style.display = ''; shopLamps.forEach((l) => { l.visible = false; });
   flyTo(new THREE.Vector3(MK.ax - 30, 46, 30), new THREE.Vector3(MK.ax, 0, -28));
   history.replaceState(null, '', location.pathname);
 };
 const updateWalk = (dt) => {
   walk.yaw += turn * dt * 1.6;
-  if (mv) {
-    const sp = 3.2 * mv * dt, nx = walk.x - Math.sin(walk.yaw) * sp, nz = walk.z - Math.cos(walk.yaw) * sp;
+  if (mv || side) {
+    const sp = 3.2 * dt, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); // forward; right = (-fz, fx)
+    const nx = walk.x + (fx * mv - fz * side) * sp, nz = walk.z + (fz * mv + fx * side) * sp;
     if (canStand(nx, nz)) { walk.x = nx; walk.z = nz; } else if (canStand(nx, walk.z)) walk.x = nx; else if (canStand(walk.x, nz)) walk.z = nz;
   }
-  const bob = mv ? Math.sin(performance.now() / 140) * 0.04 : 0;
+  const bob = mv || side ? Math.sin(performance.now() / 140) * 0.04 : 0;
   camera.position.set(walk.x, EYE + bob, walk.z);
   camera.lookAt(walk.x - Math.sin(walk.yaw) * Math.cos(walk.pitch), EYE + bob + Math.sin(walk.pitch), walk.z - Math.cos(walk.yaw) * Math.cos(walk.pitch));
 };
@@ -773,25 +774,38 @@ addEventListener('pointermove', (e) => {
   look = {x: e.clientX, y: e.clientY};
 });
 addEventListener('pointerup', () => { look = null; });
-const hold = (id, v) => {
+const hold = (id, v, axis = 'mv') => {
   const b = document.getElementById(id);
-  const on = (e) => { e.preventDefault(); mv = v; }, off = () => { if (mv === v) mv = 0; };
+  const set = (x) => { if (axis === 'mv') mv = x; else side = x; }, get = () => (axis === 'mv' ? mv : side);
+  const on = (e) => { e.preventDefault(); set(v); }, off = () => { if (get() === v) set(0); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
 };
-hold('fwd', 1); hold('back', -1);
+hold('fwd', 1); hold('back', -1); hold('right', 1, 'side'); hold('left', -1, 'side');
 addEventListener('keydown', (e) => {
   if (!walk || e.target === q) return;
   if (e.key === 'ArrowUp' || e.key === 'w') mv = 1; else if (e.key === 'ArrowDown' || e.key === 's') mv = -1;
-  else if (e.key === 'ArrowLeft' || e.key === 'a') turn = 1; else if (e.key === 'ArrowRight' || e.key === 'd') turn = -1;
+  else if (e.key === 'ArrowLeft') turn = 1; else if (e.key === 'ArrowRight') turn = -1;
+  else if (e.key === 'a') side = -1; else if (e.key === 'd') side = 1;
   else if (e.key === 'Escape') exitWalk(); else return;
   e.preventDefault();
 });
 addEventListener('keyup', (e) => {
   if (['ArrowUp', 'ArrowDown', 'w', 's'].includes(e.key)) mv = 0;
-  if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(e.key)) turn = 0;
+  if (['ArrowLeft', 'ArrowRight'].includes(e.key)) turn = 0;
+  if (['a', 'd'].includes(e.key)) side = 0;
 });
 document.getElementById('exitWalk').onclick = exitWalk;
-document.getElementById('mktBtn').onclick = () => enterWalk(MK.ax, -8.5 - 3, 0);
+const mktTag = document.getElementById('mktTag');
+mktTag.onclick = () => enterWalk(MK.ax, -8.5 - 3, 0);
+const MKP = new THREE.Vector3();
+const placeMktTag = () => { // the «ادخل السوق» button floats above the market's arch
+  if (walk) { mktTag.style.display = 'none'; return; }
+  MKP.set(MK.ax, 12.5, -11).project(camera);
+  const x = (MKP.x * 0.5 + 0.5) * innerWidth, y = (-MKP.y * 0.5 + 0.5) * innerHeight;
+  const on = MKP.z < 1 && x > -90 && x < innerWidth + 90 && y > 150 && y < innerHeight - 70;
+  mktTag.style.display = on ? 'block' : 'none';
+  if (on) { mktTag.style.left = `${Math.min(innerWidth - 78, Math.max(78, x))}px`; mktTag.style.top = `${y}px`; }
+};
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
@@ -820,6 +834,7 @@ renderer.setAnimationLoop(() => {
   const ph = Math.floor((t * 0.5) % 3); lights.forEach(([m, c], k) => m.material.color.set(2 - ph === k ? c : '#3b3f45'));
   if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = (picked.up ? 0.3 : picked.b.f * FH + 0.4) + Math.sin(t * 4) * 0.15; }
   renderer.render(scene, camera);
+  placeMktTag();
   if (picked) {
     P.set(picked.b.x, picked.b.f * FH + (picked.front ? 1.1 : 2.5), picked.b.z).project(camera);
     if (P.z < 1) { tag.style.display = 'block'; tag.style.left = `${(P.x * 0.5 + 0.5) * innerWidth}px`; tag.style.top = `${(-P.y * 0.5 + 0.5) * innerHeight - 10}px`; } else tag.style.display = 'none';
