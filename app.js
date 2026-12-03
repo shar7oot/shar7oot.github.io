@@ -377,7 +377,8 @@ const MSHOPS = [
 const mkFront = (side) => (side > 0 ? MK.west : MK.east);
 const marketName = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('سوق')) ?? {n: 'سوق الفهم', h: '@512p_'};
 let chimSmoke = [];
-const incense = []; // smoke curling up from the perfume shop's incense burner
+const incense = [];
+const spits = []; // shawarma cones turning in the restaurant // smoke curling up from the perfume shop's incense burner
 const shopLamps = []; // only on while walking inside (from above they light up the roofs)
 const mkWalkers = [];
 {
@@ -537,6 +538,23 @@ const mkWalkers = [];
       for (let i = 0; i < n; i++) GROC[kind](x - s * 0.08, y + 0.015, -0.95 - i * (3.3 / n), g, i + r, ry);
     });
   };
+  // ---- restaurant: kabsa, burger, fries, shawarma, drinks, tables and chairs ----
+  const riceTex = canvasTex(64, 64, (c) => { c.fillStyle = '#e8a33d'; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 160; i++) { c.fillStyle = i % 4 ? '#f6c66b' : '#b5651d'; c.fillRect((i * 37) % 64, (i * 23) % 64, 3, 1); } });
+  const meatConeTex = canvasTex(64, 64, (c) => { c.fillStyle = '#9c5a2c'; c.fillRect(0, 0, 64, 64); for (let y = 0; y < 64; y += 6) { c.fillStyle = y % 12 ? '#b8743a' : '#7a3f1c'; c.fillRect(0, y, 64, 3); } });
+  const FOOD = {
+    kabsa: (x, y, z, g) => { mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.03, 20), tm('#f8f9fa'), [x, y + 0.015, z], [1, 1, 1], g); mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon({map: riceTex}), [x, y + 0.03, z], [0.29, 0.13, 0.29], g); for (let i = 0; i < 3; i++) mesh(PG.sph, tm('#c97b3a'), [x + Math.cos(i * 2.1) * 0.08, y + 0.15, z + Math.sin(i * 2.1) * 0.08], [0.09, 0.06, 0.07], g); for (let i = 0; i < 8; i++) mesh(PG.sph, tm(i % 2 ? '#f8f0e3' : '#2b2b2b'), [x + Math.cos(i * 0.8) * 0.2, y + 0.1, z + Math.sin(i * 0.8) * 0.2], [0.015, 0.012, 0.015], g); },
+    burger: (x, y, z, g) => { mesh(PG.sph, tm('#d9a35a'), [x, y + 0.03, z], [0.085, 0.03, 0.085], g); mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 14), tm('#5c3317'), [x, y + 0.07, z], [1, 1, 1], g); box(0.15, 0.008, 0.15, '#ffd43b', x, y + 0.09, z, g).rotation.y = 0.4; mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.01, 14), tm('#69db7c'), [x, y + 0.1, z], [1, 1, 1], g); mesh(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), tm('#d9a35a'), [x, y + 0.105, z], [0.09, 0.06, 0.09], g); },
+    fries: (x, y, z, g) => { box(0.1, 0.12, 0.06, '#e03131', x, y + 0.06, z, g); for (let i = 0; i < 9; i++) box(0.012, 0.1, 0.012, '#ffd43b', x - 0.035 + (i % 5) * 0.018, y + 0.14 + (i % 3) * 0.01, z - 0.01 + Math.floor(i / 5) * 0.02, g).rotation.z = (i - 4) * 0.06; },
+    cup: (x, y, z, g, col = '#e03131') => { mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.15, 12), tm(col), [x, y + 0.075, z], [1, 1, 1], g); mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.012, 12), tm('#f8f9fa'), [x, y + 0.155, z], [1, 1, 1], g); box(0.008, 0.12, 0.008, '#f8f9fa', x + 0.01, y + 0.2, z, g).rotation.z = 0.2; },
+    wrap: (x, y, z, g) => { mesh(PG.cap, tm('#f1e3c6'), [x, y + 0.04, z], [0.7, 0.75, 0.7], g, [0, 0.4, Math.PI / 2]); mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 10), tm('#f8f9fa'), [x + 0.08, y + 0.04, z - 0.03], [1, 1, 1], g, [0, 0.4, Math.PI / 2]); },
+    tray: (x, y, z, g) => box(0.45, 0.02, 0.32, '#c92a2a', x, y + 0.01, z, g),
+  };
+  const diningTable = (x, z, g, food) => {
+    box(0.95, 0.05, 0.95, '#a0784f', x, 0.76, z, g); box(0.08, 0.74, 0.08, '#495057', x, 0.37, z, g); box(0.5, 0.04, 0.5, '#495057', x, 0.02, z, g);
+    for (const s of [-1, 1]) { const cz = z + s * 0.72; box(0.42, 0.05, 0.42, '#e8590c', x, 0.45, cz, g); box(0.42, 0.45, 0.05, '#e8590c', x, 0.7, cz + s * 0.19, g); for (const [lx, lz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) box(0.03, 0.44, 0.03, '#343a40', x + lx, 0.22, cz + lz, g); }
+    food(x, 0.785, z);
+    box(0.01, 1.4, 0.01, '#343a40', x, 3.1, z, g); mesh(new THREE.ConeGeometry(0.22, 0.2, 14, 1, true), tm('#2A2D34'), [x, 2.35, z], [1, 1, 1], g); mesh(PG.sph, new THREE.MeshBasicMaterial({color: '#fff3bf'}), [x, 2.27, z], [0.07, 0.07, 0.07], g);
+  };
   // digital scale: steel pan + green display
   const digitalScale = (x, y, z, g) => {
     box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
@@ -577,6 +595,7 @@ const mkWalkers = [];
     box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
     for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
     if (d.word === 'خضار') { const K = ['tomato', 'apple', 'orange', 'grapes', 'banana', 'cucumber']; for (let k = 0; k < 9; k++) { const c = new THREE.Group(); c.position.set(-2.1 + (k % 3) * 2.1, 0.95 + Math.floor(k / 3) * 0.8, -8.15); c.scale.setScalar(0.85); g.add(c); produceCrate(K[k % K.length], 0, 0, 0, c, 4, 2, 0.24); c.children[0].rotation.x = 0; } }
+    else if (d.word === 'مطعم') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 6; k++) { const x = -2.6 + k * 1.04; if ((k + y * 10) % 2 < 1) { mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.28, 14), tm('#ced4da'), [x, y + 0.16, -8.1], [1, 1, 1], g); mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 14), tm('#868e96'), [x, y + 0.31, -8.1], [1, 1, 1], g); } else for (let i = 0; i < 5; i++) mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.025, 14), tm('#f8f9fa'), [x, y + 0.03 + i * 0.03, -8.1], [1, 1, 1], g); } }
     else if (d.word === 'جوالات') { for (const y of [0.9, 1.7]) for (let k = 0; k < 12; k++) phoneBox(-2.75 + k * 0.5, y, -8.1, g, k); }
     else if (d.word === 'ملابس') { for (const y of [1.7, 2.5]) for (let k = 0; k < 6; k++) folded(-2.6 + k * 1.04, y, -8.1, g, [['#f8f9fa', '#dee2e6', '#f8f9fa'], ['#1c7ed6', '#74c0fc', '#1c7ed6'], ['#2A2D34', '#495057', '#2A2D34'], ['#e64980', '#f783ac', '#e64980'], ['#ffd43b', '#fab005', '#ffd43b'], ['#2f9e44', '#69db7c', '#2f9e44']][k]); for (let k = 0; k < 7; k++) shoes(-2.7 + k * 0.9, 0.9, -8.1, g, ['#212529', '#8f5b3a', '#f8f9fa', '#1c7ed6', '#c92a2a', '#495057', '#e0b23a'][k]); }
     else if (d.word === 'حلويات') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 5; k++) { const x = -2.6 + k * 1.3; if (y < 1.5) SWEETS.choc(x, y + 0.04, -8.1, g, ['#c92a2a', '#5c3d1e', '#7048e8', '#1c7ed6', '#e64980'][k]); else if (y < 2) SWEETS.jar(x, y + 0.04, -8.1, g, [['#f03e3e', '#ffd43b'], ['#69db7c', '#ffffff'], ['#e599f7', '#4dabf7'], ['#ff922b', '#f8f9fa'], ['#5c3d1e', '#e0b23a']][k]); else SWEETS.cake(x, y + 0.04, -8.1, g, 0.6); } }
@@ -647,7 +666,23 @@ const mkWalkers = [];
       box(2.6, 1.4, 1.4, '#495057', 0, 0.7, -7.6, g); box(2.8, 0.6, 1.6, '#ced4da', 0, 2.7, -7.6, g);
       const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.6, 12), tm('#adb5bd')); ch.position.set(0, 4.6, -7.6); ch.castShadow = true; g.add(ch);
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.5, 0.4, 12), tm('#868e96')); cap.position.set(0, 6.5, -7.6); g.add(cap);
-      for (const x of [-2, 2]) { box(1.4, 0.1, 1.4, '#f8f9fa', x, 0.9, -2.6, g); box(0.12, 0.9, 0.12, '#495057', x, 0.45, -2.6, g); }
+      // dining area: four tables with chairs, food and hanging lamps (middle left free to walk to the counter)
+      diningTable(-2.4, -1.5, g, (x, y, z) => { FOOD.kabsa(x, y, z, g); FOOD.cup(x + 0.36, y, z - 0.3, g, '#1c7ed6'); });
+      diningTable(2.4, -1.5, g, (x, y, z) => { FOOD.tray(x, y, z, g); FOOD.burger(x - 0.1, y + 0.02, z, g); FOOD.fries(x + 0.12, y + 0.02, z - 0.05, g); FOOD.cup(x + 0.3, y, z + 0.25, g); });
+      diningTable(-2.4, -3.3, g, (x, y, z) => { FOOD.wrap(x - 0.1, y, z + 0.1, g); FOOD.wrap(x + 0.12, y, z - 0.1, g); FOOD.cup(x + 0.3, y, z + 0.28, g, '#2f9e44'); });
+      diningTable(2.4, -3.3, g, (x, y, z) => { FOOD.kabsa(x, y, z, g); FOOD.cup(x - 0.36, y, z + 0.3, g, '#e8590c'); });
+      // kitchen behind the counter: shawarma spit with its heater, a fryer; the oven + hood above stay
+      { const sp = new THREE.Group(); sp.position.set(-2.0, 1.0, -6.5); g.add(sp);
+        box(0.7, 0.06, 0.7, '#adb5bd', 0, 0, 0, sp); box(0.03, 1.4, 0.03, '#ced4da', 0, 0.7, 0, sp);
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.85, 14), toon({map: meatConeTex})); cone.position.y = 0.62; sp.add(cone); spits.push(cone);
+        box(0.55, 1.0, 0.06, '#495057', 0, 0.62, -0.38, sp); plane(0.45, 0.85, new THREE.MeshBasicMaterial({color: '#ff922b'}), 0, 0.62, -0.345, sp, 0); }
+      { box(0.9, 0.95, 0.7, '#ced4da', 2.0, 0.475, -6.6, g); box(0.7, 0.04, 0.5, '#ffd43b', 2.0, 0.96, -6.6, g); for (const x of [1.82, 2.18]) { box(0.16, 0.12, 0.3, '#868e96', x, 1.05, -6.6, g); box(0.02, 0.02, 0.3, '#343a40', x, 1.12, -6.35, g); } }
+      // menu board above the back shelves and an «اطلب هنا» sign over the counter
+      plane(5.8, 0.82, new THREE.MeshBasicMaterial({map: textBoard(1400, 200, '#2A2D34', [{text: 'كبسة ٢٥  •  شاورما ١٢  •  برجر ١٨  •  بطاطس ٨  •  مشروب ٥', y: 108, color: '#ffe066', font: `900 50px ${FONT}`}], '#F5C343')}), 0, 3.25, -4.55, g, 0); for (const x of [-2.6, 2.6]) box(0.015, 0.3, 0.015, '#343a40', x, 3.8, -4.55, g);
+      { const s = plane(1.3, 0.35, new THREE.MeshBasicMaterial({map: textBoard(320, 86, '#e8590c', [{text: 'اطلب هنا 👇', y: 46, color: '#fff', font: `900 44px ${FONT}`}], '#fff')}), 0.4, 2.55, -4.7, g, 0); void s; box(0.01, 0.3, 0.01, '#343a40', -0.15, 2.8, -4.7, g); box(0.01, 0.3, 0.01, '#343a40', 0.95, 2.8, -4.7, g); }
+      // counter: cashier and a ready order on a tray
+      cashier(1.6, 1.0, -5, g); FOOD.tray(-0.1, 1.0, -5, g); FOOD.burger(-0.2, 1.02, -5, g); FOOD.fries(0.05, 1.02, -5.05, g); FOOD.cup(0.18, 1.0, -4.92, g);
+      { const st = new THREE.Group(); st.position.set(-1.4, 1.0, -5); g.add(st); for (let i = 0; i < 2; i++) FOOD.wrap(-0.1 + i * 0.2, 0, 0, st); }
       const w = new THREE.Vector3(); ch.getWorldPosition(w);
       chimSmoke = Array.from({length: 8}, (_, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({color: '#ced4da', transparent: true, opacity: 0.4})); m.userData = {x: w.x, z: w.z, k: k / 8}; M.add(m); return m; });
     }
@@ -896,7 +931,7 @@ const marketStand = (x, z) => {
   if (shop.word === 'حلويات' && depth > 2.8 && depth < 3.9 && Math.abs(z - zc) > 2.5) return false; // cake stand + lollipops
   if (shop.word === 'خضار' && depth > 0.3 && depth < 3.4 && Math.abs(z - zc) > 1.3) return false; // produce stands + melons
   if (shop.word === 'عطور' && ((depth > 0.6 && depth < 4.4 && Math.abs(z - zc) > 2.6) || (depth > 1.6 && depth < 2.8 && Math.abs(z - zc) < 0.75))) return false; // cabinets + pedestal
-  if (shop.word === 'مطعم' && depth > 1.8 && depth < 3.4 && Math.abs(Math.abs(z - zc) - 2) < 0.9) return false; // tables
+  if (shop.word === 'مطعم' && depth > 0.6 && depth < 4.2 && Math.abs(z - zc) > 1.75) return false; // tables + chairs
   return true;
 };
 // walking the whole city: streets, yards and parking are open; buildings, the roundabout island and the market's
@@ -991,6 +1026,7 @@ renderer.setAnimationLoop(() => {
   }
   if (walk) updateWalk(dt); else controls.update();
   mkWalkers.forEach((w) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; w.p.position.set(w.x, 0.05 + Math.abs(Math.sin(t * 5 + w.x)) * 0.04, z); w.p.rotation.y = w.v > 0 ? Math.PI : 0; w.p.visible = !walk || Math.hypot(w.x - walk.x, z - walk.z) > 1.6; });
+  spits.forEach((m) => { m.rotation.y = t * 0.8; });
   incense.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t * 2 + k * 6) * 0.06, m.userData.y + k * 1.1, m.userData.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 0.45 * (1 - k); });
   chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
   traffic.forEach((c) => {
