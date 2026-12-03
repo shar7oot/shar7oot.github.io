@@ -425,10 +425,11 @@ const PEOPLE = (() => {
       part(G.sph, M.black, [0, 0.105, 0.01], [0.142, 0.06, 0.134], [0, 0, 0], head);  // and the forehead, leaving the eye slit
       part(new THREE.ConeGeometry(0.27, 0.32, 14), M.black, [0, -0.17, -0.02], [1, 1, 0.85], [0, 0, 0], head);
     } else if (kind === 'girl') {
-      part(G.cap, M.hair, [0, 0.02, -0.01], [0.145, 0.15, 0.145], [0, 0, 0], head);
-      for (const s of [-1, 1]) { part(G.sph, M.hair, [s * 0.16, -0.06, -0.04], [0.05, 0.08, 0.05], [0, 0, 0], head); part(G.sph, tm('#f783ac'), [s * 0.15, 0.0, -0.04], [0.025, 0.025, 0.025], [0, 0, 0], head); }
+      part(G.cap, M.hair, [0, 0.03, -0.012], [0.152, 0.16, 0.152], [-0.42, 0, 0], head);          // hair over the whole head, hairline above the brows
+      part(G.sph, M.hair, [0, -0.13, -0.085], [0.14, 0.24, 0.07], [0.12, 0, 0], head);            // long hair down the back to the shoulders
+      for (const s of [-1, 1]) { part(G.sph, M.hair, [s * 0.13, -0.11, -0.01], [0.045, 0.17, 0.06], [0, 0, s * -0.1], head); part(G.sph, tm('#f783ac'), [s * 0.12, 0.08, 0.05], [0.025, 0.025, 0.025], [0, 0, 0], head); }
     } else if (kind === 'boy' && r('bt') < 0.5) part(G.cap, M.white, [0, 0.07, -0.005], [0.14, 0.09, 0.14], [0, 0, 0], head);
-    else part(G.cap, M.hair, [0, 0.025, -0.01], [0.142, 0.12, 0.142], [0, 0, 0], head);
+    else { part(G.cap, M.hair, [0, 0.03, -0.012], [0.15, 0.16, 0.15], [-0.42, 0, 0], head); part(G.sph, M.hair, [0, -0.02, -0.05], [0.13, 0.13, 0.1], [0, 0, 0], head); } // short hair covering the whole head
     g.scale.setScalar(kid ? 0.62 + r('ks') * 0.08 : 0.95 + r('as') * 0.1);
     return {g, arms, legs};
   };
