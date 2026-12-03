@@ -319,7 +319,7 @@ let fallTex = null;
   pines.forEach((p, i) => { setI(pineM, i, [p[0], 0, p[1]], p[3] * 6, [p[2], p[2] * (0.9 + p[3] * 0.4), p[2]]); pineM.setColorAt(i, greens[Math.floor(p[3] * 5)]); });
   rounds.forEach((p, i) => { setI(roundM, i, [p[0], 0, p[1]], p[3] * 6, [p[2], p[2], p[2]]); roundM.setColorAt(i, greens[4 - Math.floor(p[3] * 5)]); });
   for (const m of [trunks, pineM, roundM]) { m.castShadow = false; m.receiveShadow = false; city.add(m); }
-  // green mountains in a ring (low-poly cones), snowless, darker towards the top
+  // brown mountains in a ring (low-poly cones) with snow caps
   const mg = new THREE.ConeGeometry(1, 1, 8, 1); mg.translate(0, 0.5, 0);
   const peaks = [];
   for (let k = 0; k < 46; k++) {
@@ -330,13 +330,17 @@ let fallTex = null;
   }
   peaks.push([-62, -415, 150, 70, 0.3], [62, -415, 140, 70, 0.7]); // the two mountains that hold the waterfall
   const mtn = instanced(mg, toon({color: '#ffffff', flatShading: true}), peaks.length);
-  const mcol = ['#4f9a45', '#5fae4f', '#3f8a44', '#6bb85a'].map((c) => new THREE.Color(c));
+  const mcol = ['#8b6b4a', '#7a5c3e', '#9c7a55', '#6e5238'].map((c) => new THREE.Color(c));
   peaks.forEach((p, i) => { setI(mtn, i, [p[0], -2, p[1]], p[4] * 3, [p[3], p[2], p[3]]); mtn.setColorAt(i, mcol[Math.floor(p[4] * 4)]); });
   mtn.castShadow = mtn.receiveShadow = false; city.add(mtn);
+  // snow caps: the same cone shape, the top 32% of each mountain, a touch wider so it sits over the rock
+  const SN = 0.32, snow = instanced(mg, toon({color: '#f8fbff', flatShading: true}), peaks.length);
+  peaks.forEach((p, i) => setI(snow, i, [p[0], -2 + p[2] * (1 - SN), p[1]], p[4] * 3, [p[3] * SN * 1.04, p[2] * SN * 1.01, p[3] * SN * 1.04]));
+  snow.castShadow = snow.receiveShadow = false; city.add(snow);
   // the waterfall: a cliff between the two mountains, falling water (scrolling texture), a lake and foam
   const W = 26, TOP = 96, ZC = -392;
-  box(64, TOP, 30, '#4a8f3f', 0, TOP / 2 - 2, ZC - 18, city);
-  box(64, 4, 30, '#5fae4f', 0, TOP, ZC - 18, city);
+  box(64, TOP, 30, '#7a5c3e', 0, TOP / 2 - 2, ZC - 18, city);
+  box(64, 4, 30, '#f8fbff', 0, TOP, ZC - 18, city);
   for (const x of [-26, -14, 16, 27]) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(5 + random('rk' + x) * 3, 0), tm('#6b7280')); r.position.set(x, 3, ZC - 1); city.add(r); }
   fallTex = canvasTex(64, 256, (c) => {
     c.fillStyle = '#7cc8f0'; c.fillRect(0, 0, 64, 256);
