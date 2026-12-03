@@ -360,6 +360,86 @@ const streetName = data.streets[0] ? `شارع ${data.streets[0]}` : 'شارع �
   box(2.5, 0.85, 0.08, '#ffffff', 0, 3.6, 0, g);
   plane(2.4, 0.75, new THREE.MeshBasicMaterial({map: textBoard(512, 160, '#1c5fb8', [{text: streetName, y: 84, color: '#fff', font: `900 ${streetName.length > 10 ? 60 : 78}px ${FONT}`}])}), 0, 3.6, 0.06, g, 0);
 }
+// ---------- townsfolk: men in thobe + shemagh / ghutra / taqiyah / bare head, men in suits, women in abayas,
+// boys in thobes and girls in dresses; faces (eyes, brows, nose, mouth, some beards) and arms with hands that swing ----------
+const PEOPLE = (() => {
+  const SKIN = ['#d9a77a', '#c68e5f', '#e7b98f', '#b07a4f'];
+  const checker = (a, b) => { const t = canvasTex(32, 32, (c) => { c.fillStyle = b; c.fillRect(0, 0, 32, 32); c.fillStyle = a; for (let y = 0; y < 32; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 32; x += 8) c.fillRect(x, y, 4, 4); }, true); t.repeat.set(3, 3); return toon({map: t}); };
+  const M = {shemagh: checker('#d63a3a', '#f8f9fa'), ghutra: tm('#f8f9fa'), black: tm('#1b1b1f'), hair: tm('#1e1612'), eye: tm('#111111'), mouth: tm('#8a3b2e'), white: tm('#f8f9fa'), agal: tm('#121212')};
+  const part = (geo, mat, p, s = [1, 1, 1], r = [0, 0, 0], parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r); m.castShadow = true; parent.add(m); return m; };
+  const G = {sph: new THREE.SphereGeometry(1, 14, 10), cap: new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), box: new THREE.BoxGeometry(1, 1, 1),
+    limb: new THREE.CylinderGeometry(1, 0.85, 1, 8), torus: new THREE.TorusGeometry(1, 0.17, 6, 16)};
+  return (kind, seed) => {
+    const g = new THREE.Group(), r = (k) => random('pp' + seed + k);
+    const kid = kind === 'boy' || kind === 'girl';
+    const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
+    const robe = kind === 'abaya' ? M.black : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a'][Math.floor(r('su') * 3)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : tm(['#f8f9fa', '#f1f3f5', '#eef3f8'][Math.floor(r('th') * 3)]);
+    const legs = [], arms = [];
+    // body
+    if (kind === 'suit') {
+      part(G.limb, robe, [0, 1.12, 0], [0.21, 0.62, 0.15], [0, 0, 0], g);                         // jacket
+      part(G.box, M.white, [0, 1.3, 0.13], [0.1, 0.22, 0.01], [0, 0, 0], g);                       // shirt
+      part(G.box, tm('#c92a2a'), [0, 1.27, 0.14], [0.035, 0.2, 0.01], [0, 0, 0], g);                 // tie
+      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.82, 0); g.add(hip); part(G.limb, robe, [0, -0.4, 0], [0.07, 0.8, 0.07], [0, 0, 0], hip); part(G.box, M.black, [0, -0.8, 0.04], [0.1, 0.06, 0.2], [0, 0, 0], hip); legs.push(hip); }
+    } else if (kind === 'girl') {
+      part(new THREE.CylinderGeometry(0.13, 0.3, 0.6, 14), robe, [0, 0.92, 0], [1, 1, 1], [0, 0, 0], g);
+      part(G.limb, robe, [0, 1.3, 0], [0.13, 0.26, 0.1], [0, 0, 0], g);
+      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.07, 0.66, 0); g.add(hip); part(G.limb, skin, [0, -0.3, 0], [0.045, 0.6, 0.045], [0, 0, 0], hip); part(G.box, M.white, [0, -0.62, 0.03], [0.08, 0.05, 0.15], [0, 0, 0], hip); legs.push(hip); }
+    } else {
+      part(new THREE.CylinderGeometry(0.2, 0.28, 1.42, 14), robe, [0, 0.72, 0], [1, kind === 'abaya' ? 1.02 : 1, 0.8], [0, 0, 0], g); // thobe / abaya
+      if (kind !== 'abaya') { part(G.box, M.white, [0, 1.38, 0.15], [0.08, 0.05, 0.02], [0, 0, 0], g); for (let i = 0; i < 3; i++) part(G.sph, tm('#ced4da'), [0, 1.3 - i * 0.07, 0.165], [0.012, 0.012, 0.012], [0, 0, 0], g); }
+      part(G.box, M.black, [0, 0.03, 0.06], [0.24, 0.05, 0.3], [0, 0, 0], g); // sandals / shoes
+    }
+    // arms with hands
+    const sleeve = kind === 'girl' ? skin : robe;
+    for (const s of [-1, 1]) {
+      const sh = new THREE.Group(); sh.position.set(s * (kind === 'girl' ? 0.16 : 0.24), kind === 'girl' ? 1.38 : 1.36, 0); g.add(sh);
+      part(G.limb, sleeve, [0, -0.28, 0], [0.055, 0.56, 0.055], [0, 0, 0], sh);
+      part(G.sph, skin, [0, -0.6, 0.01], [0.055, 0.065, 0.05], [0, 0, 0], sh);
+      sh.rotation.z = s * 0.08; arms.push(sh);
+    }
+    // head + face (the face looks along +z)
+    const hy = kind === 'girl' ? 1.58 : 1.62, head = new THREE.Group(); head.position.y = hy; g.add(head);
+    part(G.sph, skin, [0, 0, 0], [0.135, 0.15, 0.135], [0, 0, 0], head);
+    part(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10), skin, [0, -0.15, 0], [1, 1, 1], [0, 0, 0], head);
+    for (const s of [-1, 1]) {
+      part(G.sph, M.eye, [s * 0.047, 0.02, 0.122], [0.018, 0.022, 0.012], [0, 0, 0], head);
+      part(G.sph, M.white, [s * 0.047 + 0.005, 0.027, 0.13], [0.006, 0.006, 0.004], [0, 0, 0], head);
+      part(G.box, M.hair, [s * 0.048, 0.062, 0.123], [0.05, 0.011, 0.01], [0, 0, s * -0.12], head);
+    }
+    part(G.sph, skin, [0, -0.015, 0.138], [0.02, 0.028, 0.02], [0, 0, 0], head);
+    part(G.box, M.mouth, [0, -0.07, 0.128], [0.05, 0.012, 0.01], [0, 0, 0], head);
+    const man = ['shemagh', 'ghutra', 'taqiyah', 'thobe', 'suit'].includes(kind);
+    if (man && r('bd') < 0.6) { part(G.cap, M.hair, [0, -0.04, 0.012], [0.137, 0.09, 0.13], [Math.PI, 0, 0], head); part(G.box, M.hair, [0, -0.045, 0.13], [0.075, 0.014, 0.012], [0, 0, 0], head); part(G.box, M.mouth, [0, -0.072, 0.135], [0.04, 0.01, 0.01], [0, 0, 0], head); }
+    else if (man) part(G.box, M.hair, [0, -0.045, 0.13], [0.07, 0.013, 0.012], [0, 0, 0], head); // moustache only
+    // headwear / hair
+    if (kind === 'shemagh' || kind === 'ghutra') {
+      const cloth = kind === 'shemagh' ? M.shemagh : M.ghutra;
+      part(G.cap, cloth, [0, 0.03, -0.005], [0.152, 0.15, 0.155], [0, 0, 0], head);
+      part(G.box, cloth, [0, -0.13, -0.11], [0.3, 0.36, 0.05], [0.12, 0, 0], head);
+      for (const s of [-1, 1]) part(G.box, cloth, [s * 0.15, -0.12, -0.02], [0.035, 0.34, 0.2], [0, 0, s * -0.08], head);
+      part(G.torus, M.agal, [0, 0.11, -0.005], [0.12, 0.12, 0.12], [Math.PI / 2, 0, 0], head);
+    } else if (kind === 'taqiyah') part(G.cap, M.white, [0, 0.07, -0.005], [0.14, 0.09, 0.14], [0, 0, 0], head);
+    else if (kind === 'abaya') {
+      part(G.sph, M.black, [0, 0.01, -0.03], [0.158, 0.172, 0.15], [0, 0, 0], head);
+      part(new THREE.ConeGeometry(0.27, 0.32, 14), M.black, [0, -0.17, -0.02], [1, 1, 0.85], [0, 0, 0], head);
+    } else if (kind === 'girl') {
+      part(G.cap, M.hair, [0, 0.02, -0.01], [0.145, 0.15, 0.145], [0, 0, 0], head);
+      for (const s of [-1, 1]) { part(G.sph, M.hair, [s * 0.16, -0.06, -0.04], [0.05, 0.08, 0.05], [0, 0, 0], head); part(G.sph, tm('#f783ac'), [s * 0.15, 0.0, -0.04], [0.025, 0.025, 0.025], [0, 0, 0], head); }
+    } else if (kind === 'boy' && r('bt') < 0.5) part(G.cap, M.white, [0, 0.07, -0.005], [0.14, 0.09, 0.14], [0, 0, 0], head);
+    else part(G.cap, M.hair, [0, 0.025, -0.01], [0.142, 0.12, 0.142], [0, 0, 0], head);
+    g.scale.setScalar(kid ? 0.62 + r('ks') * 0.08 : 0.95 + r('as') * 0.1);
+    return {g, arms, legs};
+  };
+})();
+const animatePerson = (p, ph, moving = true) => {
+  const a = moving ? Math.sin(ph) * 0.55 : 0;
+  p.arms[0].rotation.x = a; p.arms[1].rotation.x = -a;
+  if (p.legs.length) { p.legs[0].rotation.x = -a * 0.8; p.legs[1].rotation.x = a * 0.8; }
+  return moving ? Math.abs(Math.cos(ph)) * 0.03 : 0;
+};
+const MIX = ['shemagh', 'abaya', 'ghutra', 'taqiyah', 'girl', 'suit', 'thobe', 'boy', 'abaya', 'shemagh', 'girl', 'ghutra', 'boy', 'abaya', 'suit', 'taqiyah'];
+
 // ---------- سوق الفهم (Day 9): the market on the north-east block, same layout as the episode ----------
 // Two shop rows face a central aisle (x = 84): west fronts at x = 78 (face +x), east fronts at x = 90 (face -x);
 // shop centres along z: -16.5 .. -40.5; covered walkway; entrance arch on the main street side (z = -10.8).
@@ -782,17 +862,11 @@ const mkWalkers = [];
     const face = textBoard(1536, 384, '#2A2D34', [{text: marketName.n, y: 160, color: '#F5C343', font: `900 170px ${FONT}`}, {text: marketName.h, y: 300, color: '#ffffff', font: '700 58px Arial, sans-serif', dir: 'ltr'}], '#F5C343');
     for (const s of [1, -1]) { const m = plane(13.6, 3.4, new THREE.MeshBasicMaterial({map: face}), 0, 9.4, s * 0.31, g, 0); if (s < 0) m.rotation.y = Math.PI; }
   }
-  // shoppers walking up and down the aisle
-  const person = (kind) => {
-    const g = new THREE.Group();
-    const body = kind === 'abaya' ? '#1f1f24' : '#f8f9fa';
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.56, 10), tm(body)); b.position.y = 0.78; b.castShadow = true; g.add(b);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), tm(kind === 'abaya' ? '#1f1f24' : '#d9a77a')); h.position.y = 1.74; g.add(h);
-    if (kind !== 'abaya') { const s = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), tm(kind === 'red' ? '#d63a3a' : '#f1f3f5')); s.position.y = 1.8; s.scale.set(1.12, 0.9, 1.12); g.add(s); }
-    return g;
-  };
-  for (let i = 0; i < 12; i++) { const k = ['red', 'white', 'abaya'][i % 3]; const p = person(k); M.add(p); mkWalkers.push({p, x: 80.6 + random('mwx' + i) * 6.8, z0: -12 - random('mwz' + i) * 34, v: (random('mwv' + i) < 0.5 ? -1 : 1) * (0.9 + random('mws' + i) * 0.6)}); }
+  // shoppers walking up and down the aisle (a mix of men, women and children)
+  for (let i = 0; i < 16; i++) { const p = PEOPLE(MIX[i], 'mk' + i); M.add(p.g); mkWalkers.push({p, x: 80.6 + random('mwx' + i) * 6.8, z0: -12 - random('mwz' + i) * 34, v: (random('mwv' + i) < 0.5 ? -1 : 1) * (0.9 + random('mws' + i) * 0.5)}); }
 }
+// people on the main street's sidewalks
+const sideWalkers = Array.from({length: 18}, (_, i) => { const p = PEOPLE(MIX[(i * 5) % MIX.length], 'sw' + i); city.add(p.g); return {p, side: i % 2 ? 1 : -1, x0: -160 + random('swx' + i) * 320, v: (random('swv' + i) < 0.5 ? -1 : 1) * (1.0 + random('sws' + i) * 0.5), dz: (random('swz' + i) - 0.5) * 1.2}; });
 // moving traffic
 const traffic = Array.from({length: 9}, (_, i) => { const c = carMesh(CAR_COLORS[Math.floor(random('tc' + i) * CAR_COLORS.length)]); city.add(c); return {c, lane: i % 2 ? 1 : -1, x0: -150 + i * 37, v: 8 + random('tv' + i) * 3}; });
 
@@ -1025,7 +1099,8 @@ renderer.setAnimationLoop(() => {
     if (fly.k >= 1) fly = null;
   }
   if (walk) updateWalk(dt); else controls.update();
-  mkWalkers.forEach((w) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; w.p.position.set(w.x, 0.05 + Math.abs(Math.sin(t * 5 + w.x)) * 0.04, z); w.p.rotation.y = w.v > 0 ? Math.PI : 0; w.p.visible = !walk || Math.hypot(w.x - walk.x, z - walk.z) > 1.6; });
+  mkWalkers.forEach((w, i) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(w.x, 0.05 + bob, z); w.p.g.rotation.y = w.v > 0 ? 0 : Math.PI; w.p.g.visible = !walk || Math.hypot(w.x - walk.x, z - walk.z) > 1.6; });
+  sideWalkers.forEach((w, i) => { let x = w.x0 + w.v * t; x = ((x + 164) % 328 + 328) % 328 - 164; const z = w.side * 8.1 + w.dz; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(x, 0.24 + bob, z); w.p.g.rotation.y = w.v > 0 ? Math.PI / 2 : -Math.PI / 2; w.p.g.visible = !walk || Math.hypot(x - walk.x, z - walk.z) > 1.6; });
   spits.forEach((m) => { m.rotation.y = t * 0.8; });
   incense.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t * 2 + k * 6) * 0.06, m.userData.y + k * 1.1, m.userData.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 0.45 * (1 - k); });
   chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
