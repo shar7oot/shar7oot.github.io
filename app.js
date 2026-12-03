@@ -726,7 +726,7 @@ canvas.addEventListener('pointerup', (e) => {
 let walk = null, mv = 0, side = 0, turn = 0;
 const EYE = 1.65;
 const walkUI = document.getElementById('walk'), bottomUI = document.querySelector('.bottom');
-const canStand = (x, z) => {
+const marketStand = (x, z) => {
   if (z > -11.4 || z < -45.6 || x < 69.6 || x > 98.4) return false;
   if (x > 78.4 && x < 89.6) return true; // the aisle
   const zc = MK.zs.find((c) => Math.abs(z - c) < 3.3);
@@ -740,26 +740,37 @@ const canStand = (x, z) => {
   if (shop.word === 'مطعم' && depth > 1.8 && depth < 3.4 && Math.abs(Math.abs(z - zc) - 2) < 0.9) return false; // tables
   return true;
 };
-const enterWalk = (x, z, yaw) => {
-  walk = {x, z, yaw, pitch: -0.05}; fly = null; picked = null; ring.visible = false; tag.style.display = 'none';
+// walking the whole city: streets, yards and parking are open; buildings, the roundabout island and the market's
+// shop walls stop you (inside the market the market rules apply)
+const inMarket = (x, z) => x > 68.8 && x < 99.2 && z > -44.6 && z < -12.4;
+const cityStand = (x, z) => {
+  if (Math.abs(x) > 166 || Math.abs(z) > 166) return false;
+  if (inMarket(x, z)) return marketStand(x, z);
+  if (Math.hypot(x, z) < RB + 0.4) return false;
+  return !blds.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.4);
+};
+const enterWalk = (x, z, yaw, mode = 'market') => {
+  walk = {x, z, yaw, pitch: -0.05, mode}; fly = null; picked = null; ring.visible = false; tag.style.display = 'none';
   controls.enabled = false; controls.autoRotate = false; hint.style.opacity = 0; res.hidden = true; panel.classList.remove('open');
   walkUI.hidden = false; bottomUI.style.display = 'none'; document.querySelector('.search').style.display = 'none'; shopLamps.forEach((l) => { l.visible = true; });
-  history.replaceState(null, '', `?بيت=${encodeURIComponent(marketName.n)}`);
+  history.replaceState(null, '', mode === 'market' ? `?بيت=${encodeURIComponent(marketName.n)}` : location.pathname);
 };
 const exitWalk = () => {
   if (!walk) return;
   const ahead = new THREE.Vector3(walk.x - Math.sin(walk.yaw) * 6, 1, walk.z - Math.cos(walk.yaw) * 6);
+  const wasCity = walk.mode === 'city';
   controls.target.copy(ahead); walk = null; mv = 0; side = 0; turn = 0;
   controls.enabled = true; walkUI.hidden = true; bottomUI.style.display = ''; document.querySelector('.search').style.display = ''; shopLamps.forEach((l) => { l.visible = false; });
-  flyTo(new THREE.Vector3(MK.ax - 30, 46, 30), new THREE.Vector3(MK.ax, 0, -28));
+  if (wasCity) flyTo(HOME.pos.clone(), HOME.tgt.clone()); else flyTo(new THREE.Vector3(MK.ax - 30, 46, 30), new THREE.Vector3(MK.ax, 0, -28));
   history.replaceState(null, '', location.pathname);
 };
 const updateWalk = (dt) => {
   walk.yaw += turn * dt * 1.6;
   if (mv || side) {
-    const sp = 3.2 * dt, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); // forward; right = (-fz, fx)
+    const can = walk.mode === 'city' ? cityStand : marketStand;
+    const sp = (walk.mode === 'city' && !inMarket(walk.x, walk.z) ? 6.5 : 3.2) * dt, fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); // forward; right = (-fz, fx)
     const nx = walk.x + (fx * mv - fz * side) * sp, nz = walk.z + (fz * mv + fx * side) * sp;
-    if (canStand(nx, nz)) { walk.x = nx; walk.z = nz; } else if (canStand(nx, walk.z)) walk.x = nx; else if (canStand(walk.x, nz)) walk.z = nz;
+    if (can(nx, nz)) { walk.x = nx; walk.z = nz; } else if (can(nx, walk.z)) walk.x = nx; else if (can(walk.x, nz)) walk.z = nz;
   }
   const bob = mv || side ? Math.sin(performance.now() / 140) * 0.04 : 0;
   camera.position.set(walk.x, EYE + bob, walk.z);
@@ -797,9 +808,10 @@ addEventListener('keyup', (e) => {
 document.getElementById('exitWalk').onclick = exitWalk;
 const mktTag = document.getElementById('mktTag');
 mktTag.onclick = () => enterWalk(MK.ax, -8.5 - 3, 0);
+document.getElementById('cityWalk').onclick = () => enterWalk(-16, 8.6, -Math.PI / 2, 'city');
 const MKP = new THREE.Vector3();
 const placeMktTag = () => { // the «ادخل السوق» button floats above the market's arch
-  if (walk) { mktTag.style.display = 'none'; return; }
+  if (walk || camera.position.distanceTo(MKP.set(MK.ax, 0, -28)) > 150) { mktTag.style.display = 'none'; return; } // only when you're close to the market
   MKP.set(MK.ax, 12.5, -11).project(camera);
   const x = (MKP.x * 0.5 + 0.5) * innerWidth, y = (-MKP.y * 0.5 + 0.5) * innerHeight;
   const on = MKP.z < 1 && x > -90 && x < innerWidth + 90 && y > 150 && y < innerHeight - 70;
