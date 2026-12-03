@@ -499,6 +499,23 @@ const mkWalkers = [];
   };
   const folded = (x, y, z, g, cols) => cols.forEach((c, i) => box(0.42, 0.07, 0.32, c, x, y + 0.04 + i * 0.075, z, g));
   const shoes = (x, y, z, g, col) => { for (const s of [-0.07, 0.07]) { box(0.11, 0.08, 0.28, col, x + s, y + 0.05, z, g); box(0.12, 0.025, 0.3, '#f8f9fa', x + s, y + 0.012, z, g); } };
+  // ---- phone shop: phones with lit screens, watches, earbuds, accessories wall, boxes ----
+  const WALL = [['#4dabf7', '#7048e8'], ['#ff922b', '#e64980'], ['#69db7c', '#1c7ed6'], ['#ffd43b', '#f76707'], ['#e599f7', '#5f3dc4'], ['#63e6be', '#0b7285']];
+  const screenTex = WALL.map(([a, b], i) => canvasTex(64, 128, (c) => { const gr = c.createLinearGradient(0, 0, 64, 128); gr.addColorStop(0, a); gr.addColorStop(1, b); c.fillStyle = gr; c.fillRect(0, 0, 64, 128); c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '700 14px Arial'; c.textAlign = 'center'; c.fillText(`${9 + i}:41`, 32, 30); for (let k = 0; k < 8; k++) { c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(8 + (k % 4) * 13, 70 + Math.floor(k / 4) * 16, 9, 9); } }));
+  const SCR = screenTex.map((m) => new THREE.MeshBasicMaterial({map: m}));
+  const BODY = ['#212529', '#dee2e6', '#1864ab', '#e64980', '#495057', '#e0b23a'];
+  const phone = (x, y, z, g, k, tilt = -0.35, ry = 0) => { // standing on a small stand, screen towards +z
+    const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.set(tilt, ry, 0); p.scale.setScalar(1.5); g.add(p);
+    box(0.1, 0.2, 0.012, BODY[k % BODY.length], 0, 0.1, 0, p);
+    plane(0.088, 0.186, SCR[k % SCR.length], 0, 0.1, 0.007, p, 0);
+    box(0.03, 0.03, 0.006, '#343a40', -0.025, 0.17, -0.009, p);
+    box(0.06, 0.02, 0.08, '#adb5bd', 0, 0.01, -0.04, g === p ? p : g).position.set(x, y + 0.01, z - 0.04);
+    return p;
+  };
+  const tablet = (x, y, z, g, k) => { const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.x = -0.4; g.add(p); box(0.3, 0.22, 0.012, '#495057', 0, 0.11, 0, p); plane(0.28, 0.2, SCR[k % SCR.length], 0, 0.11, 0.007, p, 0); };
+  const watch = (x, y, z, g, col) => { box(0.05, 0.06, 0.015, '#212529', x, y + 0.04, z, g); box(0.022, 0.1, 0.01, col, x, y + 0.04, z - 0.005, g); plane(0.04, 0.05, SCR[2], x, y + 0.04, z + 0.008, g, 0); };
+  const buds = (x, y, z, g) => { mesh(new THREE.CapsuleGeometry(0.03, 0.02, 4, 8), tm('#f8f9fa'), [x, y + 0.035, z], [1, 1, 0.6], g, [0, 0, Math.PI / 2]); };
+  const phoneBox = (x, y, z, g, k) => { box(0.12, 0.22, 0.05, '#f8f9fa', x, y + 0.11, z, g); plane(0.08, 0.16, SCR[k % SCR.length], x, y + 0.11, z + 0.026, g, 0); };
   // digital scale: steel pan + green display
   const digitalScale = (x, y, z, g) => {
     box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
@@ -539,6 +556,7 @@ const mkWalkers = [];
     box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
     for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
     if (d.word === 'خضار') { const K = ['tomato', 'apple', 'orange', 'grapes', 'banana', 'cucumber']; for (let k = 0; k < 9; k++) { const c = new THREE.Group(); c.position.set(-2.1 + (k % 3) * 2.1, 0.95 + Math.floor(k / 3) * 0.8, -8.15); c.scale.setScalar(0.85); g.add(c); produceCrate(K[k % K.length], 0, 0, 0, c, 4, 2, 0.24); c.children[0].rotation.x = 0; } }
+    else if (d.word === 'جوالات') { for (const y of [0.9, 1.7]) for (let k = 0; k < 12; k++) phoneBox(-2.75 + k * 0.5, y, -8.1, g, k); }
     else if (d.word === 'ملابس') { for (const y of [1.7, 2.5]) for (let k = 0; k < 6; k++) folded(-2.6 + k * 1.04, y, -8.1, g, [['#f8f9fa', '#dee2e6', '#f8f9fa'], ['#1c7ed6', '#74c0fc', '#1c7ed6'], ['#2A2D34', '#495057', '#2A2D34'], ['#e64980', '#f783ac', '#e64980'], ['#ffd43b', '#fab005', '#ffd43b'], ['#2f9e44', '#69db7c', '#2f9e44']][k]); for (let k = 0; k < 7; k++) shoes(-2.7 + k * 0.9, 0.9, -8.1, g, ['#212529', '#8f5b3a', '#f8f9fa', '#1c7ed6', '#c92a2a', '#495057', '#e0b23a'][k]); }
     else if (d.word === 'حلويات') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 5; k++) { const x = -2.6 + k * 1.3; if (y < 1.5) SWEETS.choc(x, y + 0.04, -8.1, g, ['#c92a2a', '#5c3d1e', '#7048e8', '#1c7ed6', '#e64980'][k]); else if (y < 2) SWEETS.jar(x, y + 0.04, -8.1, g, [['#f03e3e', '#ffd43b'], ['#69db7c', '#ffffff'], ['#e599f7', '#4dabf7'], ['#ff922b', '#f8f9fa'], ['#5c3d1e', '#e0b23a']][k]); else SWEETS.cake(x, y + 0.04, -8.1, g, 0.6); } }
     else if (d.word === 'عطور') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 9; k++) bottle(-2.7 + k * 0.68, y + 0.04, -8.1, g, (k + y * 10) % 4 | 0, PERF[(k + Math.round(y * 3)) % PERF.length], 1.25); }
@@ -637,7 +655,33 @@ const mkWalkers = [];
         const w = new THREE.Vector3(); mb.getWorldPosition(w);
         for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({color: '#f1f3f5', transparent: true, opacity: 0.5})); m.userData = {x: w.x, y: w.y + 0.5, z: w.z, k: k / 6}; M.add(m); incense.push(m); } }
     }
-    if (d.word === 'جوالات') for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.6), new THREE.MeshBasicMaterial({color: k % 2 ? '#212529' : '#1c7ed6'})); p.position.set(-2 + k * 0.8, 1.04, -5); g.add(p); }
+    if (d.word === 'جوالات') {
+      // front glass counter: phones on stands, watches and earbuds
+      box(5.6, 1.0, 1.2, '#212529', 0, 0.5, -1.6, g); box(5.62, 0.06, 1.22, '#4dabf7', 0, 0.55, -1.6, g);
+      mesh(new THREE.BoxGeometry(5.4, 0.45, 1.0), glassMat('#e7f5ff', 0.18), [0, 1.23, -1.6], [1, 1, 1], g);
+      for (let k = 0; k < 10; k++) phone(-2.4 + k * 0.53, 1.01, -1.45, g, k);
+      for (let k = 0; k < 6; k++) watch(-2.3 + k * 0.92, 1.01, -1.85, g, ['#f8f9fa', '#212529', '#e64980', '#1c7ed6', '#e0b23a', '#69db7c'][k]);
+      for (let k = 0; k < 5; k++) buds(-1.9 + k * 0.92, 1.01, -1.85, g);
+      // side wall displays: rows of demo phones and tablets with price tags
+      for (const s of [-1, 1]) {
+        box(0.5, 1.0, 3.3, '#f1f3f5', s * 3.4, 0.5, -2.6, g); box(0.08, 1.7, 3.3, '#2A2D34', s * 3.66, 1.85, -2.6, g);
+        const wall = new THREE.Group(); wall.position.set(s * 3.3, 0, -2.6); wall.rotation.y = -s * Math.PI / 2; g.add(wall);
+        for (let k = 0; k < 6; k++) phone(-1.3 + k * 0.52, 1.0, 0, wall, k + (s > 0 ? 3 : 0), -0.3);
+        for (let k = 0; k < 3; k++) tablet(-1.0 + k * 1.0, 1.65, -0.25, wall, k + 2);
+        ['٨٩٩', '١٢٩٩', '٦٤٩'].forEach((p, k) => plane(0.4, 0.14, new THREE.MeshBasicMaterial({map: textBoard(160, 56, '#ffffff', [{text: p + ' ر.س', y: 30, color: '#1c7ed6', font: `900 30px ${FONT}`}], '#1c7ed6')}), -1.0 + k * 1.0, 0.93, 0.26, wall, 0));
+      }
+      // back wall: accessory pegboard (cases, chargers, headphones) above boxed phones
+      { const peg = plane(6.2, 1.2, toon({map: canvasTex(128, 32, (c) => { c.fillStyle = '#e9ecef'; c.fillRect(0, 0, 128, 32); c.fillStyle = '#adb5bd'; for (let x = 4; x < 128; x += 8) for (let y = 4; y < 32; y += 8) c.fillRect(x, y, 2, 2); })}), 0, 2.55, -8.3, g, 0); void peg;
+        for (let k = 0; k < 9; k++) { const x = -2.6 + k * 0.65; box(0.012, 0.12, 0.012, '#868e96', x, 2.9, -8.25, g);
+          if (k % 3 === 0) { mesh(new THREE.TorusGeometry(0.11, 0.025, 6, 16, Math.PI), tm(['#212529', '#e64980', '#4dabf7'][k % 3 ? 1 : (k / 3) % 3]), [x, 2.7, -8.2], [1, 1, 1], g); box(0.05, 0.09, 0.05, '#212529', x - 0.11, 2.62, -8.2, g); box(0.05, 0.09, 0.05, '#212529', x + 0.11, 2.62, -8.2, g); }
+          else if (k % 3 === 1) { box(0.14, 0.26, 0.03, ['#ffd43b', '#69db7c', '#e599f7', '#ff8787'][k % 4], x, 2.7, -8.22, g); box(0.1, 0.2, 0.012, '#f8f9fa', x, 2.68, -8.2, g); }
+          else { box(0.12, 0.14, 0.04, '#f8f9fa', x, 2.75, -8.2, g); const cb = mesh(new THREE.TorusGeometry(0.06, 0.008, 4, 12), tm('#f8f9fa'), [x, 2.55, -8.2], [1, 1, 1], g); void cb; } }
+      }
+      // a promo sign on the side wall
+      { const ps = plane(1.6, 0.8, new THREE.MeshBasicMaterial({map: textBoard(512, 256, '#1c7ed6', [{text: 'عروض 📱', y: 80, color: '#ffffff', font: `900 80px ${FONT}`}, {text: 'جوالات • ساعات • سماعات', y: 180, color: '#ffe066', font: `800 44px ${FONT}`}], '#ffffff')}), 3.6, 3.0, -2.6, g, 0); ps.rotation.y = -Math.PI / 2; }
+      // counter: cashier, a couple of phone boxes and a charging dock
+      cashier(1.4, 1.0, -5, g); phoneBox(-0.3, 1.0, -5, g, 1); phoneBox(-0.6, 1.0, -5.05, g, 4); tablet(-1.6, 1.0, -5, g, 0);
+    }
     if (d.word === 'حلويات') {
       // glass display counter with trays
       box(5.6, 1.1, 1.4, '#fff0f6', 0, 0.55, -1.6, g); box(5.62, 0.1, 1.42, '#e64980', 0, 0.3, -1.6, g);
@@ -807,7 +851,8 @@ const marketStand = (x, z) => {
   const depth = x < MK.ax ? MK.west - x : x - MK.east; // metres inside the shop
   if (depth > 4.2 && depth < 5.7 && Math.abs(z - zc) < 2.7) return false; // the counter
   const shop = MSHOPS.find((d) => d.z === zc && (x < MK.ax ? d.side > 0 : d.side < 0));
-  if ((shop.word === 'بقالة' || shop.word === 'ملحمة' || shop.word === 'حلويات') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if ((shop.word === 'بقالة' || shop.word === 'ملحمة' || shop.word === 'حلويات' || shop.word === 'جوالات') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if (shop.word === 'جوالات' && depth > 0.6 && depth < 4.4 && Math.abs(z - zc) > 2.9) return false; // side displays
   if (shop.word === 'ملابس' && ((depth > 0.4 && depth < 4.5 && Math.abs(z - zc) > 2.6) || (depth > 0.4 && depth < 1.4 && Math.abs(Math.abs(z - zc) - 2.2) < 0.45) || (depth > 5.6 && Math.abs(z - zc) > 2.1))) return false; // racks, mannequins, mirror/curtain
   if (shop.word === 'حلويات' && depth > 2.8 && depth < 3.9 && Math.abs(z - zc) > 2.5) return false; // cake stand + lollipops
   if (shop.word === 'خضار' && depth > 0.3 && depth < 3.4 && Math.abs(z - zc) > 1.3) return false; // produce stands + melons
