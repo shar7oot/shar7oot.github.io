@@ -382,7 +382,7 @@ const PEOPLE = (() => {
       part(G.box, tm('#c92a2a'), [0, 1.27, 0.14], [0.035, 0.2, 0.01], [0, 0, 0], g);                 // tie
       for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.82, 0); g.add(hip); part(G.limb, robe, [0, -0.4, 0], [0.07, 0.8, 0.07], [0, 0, 0], hip); part(G.box, M.black, [0, -0.8, 0.04], [0.1, 0.06, 0.2], [0, 0, 0], hip); legs.push(hip); }
     } else if (kind === 'girl') {
-      part(new THREE.CylinderGeometry(0.13, 0.3, 0.6, 14), robe, [0, 0.92, 0], [1, 1, 1], [0, 0, 0], g);
+      part(new THREE.CylinderGeometry(0.13, 0.32, 0.9, 14), robe, [0, 0.77, 0], [1, 1, 1], [0, 0, 0], g); // dress down below the knee
       part(G.limb, robe, [0, 1.3, 0], [0.13, 0.26, 0.1], [0, 0, 0], g);
       for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.07, 0.66, 0); g.add(hip); part(G.limb, skin, [0, -0.3, 0], [0.045, 0.6, 0.045], [0, 0, 0], hip); part(G.box, M.white, [0, -0.62, 0.03], [0.08, 0.05, 0.15], [0, 0, 0], hip); legs.push(hip); }
     } else {
@@ -407,8 +407,7 @@ const PEOPLE = (() => {
       part(G.sph, M.white, [s * 0.047 + 0.005, 0.027, 0.13], [0.006, 0.006, 0.004], [0, 0, 0], head);
       part(G.box, M.hair, [s * 0.048, 0.062, 0.123], [0.05, 0.011, 0.01], [0, 0, s * -0.12], head);
     }
-    part(G.sph, skin, [0, -0.015, 0.138], [0.02, 0.028, 0.02], [0, 0, 0], head);
-    part(G.box, M.mouth, [0, -0.07, 0.128], [0.05, 0.012, 0.01], [0, 0, 0], head);
+    if (kind !== 'abaya') { part(G.sph, skin, [0, -0.015, 0.138], [0.02, 0.028, 0.02], [0, 0, 0], head); part(G.box, M.mouth, [0, -0.07, 0.128], [0.05, 0.012, 0.01], [0, 0, 0], head); }
     const man = ['shemagh', 'ghutra', 'taqiyah', 'thobe', 'suit'].includes(kind);
     if (man && r('bd') < 0.6) { part(G.cap, M.hair, [0, -0.04, 0.012], [0.137, 0.09, 0.13], [Math.PI, 0, 0], head); part(G.box, M.hair, [0, -0.045, 0.13], [0.075, 0.014, 0.012], [0, 0, 0], head); part(G.box, M.mouth, [0, -0.072, 0.135], [0.04, 0.01, 0.01], [0, 0, 0], head); }
     else if (man) part(G.box, M.hair, [0, -0.045, 0.13], [0.07, 0.013, 0.012], [0, 0, 0], head); // moustache only
@@ -422,6 +421,8 @@ const PEOPLE = (() => {
     } else if (kind === 'taqiyah') part(G.cap, M.white, [0, 0.07, -0.005], [0.14, 0.09, 0.14], [0, 0, 0], head);
     else if (kind === 'abaya') {
       part(G.sph, M.black, [0, 0.01, -0.03], [0.158, 0.172, 0.15], [0, 0, 0], head);
+      part(G.sph, M.black, [0, -0.075, 0.012], [0.142, 0.08, 0.135], [0, 0, 0], head); // niqab: covers the face below the eyes
+      part(G.sph, M.black, [0, 0.105, 0.01], [0.142, 0.06, 0.134], [0, 0, 0], head);  // and the forehead, leaving the eye slit
       part(new THREE.ConeGeometry(0.27, 0.32, 14), M.black, [0, -0.17, -0.02], [1, 1, 0.85], [0, 0, 0], head);
     } else if (kind === 'girl') {
       part(G.cap, M.hair, [0, 0.02, -0.01], [0.145, 0.15, 0.145], [0, 0, 0], head);
