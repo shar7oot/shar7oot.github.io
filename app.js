@@ -134,6 +134,14 @@ const VEH = (() => {
   const head = new THREE.MeshBasicMaterial({color: '#f4f8ff'}), amber = new THREE.MeshBasicMaterial({color: '#ffa94d'}), tail = new THREE.MeshBasicMaterial({color: '#d6232d'}), plate = tm('#f8f9fa');
   const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 18);
   const P = (geo, mat, p, s, r, g) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); if (s) m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; g.add(m); return m; };
+  // decals: painted names / stripes on a transparent sheet stuck to the body
+  const lightPaint = (col) => new THREE.Color(col).getHSL({h: 0, s: 0, l: 0}).l > 0.55;
+  const decalTex = (text, ink, stripes, w = 512, h = 160) => canvasTex(w, h, (c) => {
+    c.clearRect(0, 0, w, h);
+    stripes.forEach((s, i) => { c.fillStyle = s; c.fillRect(0, h - 26 - i * 14, w, 9); });
+    if (text) { c.font = `900 ${Math.round(h * 0.56)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = ink; c.fillText(text, w / 2, h * 0.4); }
+  });
+  const decal = (g, tex, w, h, p, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tex, transparent: true, depthWrite: false})); m.position.set(...p); m.rotation.y = ry; g.add(m); return m; };
   const wheel = (g, x, z, r, w, rim = chrome, hubcap = false) => {
     P(CYL, tyre, [x, r, z], [r, w, r], [Math.PI / 2, 0, 0], g);
     P(CYL, rim, [x, r, z + Math.sign(z) * 0.005], [r * (hubcap ? 0.7 : 0.62), w + 0.01, r * (hubcap ? 0.7 : 0.62)], [Math.PI / 2, 0, 0], g);
@@ -177,6 +185,9 @@ const VEH = (() => {
     P(B, tm('#fab005'), [-0.4, 1.57, 0], [0.32, 0.17, 0.85], null, g);
     for (const s of [1, -1]) P(new THREE.PlaneGeometry(0.84, 0.16), new THREE.MeshBasicMaterial({map: sign}), [-0.4, 1.57, s * 0.427], null, [0, s > 0 ? 0 : Math.PI, 0], g);
     for (const s of [-1, 1]) P(B, tm('#2b8a3e'), [0, 0.68, s * 0.872], [3.4, 0.05, 0.006], null, g); // green side stripe
+    const word = decalTex('أجرة', '#2b8a3e', []);
+    for (const s of [-1, 1]) decal(g, word, 0.78, 0.24, [0.45, 0.86, s * 0.873], s > 0 ? 0 : Math.PI);     // «أجرة» on the front doors
+    decal(g, word, 0.62, 0.19, [-2.215, 0.83, 0], -Math.PI / 2);                                             // and on the boot
     return g;
   };
   // «شاص»: boxy single cab, long flat hood with a raised centre, separate flat fenders, tall grille, steel bumper,
@@ -211,6 +222,10 @@ const VEH = (() => {
     // snorkel on the right A-pillar (+z)
     P(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 10), black, [1.12, 1.45, W / 2 + 0.07], null, [0, 0, -0.05], g);
     P(B, black, [1.2, 1.95, W / 2 + 0.07], [0.22, 0.12, 0.13], null, g);
+    const ink = lightPaint(col) ? '#2b2d31' : '#f8f9fa', stripes = ['#c92a2a', '#f08c00', '#fab005'];
+    const door = decalTex('شاص', ink, []), tub = decalTex('', ink, stripes, 512, 64), gate = decalTex('شاص', ink, stripes);
+    for (const s of [-1, 1]) { decal(g, door, 0.78, 0.25, [0.42, 1.08, s * (W / 2 + 0.06)], s > 0 ? 0 : Math.PI); decal(g, tub, 2.3, 0.29, [-1.45, 1.27, s * (W / 2 + 0.003)], s > 0 ? 0 : Math.PI); }
+    decal(g, gate, 1.3, 0.42, [-2.665, 1.3, 0], -Math.PI / 2);
     return g;
   };
   // «ددسن»: the classic small pickup: low flat hood, upright cab, rectangular headlights, chrome bumper, low bed, hubcaps
@@ -234,6 +249,10 @@ const VEH = (() => {
     plates(g, 2.42, -2.36, 0.62, 0.78);
     mirrors(g, 0.7, 1.18, W, chrome);
     for (const [x, s] of [[1.45, -1], [1.45, 1], [-1.35, -1], [-1.35, 1]]) wheel(g, x, s * (W / 2 - 0.13), 0.32, 0.2, chrome, true);
+    const ink = lightPaint(col) ? '#1c3d5a' : '#f8f9fa', stripes = lightPaint(col) ? ['#1c7ed6', '#74c0fc'] : ['#f8f9fa', '#dee2e6'];
+    const side = decalTex('ددسن', ink, stripes), gate = decalTex('ددسن', ink, []);
+    for (const s of [-1, 1]) decal(g, side, 1.2, 0.34, [-1.3, 0.92, s * (W / 2 + 0.003)], s > 0 ? 0 : Math.PI);
+    decal(g, gate, 1.05, 0.32, [-2.305, 1.06, 0], -Math.PI / 2);
     return g;
   };
   // real-world colour mixes (mostly white and silver, as on Saudi roads)
@@ -451,8 +470,8 @@ let flagGeo = null;
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), tm('#f5c343')); knob.position.y = 14; g.add(knob);
   const tex = canvasTex(768, 512, (c) => { c.fillStyle = '#fbb040'; c.fillRect(0, 0, 768, 512); });
   const img = new Image(); img.onload = () => { const c = tex.image.getContext('2d'); c.drawImage(img, 128, 0, 512, 512); tex.needsUpdate = true; }; img.src = './img/flag.jpg';
-  flagGeo = new THREE.PlaneGeometry(6, 4, 24, 1); flagGeo.translate(3, 0, 0); flagGeo.userData.x = Float32Array.from(flagGeo.attributes.position.array);
-  const flag = new THREE.Mesh(flagGeo, toon({map: tex, side: THREE.DoubleSide})); flag.position.set(0.12, 11.6, 0); flag.castShadow = true; g.add(flag);
+  flagGeo = new THREE.PlaneGeometry(6, 4, 32, 16); flagGeo.translate(3, 0, 0); flagGeo.userData.x = Float32Array.from(flagGeo.attributes.position.array);
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({map: tex, side: THREE.DoubleSide})); flag.position.set(0.12, 11.6, 0); flag.castShadow = true; g.add(flag);
 }
 // big welcome sign: stands on the sand behind the city, facing it (seen above the rooftops)
 {
@@ -1497,7 +1516,14 @@ renderer.setAnimationLoop(() => {
   if (fallTex) fallTex.offset.y = (t * 0.9) % 1;
   natureFx.mist.forEach((m) => { const k = (t * 0.12 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t + m.userData.k * 9) * 1.5, 1 + k * 16, m.userData.z + k * 4); m.scale.setScalar(6 + k * 14); m.material.opacity = 0.55 * (1 - k); });
   natureFx.ripples.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.scale.setScalar(4 + k * 22); m.material.opacity = 0.5 * (1 - k); });
-  if (flagGeo) { const p = flagGeo.attributes.position, b = flagGeo.userData.x; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 1.1 - t * 4) * 0.35 * (x / 6)); } p.needsUpdate = true; }
+  if (flagGeo) { // cloth in the wind: ripples travel out from the pole and grow towards the free edge, which sags and flutters
+    const p = flagGeo.attributes.position, b = flagGeo.userData.x, gust = 0.75 + 0.25 * Math.sin(t * 0.7) + 0.1 * Math.sin(t * 2.3);
+    for (let i = 0; i < p.count; i++) {
+      const x = b[i * 3], y = b[i * 3 + 1], k = x / 6, ph = x * 1.25 - t * 5.5 + y * 0.28;
+      const z = (Math.sin(ph) * 0.42 + Math.sin(x * 2.7 - t * 8.3 + y * 0.6) * 0.1 + Math.sin(x * 5.1 - t * 12.5) * 0.035 * k) * Math.pow(k, 1.15) * gust;
+      p.setXYZ(i, x - k * k * 0.25 * (1.1 - gust * 0.3) - Math.abs(z) * 0.18, y - k * k * 0.35 * (1.2 - gust) + Math.sin(ph * 0.8) * 0.06 * k, z);
+    }
+    p.needsUpdate = true; flagGeo.computeVertexNormals(); }
   const ph = Math.floor((t * 0.5) % 3); lights.forEach(([m, c], k) => m.material.color.set(2 - ph === k ? c : '#3b3f45'));
   if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = (picked.up ? 0.3 : picked.b.f * FH + 0.4) + Math.sin(t * 4) * 0.15; }
   renderer.render(scene, camera);
