@@ -228,11 +228,15 @@ const VEH = (() => {
     // snorkel on the right A-pillar (+z), intake facing forward at roof height
     P(new THREE.CylinderGeometry(0.055, 0.055, 1.0, 10), black, [1.1, 1.45, W / 2 + 0.07], null, [0, 0, -0.06], g);
     P(B, black, [1.18, 1.97, W / 2 + 0.07], [0.24, 0.12, 0.13], null, g);
-    // the big name on the doors and the tailgate (where the photos show the maker's lettering)
+    // lettering as on the customer's photos: TOYOTA across the doors, the tailgate and the grille bar, and the small
+    // red sticker on the tub side by the tail lamps
     const ink = lightPaint(col) ? '#3a3a3a' : '#f1f3f5';
-    const door = decalTex('شاص', ink, []), gate = decalTex('شاص', ink, []);
-    for (const s of [-1, 1]) decal(g, door, 1.12, 0.36, [0.44, 1.04, s * (W / 2 + 0.06)], s > 0 ? 0 : Math.PI);
-    decal(g, gate, 1.4, 0.44, [-2.665, 1.33, 0], -Math.PI / 2);
+    const word = (txt, colr, w = 512, h = 128, font = '900 92px Arial Black, Arial, sans-serif') => canvasTex(w, h, (c) => { c.clearRect(0, 0, w, h); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = colr; c.fillText(txt, w / 2, h / 2 + 4); });
+    const door = word('TOYOTA', ink), gate = word('TOYOTA', ink), bar = word('TOYOTA', '#e9ecef', 512, 96, '900 70px Arial Black, Arial, sans-serif');
+    const sticker = canvasTex(256, 96, (c) => { c.clearRect(0, 0, 256, 96); c.fillStyle = '#c92a2a'; c.fillRect(0, 22, 256, 16); c.fillStyle = '#868e96'; c.fillRect(0, 44, 256, 8); c.font = '900 40px Arial Black, Arial'; c.fillStyle = '#c92a2a'; c.textAlign = 'right'; c.fillText('4x4', 250, 86); });
+    for (const s of [-1, 1]) { decal(g, door, 1.15, 0.29, [0.44, 1.05, s * (W / 2 + 0.06)], s > 0 ? 0 : Math.PI); decal(g, sticker, 0.75, 0.28, [-2.1, 1.32, s * (W / 2 + 0.003)], s > 0 ? 0 : Math.PI); }
+    decal(g, gate, 1.5, 0.38, [-2.665, 1.35, 0], -Math.PI / 2);
+    decal(g, bar, 0.62, 0.12, [2.672, 1.12, 0], Math.PI / 2);
     return g;
   };
   // «ددسن»: the classic small pickup: low flat hood, upright cab, rectangular headlights, chrome bumper, low bed, hubcaps
