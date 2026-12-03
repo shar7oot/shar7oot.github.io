@@ -363,82 +363,118 @@ const streetName = data.streets[0] ? `شارع ${data.streets[0]}` : 'شارع �
 // ---------- townsfolk: men in thobe + shemagh / ghutra / taqiyah / bare head, men in suits, women in abayas,
 // boys in thobes and girls in dresses; faces (eyes, brows, nose, mouth, some beards) and arms with hands that swing ----------
 const PEOPLE = (() => {
-  const SKIN = ['#d9a77a', '#c68e5f', '#e7b98f', '#b07a4f'];
-  const checker = (a, b) => { const t = canvasTex(32, 32, (c) => { c.fillStyle = b; c.fillRect(0, 0, 32, 32); c.fillStyle = a; for (let y = 0; y < 32; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 32; x += 8) c.fillRect(x, y, 4, 4); }, true); t.repeat.set(3, 3); return toon({map: t}); };
-  const M = {shemagh: checker('#d63a3a', '#f8f9fa'), ghutra: tm('#f8f9fa'), black: tm('#1b1b1f'), hair: tm('#1e1612'), eye: tm('#111111'), mouth: tm('#8a3b2e'), white: tm('#f8f9fa'), agal: tm('#121212')};
+  // realistic proportions (≈7.5 heads tall), lathe-turned bodies with shoulders and a waist, two-part arms with hands
+  // and thumbs, sandals under the hem, faces with ears, nose, eye whites + irises, lips; draped ghutra/shemagh with a
+  // double agal; abaya + niqab; suits with lapels and trousers; children with bigger heads.
+  const SKIN = ['#d9a77a', '#c68e5f', '#e2b48c', '#b07a4f', '#cf9d73'];
+  const checker = (a, b) => { const t = canvasTex(32, 32, (c) => { c.fillStyle = b; c.fillRect(0, 0, 32, 32); c.fillStyle = a; for (let y = 0; y < 32; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 32; x += 8) c.fillRect(x, y, 4, 4); }, true); t.repeat.set(4, 4); return toon({map: t}); };
+  const M = {shemagh: checker('#c92a2a', '#f8f9fa'), ghutra: tm('#fbfbfb'), black: tm('#17171b'), hair: tm('#1e1612'), iris: tm('#2b1d14'), sclera: tm('#fbfbf8'), lip: tm('#a5524a'), white: tm('#f8f9fa'), agal: tm('#0f0f10'), sandal: tm('#5c3d22'), shoe: tm('#1b1b1f')};
   const part = (geo, mat, p, s = [1, 1, 1], r = [0, 0, 0], parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r); m.castShadow = true; parent.add(m); return m; };
-  const G = {sph: new THREE.SphereGeometry(1, 14, 10), cap: new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), box: new THREE.BoxGeometry(1, 1, 1),
-    limb: new THREE.CylinderGeometry(1, 0.85, 1, 8), torus: new THREE.TorusGeometry(1, 0.17, 6, 16)};
+  const lathe = (pts, seg = 18, p0 = 0, pl = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, p0, pl);
+  const dbl = (m) => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };
+  const G = {
+    sph: new THREE.SphereGeometry(1, 16, 12), cap: new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), box: new THREE.BoxGeometry(1, 1, 1),
+    limb: new THREE.CylinderGeometry(1, 0.85, 1, 10), cone: new THREE.ConeGeometry(1, 1, 10), ring: new THREE.TorusGeometry(1, 0.13, 6, 20),
+    beard: new THREE.SphereGeometry(1, 16, 10, -Math.PI * 0.05, Math.PI * 1.1, Math.PI * 0.55, Math.PI * 0.4), // lower front of the face
+    thobe: lathe([[0.001, 0.0], [0.25, 0.02], [0.255, 0.3], [0.235, 0.65], [0.205, 0.95], [0.21, 1.12], [0.235, 1.28], [0.225, 1.38], [0.14, 1.44], [0.06, 1.47], [0.001, 1.47]]),
+    abaya: lathe([[0.001, 0.0], [0.3, 0.02], [0.29, 0.35], [0.25, 0.75], [0.21, 1.0], [0.215, 1.15], [0.23, 1.28], [0.22, 1.38], [0.13, 1.44], [0.06, 1.47], [0.001, 1.47]]),
+    jacket: lathe([[0.001, 0.8], [0.2, 0.8], [0.205, 0.95], [0.2, 1.1], [0.23, 1.27], [0.225, 1.38], [0.14, 1.44], [0.06, 1.46], [0.001, 1.46]]),
+    dress: lathe([[0.001, 0.3], [0.3, 0.3], [0.27, 0.55], [0.2, 0.85], [0.17, 1.0], [0.18, 1.12], [0.2, 1.24], [0.19, 1.33], [0.11, 1.38], [0.05, 1.4], [0.001, 1.4]]),
+    drape: lathe([[0.25, 0.0], [0.21, 0.12], [0.16, 0.3], [0.135, 0.42], [0.06, 0.47]], 16, 0.9, Math.PI * 2 - 1.8), // open at the front
+  };
+  const hand = (parent, skin, y) => { const h = new THREE.Group(); h.position.y = y; parent.add(h); part(G.sph, skin, [0, -0.05, 0.005], [0.038, 0.07, 0.022], [0, 0, 0], h); part(G.sph, skin, [0.03, -0.03, 0.015], [0.014, 0.03, 0.014], [0, 0, 0.5], h); return h; };
   return (kind, seed) => {
     const g = new THREE.Group(), r = (k) => random('pp' + seed + k);
     const kid = kind === 'boy' || kind === 'girl';
     const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
-    const robe = kind === 'abaya' ? M.black : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a'][Math.floor(r('su') * 3)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : tm(['#f8f9fa', '#f1f3f5', '#eef3f8'][Math.floor(r('th') * 3)]);
+    const robe = kind === 'abaya' ? M.black : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
     const legs = [], arms = [];
+    const body = new THREE.Group(); g.add(body);
     // body
     if (kind === 'suit') {
-      part(G.limb, robe, [0, 1.12, 0], [0.21, 0.62, 0.15], [0, 0, 0], g);                         // jacket
-      part(G.box, M.white, [0, 1.3, 0.13], [0.1, 0.22, 0.01], [0, 0, 0], g);                       // shirt
-      part(G.box, tm('#c92a2a'), [0, 1.27, 0.14], [0.035, 0.2, 0.01], [0, 0, 0], g);                 // tie
-      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.82, 0); g.add(hip); part(G.limb, robe, [0, -0.4, 0], [0.07, 0.8, 0.07], [0, 0, 0], hip); part(G.box, M.black, [0, -0.8, 0.04], [0.1, 0.06, 0.2], [0, 0, 0], hip); legs.push(hip); }
+      part(G.jacket, robe, [0, 0, 0], [1, 1, 0.72], [0, 0, 0], body);
+      part(G.box, M.white, [0, 1.3, 0.155], [0.1, 0.24, 0.01], [0, 0, 0], body);
+      part(G.box, tm(['#c92a2a', '#1864ab', '#5c3d1e'][Math.floor(r('tie') * 3)]), [0, 1.26, 0.163], [0.035, 0.22, 0.008], [0, 0, 0], body);
+      for (const s of [-1, 1]) part(G.box, robe, [s * 0.07, 1.27, 0.16], [0.07, 0.28, 0.012], [0, 0, s * -0.32], body); // lapels
+      for (let i = 0; i < 2; i++) part(G.sph, M.black, [0, 1.05 + i * 0.1, 0.152], [0.01, 0.01, 0.006], [0, 0, 0], body);
+      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.84, 0); g.add(hip); part(G.limb, robe, [0, -0.4, 0], [0.072, 0.8, 0.072], [0, 0, 0], hip); part(G.box, M.shoe, [0, -0.81, 0.04], [0.095, 0.06, 0.24], [0, 0, 0], hip); legs.push(hip); }
     } else if (kind === 'girl') {
-      part(new THREE.CylinderGeometry(0.13, 0.32, 0.9, 14), robe, [0, 0.77, 0], [1, 1, 1], [0, 0, 0], g); // dress down below the knee
-      part(G.limb, robe, [0, 1.3, 0], [0.13, 0.26, 0.1], [0, 0, 0], g);
-      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.07, 0.66, 0); g.add(hip); part(G.limb, skin, [0, -0.3, 0], [0.045, 0.6, 0.045], [0, 0, 0], hip); part(G.box, M.white, [0, -0.62, 0.03], [0.08, 0.05, 0.15], [0, 0, 0], hip); legs.push(hip); }
+      part(G.dress, robe, [0, 0, 0], [1, 1, 0.78], [0, 0, 0], body);
+      part(G.box, M.white, [0, 1.36, 0.08], [0.09, 0.03, 0.02], [0, 0, 0], body); // collar
+      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.07, 0.62, 0); g.add(hip); part(G.limb, skin, [0, -0.29, 0], [0.042, 0.58, 0.042], [0, 0, 0], hip); part(G.box, tm('#f783ac'), [0, -0.6, 0.03], [0.07, 0.05, 0.14], [0, 0, 0], hip); legs.push(hip); }
     } else {
-      part(new THREE.CylinderGeometry(0.2, 0.28, 1.42, 14), robe, [0, 0.72, 0], [1, kind === 'abaya' ? 1.02 : 1, 0.8], [0, 0, 0], g); // thobe / abaya
-      if (kind !== 'abaya') { part(G.box, M.white, [0, 1.38, 0.15], [0.08, 0.05, 0.02], [0, 0, 0], g); for (let i = 0; i < 3; i++) part(G.sph, tm('#ced4da'), [0, 1.3 - i * 0.07, 0.165], [0.012, 0.012, 0.012], [0, 0, 0], g); }
-      part(G.box, M.black, [0, 0.03, 0.06], [0.24, 0.05, 0.3], [0, 0, 0], g); // sandals / shoes
+      part(kind === 'abaya' ? G.abaya : G.thobe, robe, [0, 0, 0], [1, 1, 0.74], [0, 0, 0], body);
+      if (kind !== 'abaya') { part(G.box, robe, [0, 1.43, 0.06], [0.1, 0.05, 0.05], [0, 0, 0], body); part(G.box, tm('#d9d9d4'), [0, 1.25, 0.165], [0.012, 0.3, 0.004], [0, 0, 0], body); for (let i = 0; i < 3; i++) part(G.sph, tm('#c8c8c2'), [0, 1.36 - i * 0.07, 0.168], [0.009, 0.009, 0.005], [0, 0, 0], body); }
+      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.085, 0.75, 0); g.add(hip); part(G.box, kind === 'abaya' ? M.shoe : M.sandal, [0, -0.735, 0.06], [0.09, 0.03, 0.24], [0, 0, 0], hip); if (kind !== 'abaya') part(G.sph, skin, [0, -0.71, 0.13], [0.04, 0.025, 0.04], [0, 0, 0], hip); legs.push(hip); }
     }
-    // arms with hands
-    const sleeve = kind === 'girl' ? skin : robe;
+    // neck
+    part(new THREE.CylinderGeometry(0.048, 0.055, 0.12, 12), skin, [0, kind === 'girl' ? 1.42 : 1.5, 0.005], [1, 1, 1], [0, 0, 0], g);
+    // arms: upper arm + forearm (slightly bent) + hand with thumb
+    const sleeve = robe;
     for (const s of [-1, 1]) {
-      const sh = new THREE.Group(); sh.position.set(s * (kind === 'girl' ? 0.16 : 0.24), kind === 'girl' ? 1.38 : 1.36, 0); g.add(sh);
-      part(G.limb, sleeve, [0, -0.28, 0], [0.055, 0.56, 0.055], [0, 0, 0], sh);
-      part(G.sph, skin, [0, -0.6, 0.01], [0.055, 0.065, 0.05], [0, 0, 0], sh);
-      sh.rotation.z = s * 0.08; arms.push(sh);
+      const sh = new THREE.Group(); sh.position.set(s * (kind === 'girl' ? 0.19 : 0.235), kind === 'girl' ? 1.3 : 1.37, 0); g.add(sh);
+      part(G.sph, sleeve, [-s * 0.012, -0.01, 0], [0.05, 0.048, 0.052], [0, 0, 0], sh);
+      part(G.limb, sleeve, [0, -0.15, 0], [0.05, 0.3, 0.05], [0, 0, 0], sh);
+      const el = new THREE.Group(); el.position.y = -0.3; el.rotation.x = -0.18; sh.add(el);
+      part(G.limb, sleeve, [0, -0.13, 0], [0.045, 0.27, 0.045], [0, 0, 0], el);
+      if (kind === 'thobe' || kind === 'shemagh' || kind === 'ghutra' || kind === 'taqiyah' || kind === 'boy') part(G.limb, M.white, [0, -0.255, 0], [0.047, 0.03, 0.047], [0, 0, 0], el); // cuff
+      hand(el, skin, -0.27).scale.x = s;
+      sh.rotation.z = s * 0.06; arms.push(sh);
     }
-    // head + face (the face looks along +z)
-    const hy = kind === 'girl' ? 1.58 : 1.62, head = new THREE.Group(); head.position.y = hy; g.add(head);
-    part(G.sph, skin, [0, 0, 0], [0.135, 0.15, 0.135], [0, 0, 0], head);
-    part(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 10), skin, [0, -0.15, 0], [1, 1, 1], [0, 0, 0], head);
+    // head (the face looks along +z)
+    const hy = kind === 'girl' ? 1.55 : 1.63, head = new THREE.Group(); head.position.y = hy; g.add(head);
+    part(G.sph, skin, [0, 0, 0], [0.1, 0.122, 0.112], [0, 0, 0], head);
+    part(G.sph, skin, [0, -0.06, 0.035], [0.075, 0.06, 0.075], [0, 0, 0], head); // jaw + chin
     for (const s of [-1, 1]) {
-      part(G.sph, M.eye, [s * 0.047, 0.02, 0.122], [0.018, 0.022, 0.012], [0, 0, 0], head);
-      part(G.sph, M.white, [s * 0.047 + 0.005, 0.027, 0.13], [0.006, 0.006, 0.004], [0, 0, 0], head);
-      part(G.box, M.hair, [s * 0.048, 0.062, 0.123], [0.05, 0.011, 0.01], [0, 0, s * -0.12], head);
+      part(G.sph, skin, [s * 0.1, 0.0, -0.005], [0.016, 0.03, 0.012], [0, 0, 0], head);                            // ears
+      part(G.sph, M.sclera, [s * 0.038, 0.018, 0.097], [0.02, 0.012, 0.008], [0, 0, 0], head);                    // eye white
+      part(G.sph, M.iris, [s * 0.038, 0.018, 0.103], [0.009, 0.01, 0.004], [0, 0, 0], head);                      // iris
+      part(G.box, M.hair, [s * 0.04, 0.045, 0.1], [0.042, 0.009, 0.008], [0, 0, s * -0.1], head);              // brows
     }
-    if (kind !== 'abaya') { part(G.sph, skin, [0, -0.015, 0.138], [0.02, 0.028, 0.02], [0, 0, 0], head); part(G.box, M.mouth, [0, -0.07, 0.128], [0.05, 0.012, 0.01], [0, 0, 0], head); }
+    const covered = kind === 'abaya';
+    if (!covered) {
+      part(G.cone, skin, [0, -0.008, 0.115], [0.017, 0.045, 0.018], [-0.25, 0, 0], head);                        // nose
+      part(G.sph, M.lip, [0, -0.052, 0.098], [0.026, 0.007, 0.007], [0, 0, 0], head);                            // lips
+    }
     const man = ['shemagh', 'ghutra', 'taqiyah', 'thobe', 'suit'].includes(kind);
-    if (man && r('bd') < 0.6) { part(G.cap, M.hair, [0, -0.04, 0.012], [0.137, 0.09, 0.13], [Math.PI, 0, 0], head); part(G.box, M.hair, [0, -0.045, 0.13], [0.075, 0.014, 0.012], [0, 0, 0], head); part(G.box, M.mouth, [0, -0.072, 0.135], [0.04, 0.01, 0.01], [0, 0, 0], head); }
-    else if (man) part(G.box, M.hair, [0, -0.045, 0.13], [0.07, 0.013, 0.012], [0, 0, 0], head); // moustache only
+    if (man) {
+      const full = r('bd') < 0.6;
+      if (full) part(G.beard, M.hair, [0, -0.01, 0.01], [0.108, 0.128, 0.12], [0, 0, 0], head);
+      part(G.box, M.hair, [0, -0.035, 0.108], [0.055, 0.012, 0.01], [0, 0, 0], head); // moustache
+    }
     // headwear / hair
     if (kind === 'shemagh' || kind === 'ghutra') {
       const cloth = kind === 'shemagh' ? M.shemagh : M.ghutra;
-      part(G.cap, cloth, [0, 0.03, -0.005], [0.152, 0.15, 0.155], [0, 0, 0], head);
-      part(G.box, cloth, [0, -0.13, -0.11], [0.3, 0.36, 0.05], [0.12, 0, 0], head);
-      for (const s of [-1, 1]) part(G.box, cloth, [s * 0.15, -0.12, -0.02], [0.035, 0.34, 0.2], [0, 0, s * -0.08], head);
-      part(G.torus, M.agal, [0, 0.11, -0.005], [0.12, 0.12, 0.12], [Math.PI / 2, 0, 0], head);
-    } else if (kind === 'taqiyah') part(G.cap, M.white, [0, 0.07, -0.005], [0.14, 0.09, 0.14], [0, 0, 0], head);
-    else if (kind === 'abaya') {
-      part(G.sph, M.black, [0, 0.01, -0.03], [0.158, 0.172, 0.15], [0, 0, 0], head);
-      part(G.sph, M.black, [0, -0.075, 0.012], [0.142, 0.08, 0.135], [0, 0, 0], head); // niqab: covers the face below the eyes
-      part(G.sph, M.black, [0, 0.105, 0.01], [0.142, 0.06, 0.134], [0, 0, 0], head);  // and the forehead, leaving the eye slit
-      part(new THREE.ConeGeometry(0.27, 0.32, 14), M.black, [0, -0.17, -0.02], [1, 1, 0.85], [0, 0, 0], head);
+      part(G.cap, cloth, [0, 0.02, -0.005], [0.118, 0.13, 0.127], [-0.1, 0, 0], head);
+      part(G.drape, dbl(cloth), [0, -0.36, -0.02], [1.05, 1, 0.8], [0, 0, 0], head);                                  // cloth over the shoulders and back
+      for (const s of [-1, 1]) part(G.box, cloth, [s * 0.115, -0.1, 0.03], [0.02, 0.24, 0.12], [0.1, 0, s * -0.12], head); // sides framing the face
+      for (const dy of [0.085, 0.11]) part(G.ring, M.agal, [0, dy, -0.012], [0.1, 0.105, 0.1], [Math.PI / 2 + 0.12, 0, 0], head); // double agal
+    } else if (kind === 'taqiyah' || (kind === 'boy' && r('bt') < 0.5)) {
+      part(G.cap, M.hair, [0, 0.03, -0.012], [0.106, 0.11, 0.118], [-0.42, 0, 0], head);
+      part(G.cap, M.white, [0, 0.055, -0.008], [0.106, 0.08, 0.116], [0, 0, 0], head);
+    } else if (kind === 'abaya') {
+      part(G.sph, M.black, [0, 0.01, -0.02], [0.118, 0.14, 0.128], [0, 0, 0], head);
+      part(G.sph, M.black, [0, -0.06, 0.018], [0.108, 0.075, 0.105], [0, 0, 0], head);                           // niqab: below the eyes
+      part(G.sph, M.black, [0, 0.075, 0.015], [0.106, 0.05, 0.103], [0, 0, 0], head);                            // and the forehead
+      part(G.drape, dbl(M.black), [0, -0.36, -0.02], [1.0, 1, 0.82], [0, 0, 0], head);                               // shayla over the shoulders
     } else if (kind === 'girl') {
-      part(G.cap, M.hair, [0, 0.03, -0.012], [0.152, 0.16, 0.152], [-0.42, 0, 0], head);          // hair over the whole head, hairline above the brows
-      part(G.sph, M.hair, [0, -0.13, -0.085], [0.14, 0.24, 0.07], [0.12, 0, 0], head);            // long hair down the back to the shoulders
-      for (const s of [-1, 1]) { part(G.sph, M.hair, [s * 0.13, -0.11, -0.01], [0.045, 0.17, 0.06], [0, 0, s * -0.1], head); part(G.sph, tm('#f783ac'), [s * 0.12, 0.08, 0.05], [0.025, 0.025, 0.025], [0, 0, 0], head); }
-    } else if (kind === 'boy' && r('bt') < 0.5) part(G.cap, M.white, [0, 0.07, -0.005], [0.14, 0.09, 0.14], [0, 0, 0], head);
-    else { part(G.cap, M.hair, [0, 0.03, -0.012], [0.15, 0.16, 0.15], [-0.42, 0, 0], head); part(G.sph, M.hair, [0, -0.02, -0.05], [0.13, 0.13, 0.1], [0, 0, 0], head); } // short hair covering the whole head
-    g.scale.setScalar(kid ? 0.62 + r('ks') * 0.08 : 0.95 + r('as') * 0.1);
+      part(G.cap, M.hair, [0, 0.025, -0.012], [0.112, 0.13, 0.122], [-0.42, 0, 0], head);
+      part(G.sph, M.hair, [0, -0.12, -0.07], [0.105, 0.2, 0.055], [0.12, 0, 0], head);
+      for (const s of [-1, 1]) { part(G.sph, M.hair, [s * 0.1, -0.09, -0.005], [0.035, 0.14, 0.05], [0, 0, s * -0.1], head); part(G.sph, tm('#f783ac'), [s * 0.09, 0.07, 0.045], [0.02, 0.02, 0.02], [0, 0, 0], head); }
+    } else {
+      part(G.cap, M.hair, [0, 0.025, -0.012], [0.108, 0.13, 0.12], [-0.42, 0, 0], head);
+      part(G.sph, M.hair, [0, -0.015, -0.045], [0.098, 0.1, 0.08], [0, 0, 0], head);
+    }
+    if (kid) head.scale.setScalar(1.22); // children: bigger heads for their size
+    g.scale.setScalar(kid ? 0.6 + r('ks') * 0.08 : 0.96 + r('as') * 0.08);
     return {g, arms, legs};
   };
 })();
 const animatePerson = (p, ph, moving = true) => {
-  const a = moving ? Math.sin(ph) * 0.55 : 0;
+  const a = moving ? Math.sin(ph) * 0.45 : 0;
   p.arms[0].rotation.x = a; p.arms[1].rotation.x = -a;
-  if (p.legs.length) { p.legs[0].rotation.x = -a * 0.8; p.legs[1].rotation.x = a * 0.8; }
-  return moving ? Math.abs(Math.cos(ph)) * 0.03 : 0;
+  if (p.legs.length) { p.legs[0].rotation.x = -a * 0.7; p.legs[1].rotation.x = a * 0.7; }
+  return moving ? Math.abs(Math.cos(ph)) * 0.025 : 0;
 };
 const MIX = ['shemagh', 'abaya', 'ghutra', 'taqiyah', 'girl', 'suit', 'thobe', 'boy', 'abaya', 'shemagh', 'girl', 'ghutra', 'boy', 'abaya', 'suit', 'taqiyah'];
 
