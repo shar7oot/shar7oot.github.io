@@ -449,6 +449,29 @@ const mkWalkers = [];
   };
   const PERF = ['#f08c00', '#e64980', '#7048e8', '#1c7ed6', '#e0b23a', '#c92a2a', '#2b8a3e', '#5c3d1e'];
   const flagTexP = new THREE.TextureLoader().load('./img/flag.jpg'); flagTexP.colorSpace = THREE.SRGBColorSpace;
+  // ---- sweets shop: kunafa, baklava, basbousa, donuts, cupcakes, maamoul, cakes, candy jars, chocolate boxes ----
+  const kunafaTex = canvasTex(128, 128, (c) => { c.fillStyle = '#e8590c'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#ffa94d'; c.lineWidth = 2; for (let i = 0; i < 120; i++) { c.beginPath(); const x = (i * 53) % 128, y = (i * 29) % 128; c.moveTo(x, y); c.quadraticCurveTo(x + 10, y + 6, x + 18, y - 4); c.stroke(); } c.fillStyle = '#69db7c'; for (let i = 0; i < 40; i++) c.fillRect((i * 37) % 128, (i * 71) % 128, 4, 4); });
+  const baklavaTex = canvasTex(128, 128, (c) => { c.fillStyle = '#e0a03a'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#8f5b1e'; c.lineWidth = 3; for (let i = -128; i < 256; i += 22) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 128, 128); c.stroke(); c.beginPath(); c.moveTo(i + 128, 0); c.lineTo(i, 128); c.stroke(); } c.fillStyle = '#5c940d'; for (let x = 11; x < 128; x += 22) for (let y = 11; y < 128; y += 22) c.fillRect(x - 2, y - 2, 5, 5); });
+  const basbousaTex = canvasTex(128, 128, (c) => { c.fillStyle = '#f2b84b'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#b07a1e'; c.lineWidth = 3; for (let i = 0; i <= 128; i += 32) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(128, i); c.stroke(); } c.fillStyle = '#f8f0e3'; for (let x = 16; x < 128; x += 32) for (let y = 16; y < 128; y += 32) { c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); } });
+  const sprinkleTex = (base) => canvasTex(64, 64, (c) => { c.fillStyle = base; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 40; i++) { c.fillStyle = ['#ffd43b', '#4dabf7', '#69db7c', '#ffffff', '#ff8787'][i % 5]; c.fillRect((i * 37) % 64, (i * 23) % 64, 5, 2); } });
+  const SW = {kunafa: toon({map: kunafaTex}), baklava: toon({map: baklavaTex}), basbousa: toon({map: basbousaTex}), dough: tm('#e0a96d'), pink: toon({map: sprinkleTex('#f783ac')}), choc: toon({map: sprinkleTex('#5c3d1e')}), white: toon({map: sprinkleTex('#fff5f5')})};
+  const tray = (x, y, z, g, w = 0.92, d = 0.66) => box(w, 0.04, d, '#ced4da', x, y, z, g);
+  const SWEETS = {
+    kunafa: (x, y, z, g) => { mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.05, 24), tm('#adb5bd'), [x, y + 0.025, z], [1, 1, 1], g); mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.07, 24), SW.kunafa, [x, y + 0.08, z], [1, 1, 1], g); },
+    baklava: (x, y, z, g) => { tray(x, y, z, g); box(0.84, 0.08, 0.58, '#e0a03a', x, y + 0.06, z, g).material = SW.baklava; },
+    basbousa: (x, y, z, g) => { tray(x, y, z, g); box(0.84, 0.1, 0.58, '#f2b84b', x, y + 0.07, z, g).material = SW.basbousa; },
+    donuts: (x, y, z, g) => { tray(x, y, z, g); for (let i = 0; i < 6; i++) { const d = mesh(new THREE.TorusGeometry(0.09, 0.045, 8, 16), [SW.pink, SW.choc, SW.white][i % 3], [x - 0.27 + (i % 3) * 0.27, y + 0.07, z - 0.13 + Math.floor(i / 3) * 0.26], [1, 1, 1], g, [Math.PI / 2, 0, 0]); void d; } },
+    cupcakes: (x, y, z, g) => { tray(x, y, z, g); for (let i = 0; i < 6; i++) { const cx = x - 0.27 + (i % 3) * 0.27, cz = z - 0.13 + Math.floor(i / 3) * 0.26; mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.09, 10), tm(['#f783ac', '#74c0fc', '#ffd43b'][i % 3]), [cx, y + 0.065, cz], [1, 1, 1], g); mesh(new THREE.ConeGeometry(0.08, 0.12, 10), [SW.white, SW.pink, SW.choc][i % 3], [cx, y + 0.17, cz], [1, 1, 1], g); mesh(PG.sph, tm('#e03131'), [cx, y + 0.24, cz], [0.02, 0.02, 0.02], g); } },
+    maamoul: (x, y, z, g) => { tray(x, y, z, g); for (let i = 0; i < 12; i++) mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), SW.dough, [x - 0.33 + (i % 4) * 0.22, y + 0.02, z - 0.2 + Math.floor(i / 4) * 0.2], [0.075, 0.07, 0.075], g); },
+    cake: (x, y, z, g, s = 1) => { const c = new THREE.Group(); c.position.set(x, y, z); c.scale.setScalar(s); g.add(c);
+      mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.16, 12), tm('#f8f9fa'), [0, 0.08, 0], [1, 1, 1], c); mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.02, 24), tm('#f8f9fa'), [0, 0.17, 0], [1, 1, 1], c);
+      mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 24), tm('#fcc2d7'), [0, 0.28, 0], [1, 1, 1], c); mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 24), tm('#fff0f6'), [0, 0.46, 0], [1, 1, 1], c);
+      for (let i = 0; i < 10; i++) mesh(PG.sph, tm('#e64980'), [Math.cos(i * 0.63) * 0.25, 0.39, Math.sin(i * 0.63) * 0.25], [0.025, 0.025, 0.025], c);
+      for (let i = 0; i < 5; i++) mesh(PG.sph, tm('#c92a2a'), [Math.cos(i * 1.26) * 0.11, 0.56, Math.sin(i * 1.26) * 0.11], [0.03, 0.03, 0.03], c); },
+    jar: (x, y, z, g, col) => { mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.32, 14), glassMat('#e7f5ff', 0.35), [x, y + 0.16, z], [1, 1, 1], g); for (let i = 0; i < 12; i++) mesh(PG.sph, tm(col[i % col.length]), [x + Math.cos(i * 2.4) * 0.07, y + 0.05 + Math.floor(i / 4) * 0.06, z + Math.sin(i * 2.4) * 0.07], [0.035, 0.035, 0.035], g); mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 14), tm('#e64980'), [x, y + 0.34, z], [1, 1, 1], g); },
+    choc: (x, y, z, g, col) => { box(0.34, 0.12, 0.24, col, x, y + 0.06, z, g); box(0.35, 0.125, 0.04, '#e0b23a', x, y + 0.06, z, g); box(0.04, 0.125, 0.25, '#e0b23a', x, y + 0.06, z, g); },
+    lolly: (x, y, z, g, col) => { box(0.02, 0.3, 0.02, '#f8f9fa', x, y + 0.15, z, g); const l = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.025, 16), tm(col), [x, y + 0.36, z], [1, 1, 1], g, [Math.PI / 2, 0, 0]); void l; },
+  };
   // digital scale: steel pan + green display
   const digitalScale = (x, y, z, g) => {
     box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
@@ -489,6 +512,7 @@ const mkWalkers = [];
     box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
     for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
     if (d.word === 'خضار') { const K = ['tomato', 'apple', 'orange', 'grapes', 'banana', 'cucumber']; for (let k = 0; k < 9; k++) { const c = new THREE.Group(); c.position.set(-2.1 + (k % 3) * 2.1, 0.95 + Math.floor(k / 3) * 0.8, -8.15); c.scale.setScalar(0.85); g.add(c); produceCrate(K[k % K.length], 0, 0, 0, c, 4, 2, 0.24); c.children[0].rotation.x = 0; } }
+    else if (d.word === 'حلويات') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 5; k++) { const x = -2.6 + k * 1.3; if (y < 1.5) SWEETS.choc(x, y + 0.04, -8.1, g, ['#c92a2a', '#5c3d1e', '#7048e8', '#1c7ed6', '#e64980'][k]); else if (y < 2) SWEETS.jar(x, y + 0.04, -8.1, g, [['#f03e3e', '#ffd43b'], ['#69db7c', '#ffffff'], ['#e599f7', '#4dabf7'], ['#ff922b', '#f8f9fa'], ['#5c3d1e', '#e0b23a']][k]); else SWEETS.cake(x, y + 0.04, -8.1, g, 0.6); } }
     else if (d.word === 'عطور') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 9; k++) bottle(-2.7 + k * 0.68, y + 0.04, -8.1, g, (k + y * 10) % 4 | 0, PERF[(k + Math.round(y * 3)) % PERF.length], 1.25); }
     else if (d.word === 'ملحمة') { for (let k = 0; k < 18; k++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 10), tm(['#c92a2a', '#f08c00', '#fab005', '#5c940d', '#8f5b3a', '#e8590c'][k % 6])); j.position.set(-2.6 + (k % 6) * 1.04, 1.1 + Math.floor(k / 6) * 0.8, -8.1); g.add(j); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 10), tm('#dee2e6')); lid.position.set(j.position.x, j.position.y + 0.21, -8.1); g.add(lid); } }
     else for (let k = 0; k < 15; k++) { const c = d.goods[k % d.goods.length]; box(0.6, 0.45, 0.4, c, -2.6 + (k % 5) * 1.3, 1.17 + Math.floor(k / 5) * 0.8, -8.1, g); }
@@ -576,7 +600,18 @@ const mkWalkers = [];
         for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({color: '#f1f3f5', transparent: true, opacity: 0.5})); m.userData = {x: w.x, y: w.y + 0.5, z: w.z, k: k / 6}; M.add(m); incense.push(m); } }
     }
     if (d.word === 'جوالات') for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.6), new THREE.MeshBasicMaterial({color: k % 2 ? '#212529' : '#1c7ed6'})); p.position.set(-2 + k * 0.8, 1.04, -5); g.add(p); }
-    if (d.word === 'حلويات') for (let k = 0; k < 8; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 12), tm(d.goods[k % 4])); c.position.set(-2.1 + (k % 4) * 1.4, 1.13, -5.2 + Math.floor(k / 4) * 0.45); g.add(c); }
+    if (d.word === 'حلويات') {
+      // glass display counter with trays
+      box(5.6, 1.1, 1.4, '#fff0f6', 0, 0.55, -1.6, g); box(5.62, 0.1, 1.42, '#e64980', 0, 0.3, -1.6, g);
+      mesh(new THREE.BoxGeometry(5.4, 0.8, 1.1), glassMat('#e7f5ff', 0.2), [0, 1.45, -1.5], [1, 1, 1], g);
+      SWEETS.kunafa(-2.25, 1.1, -1.5, g); SWEETS.baklava(-1.25, 1.1, -1.5, g); SWEETS.basbousa(-0.25, 1.1, -1.5, g); SWEETS.donuts(0.75, 1.1, -1.5, g); SWEETS.cupcakes(1.8, 1.1, -1.5, g);
+      ['كنافة', 'بقلاوة', 'بسبوسة', 'دونات', 'كب كيك'].forEach((n, k) => plane(0.5, 0.15, new THREE.MeshBasicMaterial({map: textBoard(200, 60, '#ffffff', [{text: n, y: 32, color: '#d6336c', font: `900 34px ${FONT}`}], '#e64980')}), -2.25 + k * 1.02, 0.95, -0.88, g, 0));
+      // a big cake on a stand by the side wall, lollipop bunch on the other side
+      box(0.9, 1.0, 0.9, '#fff0f6', -3.0, 0.5, -3.4, g); SWEETS.cake(-3.0, 1.0, -3.4, g, 1.5);
+      box(0.6, 0.9, 0.6, '#f8f9fa', 3.1, 0.45, -3.4, g); for (let i = 0; i < 9; i++) SWEETS.lolly(3.1 + Math.cos(i * 0.7) * 0.18, 0.9, -3.4 + Math.sin(i * 0.7) * 0.18, g, ['#f03e3e', '#ffd43b', '#4dabf7', '#69db7c', '#e599f7'][i % 5]);
+      // counter: cashier, maamoul tray, candy jar
+      cashier(1.4, 1.0, -5, g); SWEETS.maamoul(-1.2, 1.0, -5, g); SWEETS.jar(0.2, 1.0, -5, g, ['#f03e3e', '#ffd43b', '#4dabf7']);
+    }
   });
   // covered walkway: posts + striped fabric roof
   for (const z of [-44.5, -36.5, -28.5, -20.5, -12.5]) for (const x of [78.7, 89.3]) box(0.35, 6.6, 0.35, '#8c6a45', x, 3.3, z, M);
@@ -734,7 +769,8 @@ const marketStand = (x, z) => {
   const depth = x < MK.ax ? MK.west - x : x - MK.east; // metres inside the shop
   if (depth > 4.2 && depth < 5.7 && Math.abs(z - zc) < 2.7) return false; // the counter
   const shop = MSHOPS.find((d) => d.z === zc && (x < MK.ax ? d.side > 0 : d.side < 0));
-  if ((shop.word === 'بقالة' || shop.word === 'ملحمة') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if ((shop.word === 'بقالة' || shop.word === 'ملحمة' || shop.word === 'حلويات') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if (shop.word === 'حلويات' && depth > 2.8 && depth < 3.9 && Math.abs(z - zc) > 2.5) return false; // cake stand + lollipops
   if (shop.word === 'خضار' && depth > 0.3 && depth < 3.4 && Math.abs(z - zc) > 1.3) return false; // produce stands + melons
   if (shop.word === 'عطور' && ((depth > 0.6 && depth < 4.4 && Math.abs(z - zc) > 2.6) || (depth > 1.6 && depth < 2.8 && Math.abs(z - zc) < 0.75))) return false; // cabinets + pedestal
   if (shop.word === 'مطعم' && depth > 1.8 && depth < 3.4 && Math.abs(Math.abs(z - zc) - 2) < 0.9) return false; // tables
