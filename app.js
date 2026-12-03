@@ -135,7 +135,7 @@ const VEH = (() => {
   const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 18);
   const P = (geo, mat, p, s, r, g) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); if (s) m.scale.set(...s); if (r) m.rotation.set(...r); m.castShadow = true; g.add(m); return m; };
   // decals: painted names / stripes on a transparent sheet stuck to the body
-  const lightPaint = (col) => new THREE.Color(col).getHSL({h: 0, s: 0, l: 0}).l > 0.55;
+  const lightPaint = (col) => { const n = parseInt(col.slice(1), 16); return (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255 > 0.55; }; // judged on the sRGB hex
   const decalTex = (text, ink, stripes, w = 512, h = 160) => canvasTex(w, h, (c) => {
     c.clearRect(0, 0, w, h);
     stripes.forEach((s, i) => { c.fillStyle = s; c.fillRect(0, h - 26 - i * 14, w, 9); });
@@ -192,40 +192,47 @@ const VEH = (() => {
   };
   // «شاص»: boxy single cab, long flat hood with a raised centre, separate flat fenders, tall grille, steel bumper,
   // high tub with tall sides, big tyres with black flares and the snorkel up the right A-pillar
-  const shas = (col) => {
-    const g = new THREE.Group(), body = paint(col), W = 1.87;
-    P(B, black, [0, 0.62, 0], [4.8, 0.22, 1.2], null, g);                                              // ladder frame
-    P(B, body, [1.8, 1.05, 0], [1.55, 0.5, W - 0.24], null, g);                                       // engine bay / bonnet base
-    P(ext([[1.02, 1.28], [2.58, 1.28], [2.6, 1.34], [1.05, 1.36]], W - 0.24, 0.02), body, [0, 0, 0], null, null, g); // flat bonnet
-    P(B, body, [1.75, 1.4, 0], [1.2, 0.07, 0.9], null, g);                                             // raised centre
-    for (const s of [-1, 1]) P(ext([[1.0, 0.82], [2.6, 0.82], [2.6, 1.18], [1.15, 1.2]], 0.24, 0.02), body, [0, 0, s * (W / 2 - 0.12)], null, null, g); // fenders
-    P(ext([[-0.2, 0.82], [1.05, 0.82], [1.05, 1.36], [0.88, 1.94], [-0.2, 1.96]], W, 0.05), body, [0, 0, 0], null, null, g); // cab
-    P(ext([[-0.08, 1.42], [0.96, 1.42], [0.82, 1.86], [-0.08, 1.87]], W + 0.02, 0.01), glass, [0, 0, 0], null, null, g); // door windows
-    P(B, glass, [0.98, 1.64, 0], [0.03, 0.5, W - 0.2], [0, 0, 0.24], g);                              // windscreen (upright)
-    P(B, glass, [-0.21, 1.66, 0], [0.02, 0.32, W - 0.5], null, g);                                    // small rear window
-    for (const s of [-1, 1]) { P(B, dark, [0.45, 1.1, s * (W / 2 + 0.005)], [0.012, 0.6, 0.01], null, g); P(B, chrome, [0.8, 1.28, s * (W / 2 + 0.012)], [0.14, 0.03, 0.02], null, g); }
-    // front: tall grille with vertical bars between square headlights, indicators, black steel bumper
-    P(B, dark, [2.62, 1.1, 0], [0.04, 0.42, 0.95], null, g);
-    for (let k = 0; k < 7; k++) P(B, chrome, [2.645, 1.1, -0.42 + k * 0.14], [0.02, 0.38, 0.03], null, g);
-    for (const s of [-1, 1]) { P(B, head, [2.63, 1.12, s * 0.66], [0.04, 0.22, 0.26], null, g); P(B, amber, [2.63, 0.93, s * 0.7], [0.04, 0.08, 0.2], null, g); }
-    P(B, black, [2.72, 0.72, 0], [0.16, 0.22, W + 0.06], null, g);
-    // tub
+  const shas = (col) => { // matched to the customer's photos (champagne single-cab 79 pickup)
+    const g = new THREE.Group(), body = paint(col), W = 1.87, steel = tm('#2a2b2e');
+    P(B, black, [0, 0.62, 0], [4.8, 0.22, 1.2], null, g);                                                   // ladder frame
+    P(B, body, [1.8, 1.05, 0], [1.55, 0.5, W - 0.26], null, g);                                             // engine bay
+    P(ext([[1.02, 1.28], [2.56, 1.28], [2.6, 1.33], [1.05, 1.36]], W - 0.26, 0.02), body, [0, 0, 0], null, null, g); // flat bonnet
+    P(ext([[1.15, 1.34], [2.45, 1.32], [2.42, 1.4], [1.2, 1.43]], 0.95, 0.03), body, [0, 0, 0], null, null, g);      // raised bulge
+    for (const s of [-1, 1]) P(ext([[1.0, 0.86], [2.6, 0.86], [2.6, 1.2], [1.12, 1.23]], 0.26, 0.03), body, [0, 0, s * (W / 2 - 0.13)], null, null, g); // fenders
+    P(ext([[-0.2, 0.84], [1.05, 0.84], [1.05, 1.36], [0.9, 1.95], [-0.2, 1.97]], W, 0.05), body, [0, 0, 0], null, null, g); // cab
+    P(ext([[-0.06, 1.44], [0.95, 1.44], [0.83, 1.87], [-0.06, 1.88]], W + 0.02, 0.01), glass, [0, 0, 0], null, null, g);  // door windows
+    P(B, glass, [0.99, 1.65, 0], [0.03, 0.5, W - 0.22], [0, 0, 0.22], g);                                    // upright windscreen
+    P(B, glass, [-0.21, 1.68, 0], [0.02, 0.3, W - 0.6], null, g);                                            // small rear window
+    for (const s of [-1, 1]) { P(B, dark, [0.47, 1.12, s * (W / 2 + 0.005)], [0.012, 0.62, 0.01], null, g); P(B, black, [0.78, 1.3, s * (W / 2 + 0.012)], [0.15, 0.03, 0.02], null, g); }
+    // front: wide black grille with one chrome bar across, rectangular lamps in chrome bezels, black steel bumper with amber corners
+    P(B, black, [2.615, 1.1, 0], [0.04, 0.4, 1.05], null, g);
+    for (let k = 0; k < 5; k++) P(B, dark, [2.635, 0.95 + k * 0.075, 0], [0.01, 0.025, 1.02], null, g);
+    P(B, chrome, [2.645, 1.12, 0], [0.02, 0.05, 1.04], null, g);
+    for (const s of [-1, 1]) { P(B, chrome, [2.615, 1.12, s * 0.72], [0.035, 0.27, 0.31], null, g); P(B, head, [2.635, 1.12, s * 0.72], [0.03, 0.21, 0.25], null, g); }
+    P(B, steel, [2.72, 0.74, 0], [0.18, 0.26, W + 0.08], null, g);
+    for (const s of [-1, 1]) P(B, amber, [2.815, 0.76, s * (W / 2 - 0.12)], [0.01, 0.09, 0.2], null, g);
+    // tub with tall sides, vertical tail lamps, black step bumper
     P(B, body, [-1.45, 1.03, 0], [2.4, 0.08, W - 0.08], null, g);
-    for (const s of [-1, 1]) P(B, body, [-1.45, 1.3, s * (W / 2 - 0.04)], [2.4, 0.5, 0.07], null, g);
-    P(B, body, [-2.62, 1.3, 0], [0.07, 0.5, W - 0.05], null, g); P(B, body, [-0.28, 1.3, 0], [0.07, 0.5, W - 0.05], null, g);
+    for (const s of [-1, 1]) P(B, body, [-1.45, 1.3, s * (W / 2 - 0.04)], [2.4, 0.52, 0.07], null, g);
+    P(B, body, [-2.62, 1.3, 0], [0.07, 0.52, W - 0.05], null, g); P(B, body, [-0.28, 1.3, 0], [0.07, 0.52, W - 0.05], null, g);
     P(B, body, [-1.45, 0.83, 0], [2.4, 0.36, W - 0.25], null, g);
-    for (const s of [-1, 1]) P(B, tail, [-2.66, 1.3, s * (W / 2 - 0.12)], [0.03, 0.32, 0.12], null, g);
-    P(B, black, [-2.7, 0.7, 0], [0.1, 0.14, W - 0.1], null, g);
-    plates(g, 2.8, -2.7, 0.72, 0.95);
+    for (const s of [-1, 1]) { P(B, tail, [-2.665, 1.36, s * (W / 2 - 0.1)], [0.03, 0.22, 0.13], null, g); P(B, amber, [-2.665, 1.18, s * (W / 2 - 0.1)], [0.03, 0.1, 0.13], null, g); }
+    P(B, steel, [-2.72, 0.72, 0], [0.14, 0.16, W - 0.1], null, g);
+    plates(g, 2.82, -2.79, 0.74, 0.95);
     mirrors(g, 0.95, 1.6, W, black);
-    for (const [x, s] of [[1.76, -1], [1.76, 1], [-1.42, -1], [-1.42, 1]]) { P(B, black, [x, 1.0, s * (W / 2 + 0.04)], [0.95, 0.1, 0.12], null, g); wheel(g, x, s * (W / 2 - 0.1), 0.41, 0.3, tm('#b9bec4')); }
-    // snorkel on the right A-pillar (+z)
-    P(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 10), black, [1.12, 1.45, W / 2 + 0.07], null, [0, 0, -0.05], g);
-    P(B, black, [1.2, 1.95, W / 2 + 0.07], [0.22, 0.12, 0.13], null, g);
-    const ink = lightPaint(col) ? '#2b2d31' : '#f8f9fa', stripes = ['#c92a2a', '#f08c00', '#fab005'];
-    const door = decalTex('شاص', ink, []), tub = decalTex('', ink, stripes, 512, 64), gate = decalTex('شاص', ink, stripes);
-    for (const s of [-1, 1]) { decal(g, door, 0.78, 0.25, [0.42, 1.08, s * (W / 2 + 0.06)], s > 0 ? 0 : Math.PI); decal(g, tub, 2.3, 0.29, [-1.45, 1.27, s * (W / 2 + 0.003)], s > 0 ? 0 : Math.PI); }
-    decal(g, gate, 1.3, 0.42, [-2.665, 1.3, 0], -Math.PI / 2);
+    // black steel wheels under big black flares
+    for (const [x, s] of [[1.76, -1], [1.76, 1], [-1.42, -1], [-1.42, 1]]) {
+      P(new THREE.TorusGeometry(0.5, 0.07, 6, 18, Math.PI), black, [x, 0.42, s * (W / 2 + 0.01)], [1, 1, 1.6], null, g);
+      wheel(g, x, s * (W / 2 - 0.1), 0.41, 0.3, steel);
+    }
+    // snorkel on the right A-pillar (+z), intake facing forward at roof height
+    P(new THREE.CylinderGeometry(0.055, 0.055, 1.0, 10), black, [1.1, 1.45, W / 2 + 0.07], null, [0, 0, -0.06], g);
+    P(B, black, [1.18, 1.97, W / 2 + 0.07], [0.24, 0.12, 0.13], null, g);
+    // the big name on the doors and the tailgate (where the photos show the maker's lettering)
+    const ink = lightPaint(col) ? '#3a3a3a' : '#f1f3f5';
+    const door = decalTex('شاص', ink, []), gate = decalTex('شاص', ink, []);
+    for (const s of [-1, 1]) decal(g, door, 1.12, 0.36, [0.44, 1.04, s * (W / 2 + 0.06)], s > 0 ? 0 : Math.PI);
+    decal(g, gate, 1.4, 0.44, [-2.665, 1.33, 0], -Math.PI / 2);
     return g;
   };
   // «ددسن»: the classic small pickup: low flat hood, upright cab, rectangular headlights, chrome bumper, low bed, hubcaps
@@ -260,7 +267,7 @@ const VEH = (() => {
     ['camry', ['#f4f4f0', '#f4f4f0', '#c3c7cc', '#8d939a', '#2c2f34', '#1d1f23', '#6b1d24']],
     ['accent', ['#f4f4f0', '#f4f4f0', '#c3c7cc', '#a61e22', '#2f4f7f', '#8d939a']],
     ['taxi', ['']],
-    ['shas', ['#f4f4f0', '#f4f4f0', '#f4f4f0', '#d9cdb1', '#c3c7cc']],
+    ['shas', ['#cdbb98', '#cdbb98', '#f4f4f0', '#f4f4f0', '#d6c7a6']],   // champagne / beige like the photos, and white
     ['datsun', ['#f4f4f0', '#f4f4f0', '#9cc3e6', '#b8322c', '#d9cdb1']],
   ];
   const make = {camry, accent, taxi, shas, datsun};
