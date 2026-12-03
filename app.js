@@ -867,6 +867,86 @@ const mkWalkers = [];
   // shoppers walking up and down the aisle (a mix of men, women and children)
   for (let i = 0; i < 16; i++) { const p = PEOPLE(MIX[i], 'mk' + i); M.add(p.g); mkWalkers.push({p, x: 80.6 + random('mwx' + i) * 6.8, z0: -12 - random('mwz' + i) * 34, v: (random('mwv' + i) < 0.5 ? -1 : 1) * (0.9 + random('mws' + i) * 0.5)}); }
 }
+// ---------- شرحوت and his goat walking around the city (from brand/sharhout_character_sheet.png) ----------
+// hard hat, orange hoodie with the blue badge, tool belt + wrench, navy trousers, white shoes, simple face with pink
+// cheeks, a lightbulb that pops up above his head now and then; the little white goat with the orange bandana trots on
+// his left. They loop the main street's sidewalks, crossing at the zebra crossings.
+const SHAR = (() => {
+  const pp = (geo, mat, p, s = [1, 1, 1], r = [0, 0, 0], parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r); m.castShadow = true; parent.add(m); return m; };
+  const SPH = new THREE.SphereGeometry(1, 16, 12), CAP = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), LIMB = new THREE.CylinderGeometry(1, 0.9, 1, 10), BOX = new THREE.BoxGeometry(1, 1, 1);
+  const C = {hood: tm('#F39A2B'), hoodDark: tm('#e0832a'), skin: tm('#f2bf95'), hat: tm('#F5C343'), hatDark: tm('#e3ac2a'), navy: tm('#2A2D34'), white: tm('#f8f9fa'), belt: tm('#7a4a2a'), blue: tm('#2F6FD6'), ink: tm('#1b1b1f'), cheek: tm('#f4a3a3'), steel: tm('#9AA3A9'), goat: tm('#f4f1ea'), horn: tm('#a0784f'), hoof: tm('#5c4033')};
+  // --- شرحوت ---
+  const s = new THREE.Group();
+  const legs = [], arms = [];
+  for (const sd of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(sd * 0.1, 0.78, 0); s.add(hip); pp(LIMB, C.navy, [0, -0.36, 0], [0.085, 0.72, 0.085], [0, 0, 0], hip); pp(BOX, C.white, [0, -0.76, 0.05], [0.13, 0.09, 0.24], [0, 0, 0], hip); legs.push(hip); }
+  pp(new THREE.CylinderGeometry(0.25, 0.27, 0.66, 16), C.hood, [0, 1.1, 0], [1, 1, 0.82], [0, 0, 0], s);       // hoodie
+  pp(BOX, C.hoodDark, [0, 0.98, 0.2], [0.26, 0.12, 0.03], [0, 0, 0], s);                                         // front pocket
+  pp(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 20), C.blue, [0, 1.25, 0.215], [1, 1, 1], [Math.PI / 2, 0, 0], s); // blue badge
+  pp(new THREE.CylinderGeometry(0.028, 0.028, 0.022, 14), C.white, [0, 1.25, 0.222], [1, 1, 1], [Math.PI / 2, 0, 0], s);
+  pp(new THREE.CylinderGeometry(0.27, 0.27, 0.07, 16), C.belt, [0, 0.82, 0], [1, 1, 0.84], [0, 0, 0], s);       // tool belt
+  pp(BOX, C.hat, [0, 0.82, 0.225], [0.06, 0.05, 0.02], [0, 0, 0], s);                                           // buckle
+  pp(LIMB, C.steel, [0.2, 0.68, 0.12], [0.018, 0.24, 0.018], [0, 0, 0.1], s); pp(new THREE.TorusGeometry(0.035, 0.012, 6, 12), C.steel, [0.21, 0.55, 0.12], [1, 1, 1], [0, 0, 0], s); // wrench
+  for (const sd of [-1, 1]) { const sh = new THREE.Group(); sh.position.set(sd * 0.29, 1.36, 0); s.add(sh); pp(LIMB, C.hood, [0, -0.25, 0], [0.075, 0.5, 0.075], [0, 0, 0], sh); pp(SPH, C.skin, [0, -0.54, 0.01], [0.07, 0.075, 0.065], [0, 0, 0], sh); sh.rotation.z = sd * 0.1; arms.push(sh); }
+  const head = new THREE.Group(); head.position.y = 1.66; s.add(head);
+  pp(SPH, C.hood, [0, -0.02, -0.04], [0.235, 0.24, 0.2], [0, 0, 0], head);                                     // hood around the face
+  pp(SPH, C.skin, [0, 0, 0.02], [0.185, 0.19, 0.18], [0, 0, 0], head);                                         // face
+  for (const sd of [-1, 1]) {
+    pp(SPH, C.ink, [sd * 0.065, 0.02, 0.185], [0.022, 0.03, 0.014], [0, 0, 0], head);
+    pp(SPH, C.white, [sd * 0.065 + 0.007, 0.03, 0.195], [0.007, 0.007, 0.005], [0, 0, 0], head);
+    pp(BOX, C.ink, [sd * 0.068, 0.075, 0.18], [0.06, 0.013, 0.01], [0, 0, sd * -0.18], head);               // brows
+    pp(SPH, C.cheek, [sd * 0.11, -0.04, 0.16], [0.03, 0.022, 0.012], [0, 0, 0], head);                       // pink cheeks
+  }
+  pp(new THREE.TorusGeometry(0.045, 0.01, 6, 14, Math.PI), C.ink, [0, -0.05, 0.188], [1, 1, 1], [0, 0, Math.PI], head); // smile
+  pp(CAP, C.hat, [0, 0.07, 0.01], [0.215, 0.18, 0.215], [0, 0, 0], head);                                      // hard hat
+  pp(new THREE.CylinderGeometry(0.25, 0.25, 0.025, 20), C.hatDark, [0, 0.075, 0.03], [1, 1, 1.05], [0, 0, 0], head); // brim
+  pp(BOX, C.hatDark, [0, 0.2, 0.01], [0.05, 0.1, 0.36], [0, 0, 0], head);                                      // ridge
+  const bulb = new THREE.Group(); bulb.position.y = 2.25; s.add(bulb);
+  pp(SPH, new THREE.MeshBasicMaterial({color: '#ffe066'}), [0, 0.06, 0], [0.11, 0.12, 0.11], [0, 0, 0], bulb);
+  pp(new THREE.CylinderGeometry(0.05, 0.05, 0.07, 10), C.steel, [0, -0.08, 0], [1, 1, 1], [0, 0, 0], bulb);
+  pp(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 14), C.blue, [0, 0.07, 0.11], [1, 1, 1], [Math.PI / 2, 0, 0], bulb);
+  for (let k = 0; k < 5; k++) pp(BOX, new THREE.MeshBasicMaterial({color: '#f5c343'}), [Math.cos(k * 0.6 + 0.3) * 0.2, 0.06 + Math.sin(k * 0.6 + 0.3) * 0.2, 0], [0.012, 0.06, 0.012], [0, 0, k * 0.6 + 0.3 - Math.PI / 2], bulb);
+  s.scale.setScalar(1.08);
+  // --- the goat ---
+  const goat = new THREE.Group(), gl = [];
+  pp(SPH, C.goat, [0, 0.52, 0], [0.22, 0.2, 0.34], [0, 0, 0], goat);
+  for (const [x, z] of [[-0.1, 0.2], [0.1, 0.2], [-0.1, -0.2], [0.1, -0.2]]) { const h = new THREE.Group(); h.position.set(x, 0.42, z); goat.add(h); pp(LIMB, C.goat, [0, -0.18, 0], [0.035, 0.36, 0.035], [0, 0, 0], h); pp(BOX, C.hoof, [0, -0.38, 0], [0.06, 0.05, 0.07], [0, 0, 0], h); gl.push(h); }
+  const gh = new THREE.Group(); gh.position.set(0, 0.78, 0.3); goat.add(gh);
+  pp(SPH, C.goat, [0, 0, 0], [0.13, 0.12, 0.15], [0, 0, 0], gh);
+  pp(SPH, tm('#f1d6c8'), [0, -0.04, 0.12], [0.07, 0.06, 0.06], [0, 0, 0], gh);
+  for (const sd of [-1, 1]) {
+    pp(SPH, C.ink, [sd * 0.07, 0.03, 0.11], [0.022, 0.028, 0.015], [0, 0, 0], gh);
+    pp(SPH, C.goat, [sd * 0.14, 0.02, -0.02], [0.08, 0.025, 0.04], [0, 0, sd * -0.3], gh);              // ears
+    pp(new THREE.TorusGeometry(0.08, 0.018, 6, 12, Math.PI * 0.9), C.horn, [sd * 0.05, 0.13, -0.05], [1, 1, 1], [0, Math.PI / 2, -0.3], gh); // horns
+  }
+  pp(new THREE.ConeGeometry(0.02, 0.08, 6), tm('#e9e4d8'), [0, -0.12, 0.08], [1, 1, 1], [Math.PI, 0, 0], gh);  // beard
+  pp(new THREE.ConeGeometry(0.15, 0.14, 12), C.hood, [0, 0.66, 0.2], [1, 1, 0.8], [Math.PI + 0.5, 0, 0], goat); // bandana
+  pp(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 12), C.blue, [0, 0.6, 0.29], [1, 1, 1], [Math.PI / 2 - 0.5, 0, 0], goat);
+  pp(new THREE.ConeGeometry(0.03, 0.1, 6), C.goat, [0, 0.62, -0.34], [1, 1, 1], [-0.9, 0, 0], goat);          // tail
+  city.add(s, goat);
+  // the walk: a loop on the main street's sidewalks, crossing at the zebra crossings at x = 8.2 and x = -47.8
+  const PTS = [[-47.8, 8.7], [8.2, 8.7], [8.2, -7.0], [-47.8, -7.0]];
+  const segs = PTS.map((a, i) => { const b = PTS[(i + 1) % PTS.length]; return {a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1])}; });
+  const total = segs.reduce((n, g) => n + g.len, 0);
+  const at = (d) => { d = ((d % total) + total) % total; for (const g of segs) { if (d <= g.len) { const k = d / g.len; return {x: g.a[0] + (g.b[0] - g.a[0]) * k, z: g.a[1] + (g.b[1] - g.a[1]) * k, dx: (g.b[0] - g.a[0]) / g.len, dz: (g.b[1] - g.a[1]) / g.len}; } d -= g.len; } return {x: 0, z: 0, dx: 1, dz: 0}; };
+  const item = {n: 'شرحوت والعنز', h: '', kind: 'معلم', icon: '👷', note: 'يتمشون في شوارع المدينة 🐐', b: {x: 0, z: 0, w: 3, d: 3, f: 0.75}, front: 9, up: 3, ty: 1.2};
+  const tick = (t) => {
+    const sp = 1.25, d = t * sp, p = at(d), yaw = Math.atan2(p.dx, p.dz);
+    const kerb = Math.abs(p.z) > 7 ? 0.24 : 0;
+    const ph = t * 6.2, a = Math.sin(ph) * 0.5;
+    s.position.set(p.x, kerb + Math.abs(Math.cos(ph)) * 0.03, p.z); s.rotation.y = yaw;
+    arms[0].rotation.x = a; arms[1].rotation.x = -a; legs[0].rotation.x = -a * 0.8; legs[1].rotation.x = a * 0.8;
+    const think = (t % 14) > 10.5; bulb.visible = think; bulb.position.y = 2.22 + Math.sin(t * 5) * 0.03; head.rotation.z = think ? Math.sin(t * 2) * 0.08 : 0;
+    // goat: a step behind, on his left
+    const q = at(d - 1.7), lx = q.dz, lz = -q.dx; // left of the walking direction
+    const gx = q.x + lx * 0.75, gz = q.z + lz * 0.75, gkerb = Math.abs(gz) > 7 ? 0.24 : 0;
+    goat.position.set(gx, gkerb + Math.abs(Math.sin(t * 9)) * 0.04, gz); goat.rotation.y = Math.atan2(q.dx, q.dz);
+    gl.forEach((h, i) => { h.rotation.x = Math.sin(t * 9 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5; });
+    gh.rotation.x = Math.sin(t * 4.5) * 0.08;
+    item.b.x = s.position.x; item.b.z = s.position.z;
+    return {s, goat};
+  };
+  return {item, tick, s, goat};
+})();
 // people on the main street's sidewalks
 const sideWalkers = Array.from({length: 18}, (_, i) => { const p = PEOPLE(MIX[(i * 5) % MIX.length], 'sw' + i); city.add(p.g); return {p, side: i % 2 ? 1 : -1, x0: -160 + random('swx' + i) * 320, v: (random('swv' + i) < 0.5 ? -1 : 1) * (1.0 + random('sws' + i) * 0.5), dz: (random('swz' + i) - 0.5) * 1.2}; });
 // moving traffic
@@ -904,7 +984,10 @@ const pick = (r) => {
   else if (r.kind === 'معلم') { tagN.textContent = `${r.icon} ${r.n}`; sub(r.note, true); }
   else if (r.kind === 'محل') { tagN.textContent = `${r.icon} ${r.n}`; r.owner ? sub(r.owner.h || r.owner.n, !r.owner.h) : sub('اللوحة فاضية، علّق باسمك عشان نكتبه عليها!', true); }
   else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; sub(r.h || '', false); }
-  if (r.front) { // shops and street signs: look at them from the street
+  if (r === SHAR.item) { // in front of them, a little to the side, so you see his face and the goat
+    const y = SHAR.s.rotation.y, fx = Math.sin(y), fz = Math.cos(y);
+    flyTo(new THREE.Vector3(b.x + fx * 6.5 + fz * 2.5, 3.4, b.z + fz * 6.5 - fx * 2.5), new THREE.Vector3(b.x + fx * 1.5, 1.1, b.z + fz * 1.5));
+  } else if (r.front) { // shops and street signs: look at them from the street
     flyTo(new THREE.Vector3(b.x - 4, h + (r.up ?? 5), b.z + r.front), new THREE.Vector3(b.x, r.ty ?? h * (r.up ? 0.5 : 0.85), b.z + (r.up ? 2 : 0)));
   } else {
     const dist = 34 + R * 1.6;
@@ -927,6 +1010,7 @@ const landmarks = [
 landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒', note: 'اضغط «ادخل السوق» فوق البوابة وتمشّى 🚶', b: {x: MK.ax, z: -28, w: 24, d: 38, f: 3}, front: 62, up: 38, noRing: true, ty: 1});
 const mktShops = MSHOPS.map((d) => ({n: `${d.word} (${marketName.n})`, h: '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
+landmarks.push(SHAR.item);
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
@@ -972,6 +1056,7 @@ canvas.addEventListener('pointerup', (e) => {
   ray.setFromCamera(ptr, camera);
   for (const h of ray.intersectObjects(city.children, true)) {
     const p = h.point;
+    if (Math.hypot(p.x - SHAR.item.b.x, p.z - SHAR.item.b.z) < 1.6 && p.y > 0.2) { pick(SHAR.item); return; }
     if (Math.hypot(p.x - 6.5, p.z + 7.5) < 1.8 && p.y > 0.3) { pick(streets[0]); return; }
     const shop = shopItems.find((r) => Math.abs(p.x - r.x) < 8.4 && p.z > -8.7 && p.z < -6 && p.y > 0.3);
     if (shop) { pick(shop); return; }
@@ -1104,6 +1189,12 @@ renderer.setAnimationLoop(() => {
   mkWalkers.forEach((w, i) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(w.x, 0.05 + bob, z); w.p.g.rotation.y = w.v > 0 ? 0 : Math.PI; w.p.g.visible = !walk || Math.hypot(w.x - walk.x, z - walk.z) > 1.6; });
   sideWalkers.forEach((w, i) => { let x = w.x0 + w.v * t; x = ((x + 164) % 328 + 328) % 328 - 164; const z = w.side * 8.1 + w.dz; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(x, 0.24 + bob, z); w.p.g.rotation.y = w.v > 0 ? Math.PI / 2 : -Math.PI / 2; w.p.g.visible = !walk || Math.hypot(x - walk.x, z - walk.z) > 1.6; });
   spits.forEach((m) => { m.rotation.y = t * 0.8; });
+  { const px = SHAR.item.b.x, pz = SHAR.item.b.z, py = SHAR.s.rotation.y; SHAR.tick(t);
+    if (picked === SHAR.item) { ring.position.x = SHAR.item.b.x; ring.position.z = SHAR.item.b.z;
+      if (!fly && !walk) { // the camera follows them and turns with them at the corners
+        const dx = SHAR.item.b.x - px, dz = SHAR.item.b.z - pz; camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
+        let dy = SHAR.s.rotation.y - py; if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
+        if (dy) { const ox = camera.position.x - controls.target.x, oz = camera.position.z - controls.target.z, c = Math.cos(dy), s = Math.sin(dy); camera.position.x = controls.target.x + ox * c + oz * s; camera.position.z = controls.target.z - ox * s + oz * c; } } } }
   incense.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t * 2 + k * 6) * 0.06, m.userData.y + k * 1.1, m.userData.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 0.45 * (1 - k); });
   chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
   traffic.forEach((c) => {
