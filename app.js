@@ -377,6 +377,7 @@ const MSHOPS = [
 const mkFront = (side) => (side > 0 ? MK.west : MK.east);
 const marketName = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('سوق')) ?? {n: 'سوق الفهم', h: '@512p_'};
 let chimSmoke = [];
+const incense = []; // smoke curling up from the perfume shop's incense burner
 const shopLamps = []; // only on while walking inside (from above they light up the roofs)
 const mkWalkers = [];
 {
@@ -434,6 +435,20 @@ const mkWalkers = [];
     },
     leg: (x, z, g) => { mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 12, Math.PI * 1.5), tm('#adb5bd'), [x, 3.28, z], [1, 1, 1], g); mesh(PG.sph, MM.red, [x, 2.75, z], [0.17, 0.32, 0.15], g); mesh(PG.cap, MM.bone, [x, 3.1, z], [0.5, 0.6, 0.5], g); },
   };
+  // ---- perfume shop: bottles ----
+  const glassMat = (c, o = 0.55) => new THREE.MeshToonMaterial({gradientMap: gradient, color: c, transparent: true, opacity: o});
+  const GOLD = tm('#e0b23a');
+  const bottle = (x, y, z, g, style, color, s = 1) => {
+    const b = new THREE.Group(); b.position.set(x, y, z); b.scale.setScalar(s); g.add(b);
+    const liquid = tm(color), glass = glassMat('#e7f5ff', 0.45);
+    if (style === 0) { mesh(new THREE.BoxGeometry(0.16, 0.2, 0.09), glass, [0, 0.1, 0], [1, 1, 1], b); mesh(new THREE.BoxGeometry(0.13, 0.15, 0.07), liquid, [0, 0.085, 0], [1, 1, 1], b); mesh(new THREE.BoxGeometry(0.08, 0.07, 0.06), GOLD, [0, 0.24, 0], [1, 1, 1], b); }
+    else if (style === 1) { mesh(PG.sph, glass, [0, 0.1, 0], [0.11, 0.1, 0.06], b); mesh(PG.sph, liquid, [0, 0.09, 0], [0.09, 0.075, 0.045], b); mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.06, 8), glass, [0, 0.22, 0], [1, 1, 1], b); mesh(PG.sph, GOLD, [0, 0.27, 0], [0.045, 0.045, 0.045], b); }
+    else if (style === 2) { mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.26, 12), glass, [0, 0.13, 0], [1, 1, 1], b); mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 12), liquid, [0, 0.11, 0], [1, 1, 1], b); mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 12), tm('#212529'), [0, 0.3, 0], [1, 1, 1], b); }
+    else { mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.12, 8), liquid, [0, 0.06, 0], [1, 1, 1], b); mesh(new THREE.ConeGeometry(0.03, 0.12, 8), GOLD, [0, 0.18, 0], [1, 1, 1], b); } // دهن عود
+    return b;
+  };
+  const PERF = ['#f08c00', '#e64980', '#7048e8', '#1c7ed6', '#e0b23a', '#c92a2a', '#2b8a3e', '#5c3d1e'];
+  const flagTexP = new THREE.TextureLoader().load('./img/flag.jpg'); flagTexP.colorSpace = THREE.SRGBColorSpace;
   // digital scale: steel pan + green display
   const digitalScale = (x, y, z, g) => {
     box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
@@ -474,6 +489,7 @@ const mkWalkers = [];
     box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
     for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
     if (d.word === 'خضار') { const K = ['tomato', 'apple', 'orange', 'grapes', 'banana', 'cucumber']; for (let k = 0; k < 9; k++) { const c = new THREE.Group(); c.position.set(-2.1 + (k % 3) * 2.1, 0.95 + Math.floor(k / 3) * 0.8, -8.15); c.scale.setScalar(0.85); g.add(c); produceCrate(K[k % K.length], 0, 0, 0, c, 4, 2, 0.24); c.children[0].rotation.x = 0; } }
+    else if (d.word === 'عطور') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 9; k++) bottle(-2.7 + k * 0.68, y + 0.04, -8.1, g, (k + y * 10) % 4 | 0, PERF[(k + Math.round(y * 3)) % PERF.length], 1.25); }
     else if (d.word === 'ملحمة') { for (let k = 0; k < 18; k++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 10), tm(['#c92a2a', '#f08c00', '#fab005', '#5c940d', '#8f5b3a', '#e8590c'][k % 6])); j.position.set(-2.6 + (k % 6) * 1.04, 1.1 + Math.floor(k / 6) * 0.8, -8.1); g.add(j); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 10), tm('#dee2e6')); lid.position.set(j.position.x, j.position.y + 0.21, -8.1); g.add(lid); } }
     else for (let k = 0; k < 15; k++) { const c = d.goods[k % d.goods.length]; box(0.6, 0.45, 0.4, c, -2.6 + (k % 5) * 1.3, 1.17 + Math.floor(k / 5) * 0.8, -8.1, g); }
     if (d.word === 'خضار') {
@@ -528,7 +544,37 @@ const mkWalkers = [];
       chimSmoke = Array.from({length: 8}, (_, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({color: '#ced4da', transparent: true, opacity: 0.4})); m.userData = {x: w.x, z: w.z, k: k / 8}; M.add(m); return m; });
     }
     if (d.word === 'ملابس') for (let k = 0; k < 5; k++) box(0.9, 1.3, 0.1, d.goods[k], -2.4 + k * 1.2, 2.1, -5.6, g);
-    if (d.word === 'عطور') for (let k = 0; k < 10; k++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.5, 8), tm(d.goods[k % 4])); b.position.set(-2 + (k % 5) * 1, 1.25, -5 + Math.floor(k / 5) * 0.4); g.add(b); }
+    if (d.word === 'عطور') {
+      // glass cabinets along both side walls, full of bottles
+      for (const s of [-1, 1]) {
+        box(0.9, 0.9, 3.4, '#4a3426', s * 3.2, 0.45, -2.6, g);
+        mesh(new THREE.BoxGeometry(0.88, 1.4, 3.36), glassMat('#d0ebff', 0.18), [s * 3.2, 1.6, -2.6], [1, 1, 1], g);
+        for (const y of [0.9, 1.55]) { box(0.86, 0.03, 3.3, '#e9ecef', s * 3.2, y, -2.6, g); for (let k = 0; k < 7; k++) bottle(s * (3.0 + (k % 2) * 0.3), y + 0.02, -1.2 - k * 0.42, g, k % 4, PERF[(k + (y > 1 ? 3 : 0)) % PERF.length]); }
+      }
+      // عطر شرحوت: the hero bottle on a pedestal in the middle, under a spotlight
+      box(0.9, 0.9, 0.9, '#f8f9fa', 0, 0.45, -2.2, g); box(0.96, 0.08, 0.96, '#e0b23a', 0, 0.94, -2.2, g);
+      { const hb = new THREE.Group(); hb.position.set(0, 0.98, -2.2); g.add(hb);
+        mesh(new THREE.BoxGeometry(0.42, 0.56, 0.24), glassMat('#ffc078', 0.55), [0, 0.28, 0], [1, 1, 1], hb);
+        mesh(new THREE.BoxGeometry(0.36, 0.48, 0.18), tm('#f7a531'), [0, 0.26, 0], [1, 1, 1], hb);
+        mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12), glassMat('#ffc078', 0.6), [0, 0.6, 0], [1, 1, 1], hb);
+        mesh(new THREE.BoxGeometry(0.22, 0.16, 0.16), GOLD, [0, 0.72, 0], [1, 1, 1], hb);
+        mesh(PG.sph, tm('#2A2D34'), [0, 0.84, 0], [0.06, 0.05, 0.06], hb);
+        plane(0.26, 0.26, new THREE.MeshBasicMaterial({map: flagTexP}), 0, 0.3, 0.125, hb, 0); // the logo on the label
+        hb.scale.setScalar(1.35);
+        plane(0.78, 0.25, new THREE.MeshBasicMaterial({map: textBoard(512, 160, '#2A2D34', [{text: 'عطر شرحوت', y: 84, color: '#F5C343', font: `900 92px ${FONT}`}], '#F5C343')}), 0, 0.5, -1.74, g, 0);
+        // small boxes of the perfume around the pedestal foot
+        for (const [x, z] of [[-0.62, -2.0], [0.62, -2.0]]) { box(0.24, 0.34, 0.16, '#f7a531', x, 0.17, z, g); plane(0.16, 0.16, new THREE.MeshBasicMaterial({map: flagTexP}), x, 0.2, z + 0.085, g, 0); }
+        const spot = new THREE.PointLight('#fff4d6', 6, 3, 1.4); spot.position.set(0, 2.4, -1.8); spot.visible = false; shopLamps.push(spot); g.add(spot);
+      }
+      // poster on the side wall
+      { const ps = plane(1.6, 1.1, new THREE.MeshBasicMaterial({map: textBoard(512, 352, '#F39A2B', [{text: 'جديد ✨', y: 80, color: '#2A2D34', font: `900 70px ${FONT}`}, {text: 'عطر شرحوت', y: 190, color: '#ffffff', font: `900 92px ${FONT}`}, {text: 'ريحة الفهم 💡', y: 290, color: '#2A2D34', font: `800 56px ${FONT}`}], '#2A2D34')}), -3.62, 2.75, -2.6, g, 0); ps.rotation.y = Math.PI / 2; }
+      // counter: cashier, gift bags and an incense burner with smoke
+      cashier(1.4, 1.0, -5, g);
+      for (const [x, c] of [[-0.3, '#7048e8'], [0.15, '#f7a531']]) { box(0.3, 0.36, 0.14, c, x, 1.18, -5.1, g); mesh(new THREE.TorusGeometry(0.07, 0.01, 4, 10, Math.PI), tm('#212529'), [x, 1.36, -5.1], [1, 1, 1], g); }
+      { const mb = new THREE.Group(); mb.position.set(-1.4, 1.0, -5); g.add(mb); mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.22, 8), GOLD, [0, 0.11, 0], [1, 1, 1], mb); mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.12, 8), GOLD, [0, 0.28, 0], [1, 1, 1], mb); mesh(new THREE.ConeGeometry(0.1, 0.18, 8), GOLD, [0, 0.43, 0], [1, 1, 1], mb);
+        const w = new THREE.Vector3(); mb.getWorldPosition(w);
+        for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({color: '#f1f3f5', transparent: true, opacity: 0.5})); m.userData = {x: w.x, y: w.y + 0.5, z: w.z, k: k / 6}; M.add(m); incense.push(m); } }
+    }
     if (d.word === 'جوالات') for (let k = 0; k < 6; k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.6), new THREE.MeshBasicMaterial({color: k % 2 ? '#212529' : '#1c7ed6'})); p.position.set(-2 + k * 0.8, 1.04, -5); g.add(p); }
     if (d.word === 'حلويات') for (let k = 0; k < 8; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 12), tm(d.goods[k % 4])); c.position.set(-2.1 + (k % 4) * 1.4, 1.13, -5.2 + Math.floor(k / 4) * 0.45); g.add(c); }
   });
@@ -690,6 +736,7 @@ const canStand = (x, z) => {
   const shop = MSHOPS.find((d) => d.z === zc && (x < MK.ax ? d.side > 0 : d.side < 0));
   if ((shop.word === 'بقالة' || shop.word === 'ملحمة') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
   if (shop.word === 'خضار' && depth > 0.3 && depth < 3.4 && Math.abs(z - zc) > 1.3) return false; // produce stands + melons
+  if (shop.word === 'عطور' && ((depth > 0.6 && depth < 4.4 && Math.abs(z - zc) > 2.6) || (depth > 1.6 && depth < 2.8 && Math.abs(z - zc) < 0.75))) return false; // cabinets + pedestal
   if (shop.word === 'مطعم' && depth > 1.8 && depth < 3.4 && Math.abs(Math.abs(z - zc) - 2) < 0.9) return false; // tables
   return true;
 };
@@ -759,6 +806,7 @@ renderer.setAnimationLoop(() => {
   }
   if (walk) updateWalk(dt); else controls.update();
   mkWalkers.forEach((w) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; w.p.position.set(w.x, 0.05 + Math.abs(Math.sin(t * 5 + w.x)) * 0.04, z); w.p.rotation.y = w.v > 0 ? Math.PI : 0; });
+  incense.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t * 2 + k * 6) * 0.06, m.userData.y + k * 1.1, m.userData.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 0.45 * (1 - k); });
   chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
   traffic.forEach((c) => {
     const L = 2 * SPAN; let s = c.x0 + c.lane * c.v * t; s = ((s + SPAN) % L + L) % L - SPAN;
