@@ -567,7 +567,7 @@ const mkWalkers = [];
         const spot = new THREE.PointLight('#fff4d6', 6, 3, 1.4); spot.position.set(0, 2.4, -1.8); spot.visible = false; shopLamps.push(spot); g.add(spot);
       }
       // poster on the side wall
-      { const ps = plane(1.6, 1.1, new THREE.MeshBasicMaterial({map: textBoard(512, 352, '#F39A2B', [{text: 'جديد ✨', y: 80, color: '#2A2D34', font: `900 70px ${FONT}`}, {text: 'عطر شرحوت', y: 190, color: '#ffffff', font: `900 92px ${FONT}`}, {text: 'ريحة الفهم 💡', y: 290, color: '#2A2D34', font: `800 56px ${FONT}`}], '#2A2D34')}), -3.62, 2.75, -2.6, g, 0); ps.rotation.y = Math.PI / 2; }
+      { const ps = plane(1.6, 1.1, new THREE.MeshBasicMaterial({map: textBoard(512, 352, '#F39A2B', [{text: 'جديد ✨', y: 115, color: '#2A2D34', font: `900 76px ${FONT}`}, {text: 'عطر شرحوت', y: 235, color: '#ffffff', font: `900 96px ${FONT}`}], '#2A2D34')}), -3.62, 2.75, -2.6, g, 0); ps.rotation.y = Math.PI / 2; }
       // counter: cashier, gift bags and an incense burner with smoke
       cashier(1.4, 1.0, -5, g);
       for (const [x, c] of [[-0.3, '#7048e8'], [0.15, '#f7a531']]) { box(0.3, 0.36, 0.14, c, x, 1.18, -5.1, g); mesh(new THREE.TorusGeometry(0.07, 0.01, 4, 10, Math.PI), tm('#212529'), [x, 1.36, -5.1], [1, 1, 1], g); }
