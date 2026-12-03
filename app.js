@@ -410,6 +410,30 @@ const mkWalkers = [];
     box(1.05, 0.3, 0.85, '#c8a06a', 0, 0.15, 0, c);
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) PRODUCE[kind]([(i - (cols - 1) / 2) * gap, 0.34, (j - (rows - 1) / 2) * gap], c, i + j * cols);
   };
+  // ---- butcher: meat models ----
+  const steakTex = canvasTex(128, 96, (c) => { c.fillStyle = '#f1e3d3'; c.beginPath(); c.ellipse(64, 48, 62, 46, 0, 0, 7); c.fill(); c.fillStyle = '#b3243a'; c.beginPath(); c.ellipse(60, 50, 52, 38, 0, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,235,225,0.75)'; c.lineWidth = 2; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(20 + i * 10, 20 + (i % 3) * 8); c.quadraticCurveTo(50 + i * 4, 50, 30 + i * 9, 82); c.stroke(); } });
+  const minceTex = canvasTex(64, 64, (c) => { c.fillStyle = '#c2364a'; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 260; i++) { c.fillStyle = i % 3 ? '#a61e36' : '#f0b8b8'; c.fillRect((i * 37) % 64, (i * 23) % 64, 2, 2); } });
+  const carcassTex = canvasTex(128, 256, (c) => {
+    c.fillStyle = '#c23a3a'; c.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 70; i++) { c.fillStyle = `rgba(245,222,200,${0.35 + ((i * 37) % 10) / 20})`; c.beginPath(); c.ellipse((i * 53) % 128, (i * 97) % 256, 6 + (i % 5) * 3, 3 + (i % 4) * 2, (i % 7) * 0.4, 0, 7); c.fill(); }
+    c.strokeStyle = 'rgba(250,235,220,0.8)'; c.lineWidth = 4; for (let y = 120; y < 200; y += 11) { c.beginPath(); c.moveTo(70, y); c.quadraticCurveTo(100, y - 8, 128, y + 2); c.stroke(); } // ribs on the cut side
+    c.fillStyle = 'rgba(140,20,30,0.35)'; c.fillRect(0, 0, 128, 18); });
+  const lambGeo = new THREE.LatheGeometry([[0.001, -0.62], [0.1, -0.58], [0.15, -0.45], [0.24, -0.22], [0.3, 0.02], [0.27, 0.2], [0.3, 0.36], [0.24, 0.5], [0.13, 0.6], [0.001, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  const chickenTex = canvasTex(64, 64, (c) => { c.fillStyle = '#f2c28b'; c.fillRect(0, 0, 64, 64); for (let i = 0; i < 80; i++) { c.fillStyle = 'rgba(200,120,60,0.25)'; c.fillRect((i * 29) % 64, (i * 17) % 64, 3, 3); } });
+  const MM = {steak: new THREE.MeshToonMaterial({gradientMap: gradient, map: steakTex}), mince: toon({map: minceTex}), carcass: toon({map: carcassTex}), chicken: toon({map: chickenTex}), red: tm('#b8283f'), bone: tm('#f8f0e3'), tray: tm('#f8f9fa')};
+  const MEAT = {
+    steak: (x, y, z, g, r = 0) => { const s = plane(0.36, 0.26, MM.steak, x, y + 0.03, z, g); s.rotation.z = r; box(0.34, 0.03, 0.24, '#b3243a', x, y + 0.01, z, g); },
+    mince: (x, y, z, g) => mesh(PG.sph, MM.mince, [x, y, z], [0.32, 0.1, 0.22], g),
+    chicken: (x, y, z, g, r = 0) => { const c = new THREE.Group(); c.position.set(x, y, z); c.rotation.y = r; g.add(c); mesh(PG.sph, MM.chicken, [0, 0.08, 0], [0.2, 0.12, 0.15], c); for (const s of [1, -1]) { mesh(PG.sph, MM.chicken, [0.16, 0.06, s * 0.09], [0.1, 0.06, 0.06], c, [0, 0, -0.4]); mesh(PG.cap, MM.bone, [0.26, 0.09, s * 0.09], [0.4, 0.2, 0.4], c, [0, 0, Math.PI / 2]); } },
+    ribs: (x, y, z, g) => { box(0.44, 0.06, 0.26, '#b8283f', x, y + 0.03, z, g); for (let i = 0; i < 6; i++) mesh(PG.cap, MM.bone, [x - 0.2 + i * 0.08, y + 0.07, z - 0.15], [0.35, 0.25, 0.35], g, [Math.PI / 2, 0, 0]); },
+    kofta: (x, y, z, g) => { for (let i = 0; i < 4; i++) mesh(PG.cap, tm('#8f2d1f'), [x - 0.15 + i * 0.1, y + 0.05, z], [0.55, 0.65, 0.55], g, [Math.PI / 2, 0, 0]); },
+    carcass: (x, z, g) => { // hanging half lamb on a hook
+      mesh(new THREE.TorusGeometry(0.07, 0.015, 6, 12, Math.PI * 1.5), tm('#adb5bd'), [x, 3.28, z], [1, 1, 1], g);
+      mesh(lambGeo, MM.carcass, [x, 2.45, z], [1, 1, 0.62], g, [Math.PI, 0.5, 0]); // hung upside down: hips on top, neck at the bottom
+      for (const s of [1, -1]) { mesh(PG.cap, MM.red, [x + s * 0.11, 3.02, z], [1.3, 0.9, 1.2], g, [0, 0, s * 0.3]); mesh(PG.cap, MM.bone, [x + s * 0.16, 3.2, z], [0.45, 0.35, 0.45], g, [0, 0, s * 0.3]); }
+    },
+    leg: (x, z, g) => { mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 12, Math.PI * 1.5), tm('#adb5bd'), [x, 3.28, z], [1, 1, 1], g); mesh(PG.sph, MM.red, [x, 2.75, z], [0.17, 0.32, 0.15], g); mesh(PG.cap, MM.bone, [x, 3.1, z], [0.5, 0.6, 0.5], g); },
+  };
   // digital scale: steel pan + green display
   const digitalScale = (x, y, z, g) => {
     box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
@@ -450,6 +474,7 @@ const mkWalkers = [];
     box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
     for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
     if (d.word === 'خضار') { const K = ['tomato', 'apple', 'orange', 'grapes', 'banana', 'cucumber']; for (let k = 0; k < 9; k++) { const c = new THREE.Group(); c.position.set(-2.1 + (k % 3) * 2.1, 0.95 + Math.floor(k / 3) * 0.8, -8.15); c.scale.setScalar(0.85); g.add(c); produceCrate(K[k % K.length], 0, 0, 0, c, 4, 2, 0.24); c.children[0].rotation.x = 0; } }
+    else if (d.word === 'ملحمة') { for (let k = 0; k < 18; k++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 10), tm(['#c92a2a', '#f08c00', '#fab005', '#5c940d', '#8f5b3a', '#e8590c'][k % 6])); j.position.set(-2.6 + (k % 6) * 1.04, 1.1 + Math.floor(k / 6) * 0.8, -8.1); g.add(j); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 10), tm('#dee2e6')); lid.position.set(j.position.x, j.position.y + 0.21, -8.1); g.add(lid); } }
     else for (let k = 0; k < 15; k++) { const c = d.goods[k % d.goods.length]; box(0.6, 0.45, 0.4, c, -2.6 + (k % 5) * 1.3, 1.17 + Math.floor(k / 5) * 0.8, -8.1, g); }
     if (d.word === 'خضار') {
       // two tiered stands (low crates in front, high at the back) on each side, the middle left free to walk to the counter
@@ -470,7 +495,28 @@ const mkWalkers = [];
     if (d.word === 'ملحمة' || d.word === 'بقالة') { // display fridge with glass
       box(5.4, 1.1, 1.4, '#e9ecef', 0, 0.55, -1.6, g);
       const gl = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.8, 1.1), new THREE.MeshBasicMaterial({color: '#a5d8ff', transparent: true, opacity: 0.45})); gl.position.set(0, 1.45, -1.5); g.add(gl);
-      for (let k = 0; k < 4; k++) box(0.8, 0.3, 0.6, d.goods[k % d.goods.length], -1.8 + k * 1.2, 1.2, -1.5, g);
+      if (d.word === 'ملحمة') {
+        gl.material.opacity = 0.22;
+        // trays: steaks, mince, chickens, ribs, kofta
+        [-2.05, -1.03, 0, 1.03, 2.05].forEach((x) => box(0.92, 0.04, 0.7, '#f8f9fa', x, 1.12, -1.5, g));
+        MEAT.steak(-2.25, 1.14, -1.6, g, 0.3); MEAT.steak(-1.9, 1.14, -1.35, g, -0.2); MEAT.steak(-2.1, 1.17, -1.4, g, 0.1);
+        MEAT.mince(-1.03, 1.16, -1.5, g);
+        MEAT.chicken(-0.15, 1.14, -1.6, g, 0.2); MEAT.chicken(0.2, 1.14, -1.35, g, -0.3);
+        MEAT.ribs(1.03, 1.14, -1.45, g);
+        MEAT.kofta(2.05, 1.14, -1.6, g); MEAT.kofta(2.05, 1.14, -1.35, g);
+        // price tags
+        ['٤٥', '٣٨', '٢٢', '٥٢', '٣٥'].forEach((p, k) => plane(0.3, 0.14, new THREE.MeshBasicMaterial({map: textBoard(128, 60, '#ffffff', [{text: p + ' ر.س', y: 32, color: '#c92a2a', font: `900 34px ${FONT}`}], '#c92a2a')}), -2.05 + k * 1.03, 1.0, -0.88, g, 0));
+      } else for (let k = 0; k < 4; k++) box(0.8, 0.3, 0.6, d.goods[k % d.goods.length], -1.8 + k * 1.2, 1.2, -1.5, g);
+    }
+    if (d.word === 'ملحمة') {
+      // hanging rail behind the counter: lamb halves and legs on hooks
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 6.4, 8), tm('#adb5bd')); rail.rotation.z = Math.PI / 2; rail.position.set(0, 3.35, -6.9); g.add(rail);
+      for (const x of [-3.1, 3.1]) box(0.08, 0.45, 0.08, '#868e96', x, 3.55, -6.9, g);
+      MEAT.carcass(-2.3, -6.9, g); MEAT.leg(-1.3, -6.9, g); MEAT.carcass(-0.2, -6.9, g); MEAT.leg(0.9, -6.9, g); MEAT.carcass(2.1, -6.9, g);
+      // counter: scale, chopping block + cleaver, cashier
+      digitalScale(-1.5, 1.0, -5, g);
+      { const blk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.2, 16), tm('#a0784f')); blk.position.set(0, 1.1, -5); g.add(blk); box(0.08, 0.02, 0.36, '#ced4da', 0.1, 1.22, -5, g); box(0.06, 0.05, 0.18, '#343a40', 0.1, 1.22, -4.72, g); }
+      cashier(1.4, 1.0, -5, g);
     }
     if (d.word === 'بقالة') { digitalScale(1.4, 1.0, -5, g); cashier(-1.2, 1.0, -5, g); }
     if (d.word === 'مطعم') { // oven, hood, chimney, two tables
