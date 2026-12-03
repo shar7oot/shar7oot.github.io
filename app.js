@@ -472,6 +472,33 @@ const mkWalkers = [];
     choc: (x, y, z, g, col) => { box(0.34, 0.12, 0.24, col, x, y + 0.06, z, g); box(0.35, 0.125, 0.04, '#e0b23a', x, y + 0.06, z, g); box(0.04, 0.125, 0.25, '#e0b23a', x, y + 0.06, z, g); },
     lolly: (x, y, z, g, col) => { box(0.02, 0.3, 0.02, '#f8f9fa', x, y + 0.15, z, g); const l = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.025, 16), tm(col), [x, y + 0.36, z], [1, 1, 1], g, [Math.PI / 2, 0, 0]); void l; },
   };
+  // ---- clothes shop: garments on hangers, mannequins, folded stacks, shoes ----
+  const hanger = (c) => { mesh(new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI * 1.4), tm('#adb5bd'), [0, 0.03, 0], [1, 1, 1], c); const bar = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 6), tm('#8c6a45'), [0, -0.03, 0], [1, 1, 1], c, [0, 0, Math.PI / 2]); void bar; };
+  const GARMENT = {
+    shirt: (c, col) => { hanger(c); box(0.42, 0.55, 0.05, col, 0, -0.32, 0, c); for (const s of [1, -1]) box(0.14, 0.26, 0.05, col, s * 0.26, -0.15, 0, c).rotation.z = s * 0.7; box(0.12, 0.05, 0.055, '#f8f9fa', 0, -0.06, 0.005, c); },
+    thobe: (c, col) => { hanger(c); box(0.44, 1.3, 0.05, col, 0, -0.7, 0, c); for (const s of [1, -1]) box(0.12, 0.5, 0.05, col, s * 0.27, -0.3, 0, c).rotation.z = s * 0.35; box(0.1, 0.08, 0.06, '#dee2e6', 0, -0.07, 0.005, c); for (let i = 0; i < 3; i++) mesh(PG.sph, tm('#adb5bd'), [0, -0.15 - i * 0.08, 0.03], [0.012, 0.012, 0.012], c); },
+    abaya: (c, col) => { hanger(c); const a = mesh(new THREE.CylinderGeometry(0.2, 0.34, 1.3, 12), tm(col), [0, -0.68, 0], [1, 1, 0.22], c); void a; for (const s of [1, -1]) box(0.16, 0.55, 0.05, col, s * 0.3, -0.33, 0, c).rotation.z = s * 0.4; },
+    dress: (c, col) => { hanger(c); box(0.36, 0.4, 0.05, col, 0, -0.25, 0, c); mesh(new THREE.CylinderGeometry(0.17, 0.32, 0.6, 12), tm(col), [0, -0.75, 0], [1, 1, 0.25], c); },
+  };
+  const rack = (x, z0, z1, g, items) => { // a rail along the wall with garments fanned towards the middle
+    const s = Math.sign(x);
+    for (const z of [z0, z1]) { box(0.06, 2.1, 0.06, '#495057', x, 1.05, z, g); box(0.5, 0.04, 0.3, '#495057', x, 0.02, z, g); }
+    const rail = mesh(new THREE.CylinderGeometry(0.025, 0.025, Math.abs(z1 - z0), 8), tm('#ced4da'), [x, 2.08, (z0 + z1) / 2], [1, 1, 1], g, [Math.PI / 2, 0, 0]); void rail;
+    items.forEach(([kind, col], i) => { const c = new THREE.Group(); c.position.set(x, 2.08, z0 + (z1 - z0) * (i + 0.5) / items.length); c.rotation.y = -s * 0.95; g.add(c); GARMENT[kind](c, col); });
+  };
+  const mannequin = (x, z, g, outfit) => {
+    const m = new THREE.Group(); m.position.set(x, 0, z); g.add(m);
+    mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.12, 16), tm('#212529'), [0, 0.06, 0], [1, 1, 1], m);
+    box(0.04, 0.4, 0.04, '#adb5bd', 0, 0.3, 0, m);
+    const body = outfit === 'abaya' ? '#1f1f24' : '#f8f9fa';
+    mesh(new THREE.CylinderGeometry(0.17, 0.27, 1.35, 14), tm(body), [0, 1.17, 0], [1, 1, 0.75], m);
+    for (const s of [1, -1]) box(0.1, 0.62, 0.1, body, s * 0.22, 1.42, 0, m).rotation.z = s * 0.12;
+    mesh(PG.sph, tm(outfit === 'abaya' ? '#1f1f24' : '#e9ecef'), [0, 2.0, 0], [0.13, 0.15, 0.13], m);
+    if (outfit === 'thobe') { mesh(new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), tm('#d63a3a'), [0, 2.05, 0], [0.155, 0.13, 0.155], m); box(0.06, 0.4, 0.34, '#d63a3a', 0, 1.85, -0.1, m); mesh(new THREE.TorusGeometry(0.12, 0.022, 6, 14), tm('#151515'), [0, 2.13, 0], [1, 1, 1], m, [Math.PI / 2, 0, 0]); }
+    return m;
+  };
+  const folded = (x, y, z, g, cols) => cols.forEach((c, i) => box(0.42, 0.07, 0.32, c, x, y + 0.04 + i * 0.075, z, g));
+  const shoes = (x, y, z, g, col) => { for (const s of [-0.07, 0.07]) { box(0.11, 0.08, 0.28, col, x + s, y + 0.05, z, g); box(0.12, 0.025, 0.3, '#f8f9fa', x + s, y + 0.012, z, g); } };
   // digital scale: steel pan + green display
   const digitalScale = (x, y, z, g) => {
     box(0.7, 0.12, 0.55, '#dee2e6', x, y + 0.06, z, g);
@@ -512,6 +539,7 @@ const mkWalkers = [];
     box(6.4, 2.6, 0.5, '#8c6a45', 0, 1.6, -8.6, g);
     for (const y of [0.9, 1.7, 2.5]) box(6.2, 0.08, 0.7, '#6b4a2a', 0, y, -8.2, g);
     if (d.word === 'خضار') { const K = ['tomato', 'apple', 'orange', 'grapes', 'banana', 'cucumber']; for (let k = 0; k < 9; k++) { const c = new THREE.Group(); c.position.set(-2.1 + (k % 3) * 2.1, 0.95 + Math.floor(k / 3) * 0.8, -8.15); c.scale.setScalar(0.85); g.add(c); produceCrate(K[k % K.length], 0, 0, 0, c, 4, 2, 0.24); c.children[0].rotation.x = 0; } }
+    else if (d.word === 'ملابس') { for (const y of [1.7, 2.5]) for (let k = 0; k < 6; k++) folded(-2.6 + k * 1.04, y, -8.1, g, [['#f8f9fa', '#dee2e6', '#f8f9fa'], ['#1c7ed6', '#74c0fc', '#1c7ed6'], ['#2A2D34', '#495057', '#2A2D34'], ['#e64980', '#f783ac', '#e64980'], ['#ffd43b', '#fab005', '#ffd43b'], ['#2f9e44', '#69db7c', '#2f9e44']][k]); for (let k = 0; k < 7; k++) shoes(-2.7 + k * 0.9, 0.9, -8.1, g, ['#212529', '#8f5b3a', '#f8f9fa', '#1c7ed6', '#c92a2a', '#495057', '#e0b23a'][k]); }
     else if (d.word === 'حلويات') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 5; k++) { const x = -2.6 + k * 1.3; if (y < 1.5) SWEETS.choc(x, y + 0.04, -8.1, g, ['#c92a2a', '#5c3d1e', '#7048e8', '#1c7ed6', '#e64980'][k]); else if (y < 2) SWEETS.jar(x, y + 0.04, -8.1, g, [['#f03e3e', '#ffd43b'], ['#69db7c', '#ffffff'], ['#e599f7', '#4dabf7'], ['#ff922b', '#f8f9fa'], ['#5c3d1e', '#e0b23a']][k]); else SWEETS.cake(x, y + 0.04, -8.1, g, 0.6); } }
     else if (d.word === 'عطور') { for (const y of [0.9, 1.7, 2.5]) for (let k = 0; k < 9; k++) bottle(-2.7 + k * 0.68, y + 0.04, -8.1, g, (k + y * 10) % 4 | 0, PERF[(k + Math.round(y * 3)) % PERF.length], 1.25); }
     else if (d.word === 'ملحمة') { for (let k = 0; k < 18; k++) { const j = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.36, 10), tm(['#c92a2a', '#f08c00', '#fab005', '#5c940d', '#8f5b3a', '#e8590c'][k % 6])); j.position.set(-2.6 + (k % 6) * 1.04, 1.1 + Math.floor(k / 6) * 0.8, -8.1); g.add(j); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 10), tm('#dee2e6')); lid.position.set(j.position.x, j.position.y + 0.21, -8.1); g.add(lid); } }
@@ -567,7 +595,17 @@ const mkWalkers = [];
       const w = new THREE.Vector3(); ch.getWorldPosition(w);
       chimSmoke = Array.from({length: 8}, (_, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), new THREE.MeshBasicMaterial({color: '#ced4da', transparent: true, opacity: 0.4})); m.userData = {x: w.x, z: w.z, k: k / 8}; M.add(m); return m; });
     }
-    if (d.word === 'ملابس') for (let k = 0; k < 5; k++) box(0.9, 1.3, 0.1, d.goods[k], -2.4 + k * 1.2, 2.1, -5.6, g);
+    if (d.word === 'ملابس') {
+      rack(-3.25, -1.0, -4.3, g, [['thobe', '#f8f9fa'], ['thobe', '#f1f3f5'], ['thobe', '#e7f5ff'], ['thobe', '#868e96'], ['thobe', '#f8f9fa'], ['thobe', '#dee2e6'], ['thobe', '#495057']]);
+      rack(3.25, -1.0, -4.3, g, [['abaya', '#1f1f24'], ['dress', '#e64980'], ['abaya', '#1f1f24'], ['dress', '#4dabf7'], ['shirt', '#ffd43b'], ['shirt', '#69db7c'], ['shirt', '#ff8787']]);
+      mannequin(-2.2, -0.9, g, 'thobe'); mannequin(2.2, -0.9, g, 'abaya');
+      // a mirror and a fitting-room curtain at the back corners
+      box(0.05, 1.8, 0.8, '#6b4a2a', -3.6, 1.3, -6.5, g); const mir = plane(0.7, 1.7, new THREE.MeshBasicMaterial({color: '#d0ebff'}), -3.57, 1.3, -6.5, g, 0); mir.rotation.y = Math.PI / 2;
+      { const cur = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 0.04), toon({map: canvasTex(64, 64, (c) => { c.fillStyle = '#5f3dc4'; c.fillRect(0, 0, 64, 64); c.fillStyle = 'rgba(0,0,0,0.18)'; for (let i = 0; i < 64; i += 8) c.fillRect(i, 0, 3, 64); })})); cur.position.set(2.9, 1.15, -6.0); g.add(cur); box(1.5, 0.05, 0.05, '#adb5bd', 2.9, 2.3, -6.0, g); }
+      // counter: cashier, folded shirts, shopping bags
+      cashier(1.4, 1.0, -5, g); folded(-0.2, 1.0, -5, g, ['#f8f9fa', '#74c0fc', '#ffd43b', '#f8f9fa']); folded(-1.0, 1.0, -5, g, ['#495057', '#e64980', '#69db7c']);
+      for (const [x, c] of [[-1.7, '#1c7ed6'], [-2.05, '#2A2D34']]) { box(0.3, 0.38, 0.14, c, x, 1.19, -5.1, g); mesh(new THREE.TorusGeometry(0.07, 0.01, 4, 10, Math.PI), tm('#ffffff'), [x, 1.38, -5.1], [1, 1, 1], g); }
+    }
     if (d.word === 'عطور') {
       // glass cabinets along both side walls, full of bottles
       for (const s of [-1, 1]) {
@@ -770,6 +808,7 @@ const marketStand = (x, z) => {
   if (depth > 4.2 && depth < 5.7 && Math.abs(z - zc) < 2.7) return false; // the counter
   const shop = MSHOPS.find((d) => d.z === zc && (x < MK.ax ? d.side > 0 : d.side < 0));
   if ((shop.word === 'بقالة' || shop.word === 'ملحمة' || shop.word === 'حلويات') && depth > 0.7 && depth < 2.5 && Math.abs(z - zc) < 2.9) return false; // display fridge
+  if (shop.word === 'ملابس' && ((depth > 0.4 && depth < 4.5 && Math.abs(z - zc) > 2.6) || (depth > 0.4 && depth < 1.4 && Math.abs(Math.abs(z - zc) - 2.2) < 0.45) || (depth > 5.6 && Math.abs(z - zc) > 2.1))) return false; // racks, mannequins, mirror/curtain
   if (shop.word === 'حلويات' && depth > 2.8 && depth < 3.9 && Math.abs(z - zc) > 2.5) return false; // cake stand + lollipops
   if (shop.word === 'خضار' && depth > 0.3 && depth < 3.4 && Math.abs(z - zc) > 1.3) return false; // produce stands + melons
   if (shop.word === 'عطور' && ((depth > 0.6 && depth < 4.4 && Math.abs(z - zc) > 2.6) || (depth > 1.6 && depth < 2.8 && Math.abs(z - zc) < 0.75))) return false; // cabinets + pedestal
@@ -867,7 +906,7 @@ renderer.setAnimationLoop(() => {
     if (fly.k >= 1) fly = null;
   }
   if (walk) updateWalk(dt); else controls.update();
-  mkWalkers.forEach((w) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; w.p.position.set(w.x, 0.05 + Math.abs(Math.sin(t * 5 + w.x)) * 0.04, z); w.p.rotation.y = w.v > 0 ? Math.PI : 0; });
+  mkWalkers.forEach((w) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; w.p.position.set(w.x, 0.05 + Math.abs(Math.sin(t * 5 + w.x)) * 0.04, z); w.p.rotation.y = w.v > 0 ? Math.PI : 0; w.p.visible = !walk || Math.hypot(w.x - walk.x, z - walk.z) > 1.6; });
   incense.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t * 2 + k * 6) * 0.06, m.userData.y + k * 1.1, m.userData.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 0.45 * (1 - k); });
   chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
   traffic.forEach((c) => {
