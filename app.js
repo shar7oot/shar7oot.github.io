@@ -1729,17 +1729,62 @@ if (gameOwner) {
   // ---- بقالة (x -38): drinks fridges along the back, two islands of packed goods, bread rack, till with card machine, chips strip,
   // water + rice by the door, ice-cream chest, shopping baskets
   { const g = room(-38, -8, 18, 7.6, '#f1ece0', '#e3ddd0');
+    // real 3D products: every item is a box, a cylinder or a sphere with its own colour, one instanced draw call per shape
+    const P = {box: [], cyl: [], sph: []};
+    let AX = 'x'; // shelves run along x (islands) or along z (the left wall)
+    const put = (sh, a, y, f, sa, sy, sf, col) => (AX === 'x' ? P[sh].push([a, y, f, sa, sy, sf, col]) : P[sh].push([f, y, a, sf, sy, sa, col])); // y = bottom
+    const COLS = ['#e03131', '#f59f00', '#1c7ed6', '#2f9e44', '#ae3ec9', '#f76707', '#d6336c', '#fab005', '#0ca678', '#c92a2a', '#1864ab', '#5c940d'];
+    const KW = {cereal: 0.2, chips: 0.19, cans: 0.09, oil: 0.1, soap: 0.15, tissue: 0.26, tea: 0.12, water: 0.08, laban: 0.09, soda: 0.09, juice: 0.1};
+    const item = (k, col, s, a, y, front, dir, maxH) => { const F = (dz) => front - dir * dz, d2 = (v) => dir * v;
+      if (k === 'cereal') { const h = Math.min(0.3, maxH); for (const r of [0, 1, 2]) put('box', a, y, F(0.045 + r * 0.09), 0.18, h, 0.075, col); put('box', a, y + h * 0.5, F(0.004), 0.14, h * 0.25, 0.006, '#ffffff'); put('box', a, y + h * 0.82, F(0.004), 0.16, h * 0.08, 0.006, '#ffd43b'); }
+      else if (k === 'chips') { const h = Math.min(0.27, maxH); for (const r of [0, 1]) put('box', a, y, F(0.05 + r * 0.11), 0.17, h, 0.09, col); put('sph', a, y + h * 0.45, F(0.002), 0.055, 0.04, 0.008, '#ffffff'); put('box', a, y + h * 0.88, F(0.008), 0.17, 0.02, 0.006, '#adb5bd'); }
+      else if (k === 'cans') { for (const r of [0, 1]) for (const q of [0, 1]) { put('cyl', a, y + q * 0.122, F(0.045 + r * 0.09), 0.04, 0.12, 0.04, col); } put('box', a, y + 0.03, F(0.0), 0.06, 0.05, 0.004, '#ffffff'); put('box', a, y + 0.152, F(0.0), 0.06, 0.05, 0.004, '#ffffff'); }
+      else if (k === 'oil') { const h = Math.min(0.26, maxH - 0.04); for (const r of [0, 1]) { put('cyl', a, y, F(0.05 + r * 0.1), 0.045, h, 0.045, '#fcc419'); put('cyl', a, y + h, F(0.05 + r * 0.1), 0.016, 0.04, 0.016, '#2f9e44'); } put('box', a, y + h * 0.35, F(0.003), 0.07, h * 0.3, 0.006, '#ffffff'); put('box', a, y + h * 0.42, F(0.0), 0.05, h * 0.1, 0.006, col); }
+      else if (k === 'soap') { const h = Math.min(0.25, maxH - 0.05); for (const r of [0, 1]) { put('box', a, y, F(0.06 + r * 0.12), 0.13, h, 0.1, col); put('cyl', a + 0.035, y + h, F(0.06 + r * 0.12), 0.022, 0.05, 0.022, '#f8f9fa'); } put('box', a, y + h * 0.3, F(0.008), 0.1, h * 0.35, 0.006, '#ffffff'); }
+      else if (k === 'tissue') { for (let q = 0; q < 3 && (q + 1) * 0.105 < maxH; q++) { put('box', a, y + q * 0.105, F(0.08), 0.25, 0.1, 0.16, '#f8f9fa'); put('box', a, y + q * 0.105 + 0.035, F(0.0), 0.25, 0.03, 0.006, col); } }
+      else if (k === 'tea') { const h = Math.min(0.17, maxH); for (const r of [0, 1, 2]) put('box', a, y, F(0.035 + r * 0.075), 0.11, h, 0.065, col); put('box', a, y + h * 0.4, F(0.002), 0.08, h * 0.3, 0.006, '#fff3bf'); }
+      else if (k === 'water') { for (const r of [0, 1, 2]) { put('cyl', a, y, F(0.04 + r * 0.08), 0.035, 0.2, 0.035, '#cfe8ff'); put('cyl', a, y + 0.2, F(0.04 + r * 0.08), 0.014, 0.025, 0.014, '#1c7ed6'); } put('box', a, y + 0.08, F(0.003), 0.07, 0.05, 0.006, '#ffffff'); }
+      else if (k === 'laban') { for (const r of [0, 1, 2]) { put('box', a, y, F(0.04 + r * 0.08), 0.075, 0.18, 0.075, '#f8f9fa'); put('box', a, y + 0.18, F(0.04 + r * 0.08), 0.075, 0.03, 0.075, col); } put('box', a, y + 0.07, F(0.0), 0.075, 0.035, 0.004, col); }
+      else if (k === 'soda') { const h = Math.min(0.26, maxH - 0.03); for (const r of [0, 1, 2]) { put('cyl', a, y, F(0.04 + r * 0.085), 0.038, h, 0.038, pick(s + 'sd', ['#3b1f12', '#e8590c', '#2b8a3e', '#c5f6fa'])); put('cyl', a, y + h, F(0.04 + r * 0.085), 0.014, 0.025, 0.014, '#e03131'); } put('box', a, y + h * 0.45, F(0.0), 0.08, h * 0.2, 0.006, col); }
+      else { for (const r of [0, 1, 2]) put('box', a, y, F(0.045 + r * 0.09), 0.09, 0.2, 0.065, col); put('box', a, y + 0.07, F(0.0), 0.06, 0.06, 0.004, '#ffffff'); } // juice cartons
+    };
+    const fillShelf = (seed, a0, a1, y, front, dir, maxH, kinds) => { let a = a0 + 0.04, i = 0;
+      while (a < a1 - 0.12) { const s = seed + '_' + i++, k = pick(s + 'k', kinds), col = pick(s + 'c', COLS), w = KW[k], n = 2 + Math.floor(R(s + 'n') * 4);
+        put('box', a + 0.04, y - 0.05, front + dir * 0.012, 0.07, 0.035, 0.006, '#ffe066'); // price tag on the shelf edge
+        for (let f = 0; f < n && a + w < a1; f++, a += w + 0.006) item(k, col, s, a + w / 2, y, front, dir, maxH);
+        a += 0.03; } };
+    const DRY = ['cereal', 'chips', 'cans', 'oil', 'soap', 'tissue', 'tea', 'chips', 'cans'], COLD = ['water', 'laban', 'soda', 'juice', 'cans', 'water'];
     IP(17.7, 7.6, basic((c) => { c.fillStyle = '#e9e3d6'; c.fillRect(0, 0, 256, 128); c.strokeStyle = '#cfc7b6'; c.lineWidth = 1; for (let x = 0; x < 256; x += 16) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 128); c.stroke(); } for (let y = 0; y < 128; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(256, y); c.stroke(); } }), 0, 0.035, -3.8, g).rotation.x = -Math.PI / 2; // tiled floor
-    for (let k = 0; k < 6; k++) { const x = -6.5 + k * 2.6; IB(2.4, 2.4, 0.9, '#f8f9fa', x, 1.2, -7.1, g); IP(2.1, 2.0, new THREE.MeshBasicMaterial({map: drinksTex('fr' + k)}), x, 1.25, -6.64, g); IB(2.1, 2.0, 0.02, GLASS, x, 1.25, -6.62, g); IB(0.05, 2.0, 0.05, '#868e96', x, 1.25, -6.6, g); IB(0.05, 0.4, 0.05, '#adb5bd', x - 0.15, 1.3, -6.57, g); }
+    // drinks fridges: hollow cabinets, lit back, glass shelves full of bottles, cartons and cans, glass doors with handles
+    for (let k = 0; k < 6; k++) { const x = -6.5 + k * 2.6;
+      IB(2.4, 2.4, 0.05, '#f8f9fa', x, 1.2, -7.55, g); for (const s2 of [-1, 1]) IB(0.15, 2.4, 0.9, '#f8f9fa', x + s2 * 1.125, 1.2, -7.1, g);
+      IB(2.4, 0.36, 0.9, '#f8f9fa', x, 2.22, -7.1, g); IB(2.1, 0.08, 0.02, new THREE.MeshBasicMaterial({color: '#fffbe6'}), x, 2.0, -6.7, g); IB(2.4, 0.22, 0.9, '#495057', x, 0.11, -7.1, g);
+      IP(2.1, 1.8, new THREE.MeshBasicMaterial({map: drinksTex('fr' + k), color: '#c8ccd0'}), x, 1.12, -7.5, g);
+      for (const [i, y] of [0.24, 0.6, 0.96, 1.32, 1.68].entries()) { IB(2.1, 0.02, 0.8, new THREE.MeshPhongMaterial({color: '#e7f5ff', transparent: true, opacity: 0.5}), x, y - 0.01, -7.1, g); fillShelf('fr' + k + i, x - 1.05, x + 1.05, y, -6.72, 1, 0.33, COLD); }
+      IB(2.1, 2.0, 0.02, GLASS, x, 1.15, -6.62, g); IB(0.05, 2.0, 0.05, '#868e96', x, 1.15, -6.6, g); for (const s2 of [-1, 1]) IB(0.04, 0.5, 0.04, '#adb5bd', x + s2 * 0.12, 1.2, -6.56, g); }
     IP(15, 0.38, signTex('#2f9e44', '#fff', 'مشروبات باردة 🥤 ألبان 🥛 عصيرات', 1024, 52, 34), 0, 2.72, -6.64, g);
-    for (const z of [-3.2, -5.0]) { IB(8.5, 1.7, 0.9, '#dee2e6', -1.6, 0.85, z, g); for (const s2 of [-1, 1]) IP(8.4, 1.55, new THREE.MeshBasicMaterial({map: shelfTex('gd' + z + s2)}), -1.6, 0.9, z + s2 * 0.46, g, s2 > 0 ? 0 : Math.PI);
-      for (const e of [-1, 1]) IP(0.85, 1.55, new THREE.MeshBasicMaterial({map: shelfTex('ec' + z + e, 4, 128, 192)}), -1.6 + e * 4.26, 0.9, z, g, e * Math.PI / 2); // end caps
-      for (let k = 0; k < 6; k++) IB(0.5, 0.35, 0.35, pick('tp' + z + k, ['#f59f00', '#e03131', '#1c7ed6', '#2f9e44']), -5.0 + k * 1.3, 1.88, z, g); } // boxes on top
+    // two double-sided islands: base, centre panel, four shelves a side stacked with real packs, tissue packs on top
+    for (const zc of [-3.2, -5.0]) { IB(8.5, 0.12, 0.9, '#868e96', -1.6, 0.06, zc, g); IB(8.5, 1.7, 0.05, '#dee2e6', -1.6, 0.97, zc, g);
+      for (const dir of [1, -1]) { const front = zc + dir * 0.45;
+        for (const [i, y] of [0.14, 0.55, 0.96, 1.37].entries()) { IB(8.5, 0.03, 0.42, '#ced4da', -1.6, y - 0.015, zc + dir * 0.235, g); IB(8.5, 0.05, 0.012, '#f1f3f5', -1.6, y - 0.04, front, g); fillShelf('g' + zc + dir + i, -5.85, 2.65, y, front, dir, 0.36, DRY); } }
+      for (const e of [-1, 1]) IP(0.85, 1.55, new THREE.MeshBasicMaterial({map: shelfTex('ec' + zc + e, 4, 128, 192)}), -1.6 + e * 4.26, 0.9, zc, g, e * Math.PI / 2); // end caps
+      for (let k = 0; k < 14; k++) { const x = -5.55 + k * 0.6; for (let q = 0; q < 3; q++) put('box', x, 1.82 + q * 0.1, zc, 0.52, 0.1, 0.36, '#f8f9fa'); for (const s2 of [-1, 1]) put('box', x, 1.86, zc + s2 * 0.182, 0.52, 0.04, 0.006, pick('ts' + k, ['#1c7ed6', '#e64980', '#2f9e44'])); } }
+    // tall shelves on the left wall: rice, sugar, oil, tins, cleaning stuff up to the ceiling
+    IB(0.05, 2.3, 4.2, '#dee2e6', -8.8, 1.15, -4.25, g);
+    AX = 'z'; for (const [i, y] of [0.14, 0.55, 0.96, 1.37, 1.78].entries()) { IB(0.45, 0.03, 4.2, '#ced4da', -8.6, y - 0.015, -4.25, g); fillShelf('w' + i, -6.3, -2.2, y, -8.38, 1, 0.36, DRY); } AX = 'x';
+    // freezer chest: frozen chicken, vegetables, samosa boxes under a glass lid
+    IB(2.0, 0.85, 0.9, '#f8f9fa', 5.6, 0.43, -5.0, g); IB(2.0, 0.15, 0.02, '#1c7ed6', 5.6, 0.7, -4.54, g); IB(1.9, 0.04, 0.8, GLASS, 5.6, 0.87, -5.0, g);
+    for (let k = 0; k < 24; k++) put('box', 4.85 + (k % 8) * 0.21, 0.62 + (k > 15 ? 0.06 : 0), -5.25 + Math.floor(k / 8) * 0.25, 0.19, 0.08, 0.22, pick('fz' + k, ['#ffffff', '#ffa94d', '#69db7c', '#ff8787', '#74c0fc']));
+    IP(1.6, 0.3, signTex('#1c7ed6', '#fff', 'مجمدات ❄️', 256, 48, 30), 5.6, 1.25, -5.46, g);
+    // produce stand by the door: crates of tomatoes, onions, potatoes, oranges
+    IB(3.2, 0.5, 0.75, '#8c6a45', -1.3, 0.25, -1.3, g);
+    [['#e03131', 0.045], ['#b5562b', 0.05], ['#d4b483', 0.055], ['#fd7e14', 0.05]].forEach(([col, r], j) => { const cx = -2.45 + j * 0.77; IB(0.72, 0.18, 0.66, '#c49a6c', cx, 0.59, -1.3, g);
+      for (let q = 0; q < 2; q++) for (let ix = 0; ix < 6 - q; ix++) for (let iz = 0; iz < 6 - q; iz++) put('sph', cx - 0.27 + (ix + q * 0.5) * 0.11, 0.62 + q * 0.07, -1.57 + (iz + q * 0.5) * 0.105, r, r * 0.9, r, col); });
     IP(6, 0.35, signTex('#1c7ed6', '#fff', 'مواد غذائية • منظفات • معلبات', 768, 48, 30), -1.6, 2.6, -4.1, g);
     // till: counter, register, card machine, chips strip, cigarettes/phone-card cabinet behind
     IB(2.6, 1.05, 0.8, '#a0784f', 5.6, 0.53, -1.3, g); IB(2.7, 0.06, 0.9, '#6b4a2a', 5.6, 1.08, -1.3, g);
     IB(0.45, 0.25, 0.35, '#212529', 5.0, 1.24, -1.3, g); IB(0.4, 0.3, 0.04, new THREE.MeshBasicMaterial({color: '#74c0fc'}), 5.0, 1.5, -1.42, g); IB(0.12, 0.05, 0.2, '#343a40', 6.2, 1.14, -1.1, g); IB(0.1, 0.02, 0.06, new THREE.MeshBasicMaterial({color: '#69db7c'}), 6.2, 1.17, -1.06, g); // register + card machine
-    for (let k = 0; k < 6; k++) { IB(0.24, 0.3, 0.1, ['#e03131', '#fab005', '#1c7ed6', '#2f9e44', '#f76707', '#ae3ec9'][k], 6.7, 1.4 - k * 0.0, -0.95 + 0 * k, g).position.set(4.3 + k * 0.28, 1.35, -0.88); } // chocolates on the counter front
+    for (let k = 0; k < 6; k++) { IB(0.24, 0.3, 0.1, ['#e03131', '#fab005', '#1c7ed6', '#2f9e44', '#f76707', '#ae3ec9'][k], 6.7, 1.4 - k * 0.0, -0.95 + 0 * k, g).position.set(4.3 + k * 0.28, 1.26, -0.88); } // chocolates on the counter front
     { const strip = IB(0.04, 1.6, 0.02, '#868e96', 7.2, 1.6, -0.9, g); for (let k = 0; k < 5; k++) IB(0.3, 0.36, 0.08, ['#e03131', '#fab005', '#1c7ed6', '#2f9e44', '#f76707'][k], 7.2, 2.2 - k * 0.32, -0.85, g); } // chips clip strip
     IB(2.0, 1.4, 0.45, '#6b4a2a', 5.6, 2.2, -2.5, g); IP(1.9, 1.3, new THREE.MeshBasicMaterial({map: shelfTex('cig', 5, 256, 160)}), 5.6, 2.2, -2.27, g);
     keeper('shemagh', 'gk', 5.6, -2.0, g);
@@ -1750,6 +1795,10 @@ if (gameOwner) {
     for (let k = 0; k < 4; k++) { IB(0.7, 0.28, 0.45, '#f4e9d0', -5.6, 0.16 + k * 0.29, -1.0, g); IB(0.4, 0.14, 0.01, k % 2 ? '#e03131' : '#2f9e44', -5.6, 0.16 + k * 0.29, -0.77, g); }
     for (let k = 0; k < 4; k++) { IB(0.5, 0.06, 0.35, '#e03131', -3.9, 0.06 + k * 0.08, -1.1, g); } IB(0.5, 0.25, 0.35, '#e03131', -3.9, 0.45, -1.1, g); IB(0.04, 0.2, 0.3, '#212529', -3.9, 0.66, -1.1, g); // basket stack
     IB(1.6, 0.8, 0.8, '#f8f9fa', 2.4, 0.4, -1.4, g); IB(1.6, 0.18, 0.02, '#1c7ed6', 2.4, 0.6, -0.99, g); IB(1.5, 0.04, 0.7, GLASS, 2.4, 0.82, -1.4, g); IP(1.4, 0.6, new THREE.MeshBasicMaterial({map: canvasTex(256, 96, (c) => { c.fillStyle = '#e7f5ff'; c.fillRect(0, 0, 256, 96); for (let k = 0; k < 14; k++) { c.fillStyle = ['#f783ac', '#ffd43b', '#8c5a2b', '#74c0fc', '#69db7c'][k % 5]; rr(c, 6 + (k % 7) * 36, 8 + Math.floor(k / 7) * 44, 30, 36, 5); c.fillStyle = '#fff'; c.fillRect(12 + (k % 7) * 36, 20 + Math.floor(k / 7) * 44, 18, 6); } })}), 2.4, 0.78, -1.4, g).rotation.x = -Math.PI / 2; // ice-cream chest
+    { const geos = {box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), cyl: new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0), sph: new THREE.SphereGeometry(1, 8, 6).translate(0, 1, 0)};
+      const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), c3 = new THREE.Color();
+      for (const sh in P) { const L = P[sh]; if (!L.length) continue; const im = new THREE.InstancedMesh(geos[sh], new THREE.MeshLambertMaterial({color: '#ffffff', emissive: '#1e1e1e'}), L.length);
+        L.forEach(([x, y, z, sx, sy, sz, col], i) => { im.setMatrixAt(i, m4.compose(v3.set(x, y, z), q4, s3.set(sx, sy, sz))); im.setColorAt(i, c3.set(col)); }); im.frustumCulled = false; g.add(im); } }
   }
   // ---- مغسلة (x -18): industrial washers + dryers, a two-level rail of thobes in plastic covers, wrapped bundles with tickets
   // on shelves, shemaghs folded red/white, steam press + ironing table, a price board over the counter, laundry carts
