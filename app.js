@@ -1742,17 +1742,79 @@ if (gameOwner) {
     IB(0.8, 0.4, 0.5, '#fab005', 0.6, 0.2, -2.0, g); IB(0.12, 0.12, 1.0, '#868e96', 0.6, 0.3, -1.4, g); // trolley jack
     keeper('suit', 'mk', 1.6, -4.4, g, -Math.PI / 2);
   }
-  // ---- ألعاب جيش ملزلز (x -94): game boxes on shelves, TVs with games running, gaming chairs, an arcade cabinet, LED strip
+  // ---- ألعاب جيش ملزلز (x -94): PlayStation-style game cases on the back shelves, controllers in a glass case and on a wall rack,
+  // a racing-wheel demo seat in front of a screen running a racing game, two consoles on TVs with gaming chairs, LED strip
   if (gameOwner) { const g = room(GAME.x, GAME.z, 16.3, 7.0, '#1b1b2f', '#2b2d42');
     for (const s2 of [-1, 1]) IB(15.8, 0.06, 0.06, new THREE.MeshBasicMaterial({color: s2 > 0 ? '#7b2ff7' : '#15aabf'}), 0, FH - 0.15, s2 > 0 ? -6.9 : -0.2, g);
-    for (let k = 0; k < 3; k++) { const x = -5 + k * 3.6; IB(3.2, 2.3, 0.4, '#343a40', x, 1.25, -6.8, g); IP(3.0, 2.1, new THREE.MeshBasicMaterial({map: goods('gm' + k, 6, 128, 128)}), x, 1.3, -6.59, g); }
-    const screen = (seed) => basic((c) => { const gr = c.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, ['#4dabf7', '#9775fa', '#ff8787'][seed]); gr.addColorStop(1, ['#2f9e44', '#212529', '#f08c00'][seed]); c.fillStyle = gr; c.fillRect(0, 0, 256, 128); c.fillStyle = '#fff'; c.fillRect(40 + seed * 30, 70, 18, 28); c.fillStyle = '#e03131'; c.fillRect(150, 78 - seed * 10, 22, 22); c.fillStyle = '#ffd43b'; for (let i = 0; i < 6; i++) c.fillRect(10 + i * 40, 20, 8, 8); });
-    for (let k = 0; k < 2; k++) { const z = -2.0 - k * 2.6; IB(0.08, 1.15, 1.95, '#111', 7.9, 1.75, z, g); IP(1.85, 1.05, screen(k), 7.85, 1.75, z, g, -Math.PI / 2); IB(0.5, 0.6, 1.6, '#343a40', 7.6, 0.3, z, g); IB(0.35, 0.08, 0.3, '#f8f9fa', 7.6, 0.64, z, g);
-      const ch = new THREE.Group(); ch.position.set(5.8, 0, z); ch.rotation.y = -Math.PI / 2; g.add(ch); IB(0.6, 0.12, 0.6, '#e03131', 0, 0.5, 0, ch); IB(0.6, 0.9, 0.12, '#e03131', 0, 1.0, -0.3, ch); IB(0.62, 0.92, 0.04, '#111', 0, 1.0, -0.37, ch); IC(0.05, 0.05, 0.45, '#495057', 0, 0.25, 0, ch); }
-    { const a = new THREE.Group(); a.position.set(-7.0, 0, -2.0); a.rotation.y = Math.PI / 2; g.add(a); IB(0.9, 1.9, 0.8, '#7b2ff7', 0, 0.95, 0, a); IP(0.7, 0.55, screen(2), 0, 1.45, 0.41, a); IB(0.85, 0.12, 0.35, '#212529', 0, 1.05, 0.5, a); IB(0.9, 0.25, 0.8, '#15aabf', 0, 1.98, 0, a); }
-    IB(3.0, 1.0, 0.8, '#212529', 2.5, 0.5, -1.4, g); IB(3.1, 0.05, 0.9, '#7b2ff7', 2.5, 1.02, -1.4, g); for (let k = 0; k < 4; k++) IB(0.4, 0.5, 0.08, ['#1c7ed6', '#e03131', '#2f9e44', '#f59f00'][k], 1.4 + k * 0.7, 1.3, -1.4, g); // counter with game boxes
-    IP(4.5, 1.2, basic((c) => { c.fillStyle = '#2b2d42'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#e9ecef'; for (let k = 0; k < 8; k++) { const x = 18 + (k % 4) * 60, y = 18 + Math.floor(k / 4) * 42; c.fillRect(x, y + 6, 34, 14); c.beginPath(); c.arc(x + 4, y + 13, 9, 0, 7); c.arc(x + 30, y + 13, 9, 0, 7); c.fill(); } }, 256, 96), -6.0, 2.3, -6.59, g); // controllers on the wall
-    keeper('ghutra', 'gs', 2.5, -2.1, g);
+    // game cases: blue band on top, cover art below (racing, football, action, adventure), 5 shelves x 9 cases per unit
+    const cover = (c, x, y, w, h, s) => {
+      const r = (k) => random(s + k), kind = Math.floor(r('k') * 4);
+      const sky = [['#4dabf7', '#d0ebff'], ['#2b8a3e', '#69db7c'], ['#212529', '#e8590c'], ['#5f3dc4', '#ffa94d']][kind];
+      const gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, sky[0]); gr.addColorStop(1, sky[1]); c.fillStyle = gr; c.fillRect(x, y, w, h);
+      if (kind === 0) { c.fillStyle = '#495057'; c.beginPath(); c.moveTo(x + w * 0.42, y + h * 0.45); c.lineTo(x + w * 0.58, y + h * 0.45); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.fill(); c.fillStyle = ['#e03131', '#fab005', '#1c7ed6'][Math.floor(r('c') * 3)]; c.fillRect(x + w * 0.3, y + h * 0.68, w * 0.4, h * 0.16); c.fillStyle = '#111'; c.fillRect(x + w * 0.32, y + h * 0.82, w * 0.1, h * 0.06); c.fillRect(x + w * 0.58, y + h * 0.82, w * 0.1, h * 0.06); }
+      else if (kind === 1) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x + w * 0.1, y + h * 0.55, w * 0.8, h * 0.4); c.beginPath(); c.arc(x + w / 2, y + h * 0.75, w * 0.12, 0, 7); c.stroke(); c.fillStyle = ['#e03131', '#1c7ed6', '#f8f9fa'][Math.floor(r('c') * 3)]; c.fillRect(x + w * 0.42, y + h * 0.25, w * 0.16, h * 0.3); c.beginPath(); c.arc(x + w / 2, y + h * 0.2, w * 0.08, 0, 7); c.fillStyle = '#f1c27d'; c.fill(); }
+      else if (kind === 2) { c.fillStyle = '#111'; c.fillRect(x + w * 0.38, y + h * 0.35, w * 0.24, h * 0.55); c.beginPath(); c.arc(x + w / 2, y + h * 0.28, w * 0.11, 0, 7); c.fill(); c.fillStyle = '#ffd43b'; c.fillRect(x + w * 0.1, y + h * 0.15, w * 0.8, h * 0.05); }
+      else { c.fillStyle = '#343a40'; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x + w * 0.35, y + h * 0.4); c.lineTo(x + w * 0.6, y + h * 0.7); c.lineTo(x + w * 0.8, y + h * 0.5); c.lineTo(x + w, y + h); c.fill(); c.fillStyle = '#fff3bf'; c.beginPath(); c.arc(x + w * 0.75, y + h * 0.25, w * 0.1, 0, 7); c.fill(); }
+      c.fillStyle = '#fff'; c.fillRect(x + w * 0.12, y + h * 0.08, w * 0.76, h * 0.05); // game title bar
+      c.fillStyle = '#0b4fa8'; c.fillRect(x, y - h * 0.12, w, h * 0.12); c.fillStyle = '#fff'; c.fillRect(x + w * 0.08, y - h * 0.07, w * 0.3, h * 0.03); // blue PS-style band
+    };
+    const cases = (seed) => new THREE.MeshBasicMaterial({map: canvasTex(512, 384, (c) => {
+      c.fillStyle = '#1c1c1c'; c.fillRect(0, 0, 512, 384);
+      const rows = 5, rh = 384 / rows, cols = 9, cw = 512 / cols;
+      for (let rr = 0; rr < rows; rr++) { for (let k = 0; k < cols; k++) { const hh = rh * 0.74; cover(c, k * cw + 3, rr * rh + rh * 0.17, cw - 6, hh, seed + rr + '_' + k); }
+        c.fillStyle = '#e9ecef'; c.fillRect(0, (rr + 1) * rh - 5, 512, 5); c.fillStyle = '#ffd43b'; for (let k = 0; k < cols; k += 3) c.fillRect(k * cw + 8, (rr + 1) * rh - 5, 26, 5); } // shelf edges + price tags
+    })});
+    for (let k = 0; k < 3; k++) { const x = -3.6 + k * 3.6; IB(3.4, 2.5, 0.45, '#111', x, 1.3, -6.75, g); IP(3.2, 2.35, cases('gm' + k), x, 1.3, -6.51, g); }
+    // 3D controller (generic two-grip pad), lying flat, scaled up a little so it reads from the street
+    const pad = (body, accent) => { const p = new THREE.Group();
+      IB(0.17, 0.034, 0.075, body, 0, 0, 0, p); IB(0.07, 0.006, 0.045, accent, 0, 0.019, -0.008, p);
+      for (const s of [-1, 1]) { const gp = IB(0.048, 0.034, 0.095, body, s * 0.068, -0.003, 0.048, p); gp.rotation.y = s * 0.28;
+        IC(0.013, 0.013, 0.02, '#111', s * 0.034, 0.025, 0.022, p, 10); IB(0.016, 0.03, 0.02, accent, s * 0.06, 0.008, -0.045, p); // stick, trigger
+        for (const [dx, dz] of [[0.014, 0], [-0.014, 0], [0, 0.014], [0, -0.014]]) IB(0.009, 0.008, 0.009, s > 0 ? '#ced4da' : '#495057', s * 0.068 + dx, 0.02, -0.008 + dz, p); }
+      p.scale.setScalar(1.6); return p; };
+    // glass display counter by the door: controllers inside and on top, the till
+    IB(3.2, 0.9, 0.9, '#212529', 2.6, 0.45, -1.4, g); IB(3.2, 0.12, 0.9, '#7b2ff7', 2.6, 0.06, -1.4, g);
+    { const gl = IB(3.2, 0.32, 0.9, GLASS, 2.6, 1.06, -1.4, g); gl.renderOrder = 2; }
+    for (let k = 0; k < 5; k++) { const p = pad(k % 2 ? '#f8f9fa' : '#212529', ['#1c7ed6', '#e03131', '#495057', '#7b2ff7', '#2f9e44'][k]); p.position.set(1.4 + k * 0.6, 0.94, -1.4); p.rotation.y = 0.2; g.add(p); }
+    { const p = pad('#f8f9fa', '#212529'); p.position.set(3.4, 1.27, -1.2); p.rotation.y = -0.4; g.add(p); }
+    IB(0.4, 0.3, 0.35, '#343a40', 1.5, 1.37, -1.5, g); IB(0.36, 0.22, 0.02, new THREE.MeshBasicMaterial({color: '#74c0fc'}), 1.5, 1.42, -1.33, g); // till
+    // controllers rack on the left part of the back wall: slat panel with pads hanging face out, boxed pads below
+    IB(2.6, 2.4, 0.08, '#e9ecef', -7.0 + 0.4, 1.5, -6.9, g);
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) { const p = pad(r === 1 ? '#212529' : '#f8f9fa', ['#1c7ed6', '#e03131', '#7b2ff7'][k]); p.rotation.x = Math.PI / 2; p.position.set(-7.4 + k * 0.8, 2.3 - r * 0.6, -6.8); g.add(p); }
+    for (let k = 0; k < 4; k++) IB(0.5, 0.4, 0.12, k % 2 ? '#0b4fa8' : '#f8f9fa', -7.5 + k * 0.6, 0.55, -6.75, g);
+    // racing wheel demo: screen on the left wall with a race running, wheel on a stand, pedals, bucket seat
+    const race = basic((c) => {
+      const gr = c.createLinearGradient(0, 0, 0, 120); gr.addColorStop(0, '#4dabf7'); gr.addColorStop(1, '#d0ebff'); c.fillStyle = gr; c.fillRect(0, 0, 512, 288);
+      c.fillStyle = '#868e96'; for (let k = 0; k < 9; k++) c.fillRect(20 + k * 56, 90 - (k % 3) * 18, 30, 40 + (k % 3) * 18); // skyline
+      c.fillStyle = '#51cf66'; c.fillRect(0, 128, 512, 160);
+      c.fillStyle = '#495057'; c.beginPath(); c.moveTo(236, 128); c.lineTo(276, 128); c.lineTo(500, 288); c.lineTo(12, 288); c.fill();
+      c.fillStyle = '#e03131'; for (const [a, b] of [[0, 1], [1, 0]]) { c.beginPath(); c.moveTo(a ? 236 : 276, 128); c.lineTo(a ? 12 : 500, 288); c.lineTo(a ? 40 : 472, 288); c.lineTo(a ? 240 : 272, 128); c.fill(); } // kerbs
+      c.fillStyle = '#fff'; for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = t0 + 0.07, y0 = 128 + t0 * t0 * 160, y1 = 128 + t1 * t1 * 160; c.fillRect(254 - t0 * 4, y0, 4 + t0 * 8, y1 - y0); }
+      c.fillStyle = '#1c7ed6'; c.fillRect(300, 150, 40, 18); c.fillStyle = '#111'; c.fillRect(302, 166, 10, 6); c.fillRect(328, 166, 10, 6); // car ahead
+      c.fillStyle = '#c92a2a'; c.fillRect(176, 214, 160, 54); c.fillStyle = '#212529'; c.fillRect(196, 200, 120, 18); c.fillRect(180, 262, 36, 18); c.fillRect(296, 262, 36, 18); c.fillStyle = '#ffd43b'; c.fillRect(184, 226, 22, 10); c.fillRect(306, 226, 22, 10); // player car
+      c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(398, 214, 104, 64); c.fillRect(10, 10, 92, 44);
+      c.fillStyle = '#fff'; c.font = '900 34px Arial'; c.fillText('187', 410, 254); c.font = '700 16px Arial'; c.fillText('km/h', 466, 254); c.font = '900 28px Arial'; c.fillText('1/8', 26, 44);
+      c.fillStyle = '#ffd43b'; c.fillRect(410, 262, 76, 6);
+    }, 512, 288);
+    { const z = -3.8; IB(0.1, 1.5, 2.6, '#111', -7.95, 1.75, z, g); IP(2.45, 1.38, race, -7.89, 1.75, z, g, Math.PI / 2);
+      const st = new THREE.Group(); st.position.set(-5.2, 0, z); st.rotation.y = Math.PI / 2; g.add(st); // local -z = towards the screen
+      IB(0.08, 0.9, 0.08, '#343a40', 0, 0.45, -1.15, st); IB(0.5, 0.06, 0.5, '#343a40', 0, 0.03, -1.15, st); IB(0.4, 0.08, 0.3, '#212529', 0, 0.92, -1.12, st); // wheel stand
+      const wh = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 24), lit('#111')); wh.position.set(0, 1.08, -0.98); wh.rotation.x = -0.35; st.add(wh);
+      const hub = IB(0.2, 0.08, 0.04, '#495057', 0, 1.08, -0.98, st); hub.rotation.x = -0.35; IB(0.03, 0.03, 0.02, '#e03131', 0, 1.25, -1.04, st);
+      IB(0.5, 0.05, 0.35, '#343a40', 0, 0.06, -0.55, st); for (let k = 0; k < 3; k++) { const pd = IB(0.08, 0.16, 0.03, '#adb5bd', -0.14 + k * 0.14, 0.15, -0.6, st); pd.rotation.x = 0.5; } // pedals
+      IB(0.6, 0.12, 0.6, '#212529', 0, 0.42, 0.1, st); IB(0.6, 0.8, 0.14, '#212529', 0, 0.85, 0.42, st); for (const s of [-1, 1]) { IB(0.1, 0.3, 0.6, '#e03131', s * 0.3, 0.55, 0.12, st); IB(0.1, 0.7, 0.14, '#e03131', s * 0.3, 0.9, 0.42, st); } // bucket seat
+      IB(0.7, 0.36, 1.6, '#343a40', 0, 0.18, -0.2, st); // rig base
+    }
+    keeper('thobe', 'gc', -1.4, -5.3, g, Math.PI); // a customer browsing the games
+    // two consoles on TVs on the right wall with gaming chairs
+    const screen = (seed) => basic((c) => { const gr = c.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, ['#4dabf7', '#9775fa'][seed]); gr.addColorStop(1, ['#2f9e44', '#212529'][seed]); c.fillStyle = gr; c.fillRect(0, 0, 256, 128);
+      if (seed === 0) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(20, 60, 216, 60); c.beginPath(); c.moveTo(128, 60); c.lineTo(128, 120); c.stroke(); c.fillStyle = '#e03131'; c.fillRect(80, 80, 8, 14); c.fillStyle = '#1c7ed6'; c.fillRect(170, 90, 8, 14); c.fillStyle = '#fff'; c.beginPath(); c.arc(130, 96, 4, 0, 7); c.fill(); c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(8, 6, 70, 20); c.fillStyle = '#fff'; c.font = '700 16px Arial'; c.fillText('2 - 1', 22, 22); }
+      else { c.fillStyle = '#ff922b'; c.fillRect(110, 70, 22, 40); c.beginPath(); c.arc(121, 62, 10, 0, 7); c.fill(); c.fillStyle = '#e03131'; c.fillRect(10, 8, 90, 8); c.fillStyle = '#ffd43b'; for (let i = 0; i < 5; i++) c.fillRect(160 + i * 16, 100 - i * 8, 10, 10); } });
+    for (let k = 0; k < 2; k++) { const z = -2.0 - k * 2.6; IB(0.08, 1.15, 1.95, '#111', 7.9, 1.75, z, g); IP(1.85, 1.05, screen(k), 7.85, 1.75, z, g, -Math.PI / 2); IB(0.5, 0.6, 1.6, '#343a40', 7.6, 0.3, z, g);
+      IB(0.36, 0.08, 0.28, k ? '#212529' : '#f8f9fa', 7.6, 0.64, z + 0.4, g); IB(0.06, 0.4, 0.3, k ? '#f8f9fa' : '#212529', 7.6, 0.8, z - 0.4, g); // console lying + standing
+      const ch = new THREE.Group(); ch.position.set(5.8, 0, z); ch.rotation.y = -Math.PI / 2; g.add(ch); IB(0.6, 0.12, 0.6, '#e03131', 0, 0.5, 0, ch); IB(0.6, 0.9, 0.12, '#e03131', 0, 1.0, -0.3, ch); IB(0.62, 0.92, 0.04, '#111', 0, 1.0, -0.37, ch); IC(0.05, 0.05, 0.45, '#495057', 0, 0.25, 0, ch);
+      const p = pad(k ? '#212529' : '#f8f9fa', '#1c7ed6'); p.position.set(0, 0.6, 0.1); p.rotation.y = Math.PI; ch.add(p); }
+    keeper('ghutra', 'gs', 2.6, -2.2, g);
   }
 }
 
