@@ -351,6 +351,8 @@ for (let z = -50; z <= -12; z += 9) for (const x of [-7.6, 7.6]) palms.push([x, 
 for (let z = -160; z <= 160; z += 10) if (Math.abs(z) > 10) for (const x of [-63.6, -48.4, 48.4, 63.6]) palms.push([x, z, random('cq' + x + z)]);
 for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) > 9 && Math.abs(x % 56) < 47) palms.push([x, 7.8, random('cr' + x)]);
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
+// keep the civil-defence apron clear (the engines drive straight out to the main street)
+for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] < 96 && palms[i][1] > 5 && palms[i][1] < 14) palms.splice(i, 1);
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
@@ -639,11 +641,19 @@ const PEOPLE = (() => {
     const g = new THREE.Group(), r = (k) => random('pp' + seed + k);
     const kid = kind === 'boy' || kind === 'girl';
     const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
-    const robe = kind === 'abaya' ? M.black : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
+    const robe = kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
     const legs = [], arms = [];
     const body = new THREE.Group(); g.add(body);
     // body
-    if (kind === 'suit') {
+    if (kind === 'cd') { // civil-defence firefighter: navy coverall, lime + silver reflective bands, boots
+      const LIME = tm('#d8f5a2'), SIL = tm('#dee2e6');
+      part(G.jacket, robe, [0, 0, 0], [1, 1, 0.74], [0, 0, 0], body);
+      part(G.limb, robe, [0, 0.83, 0], [0.205, 0.12, 0.152], [0, 0, 0], body);
+      part(G.limb, LIME, [0, 1.0, 0], [0.208, 0.05, 0.156], [0, 0, 0], body); part(G.limb, SIL, [0, 1.06, 0], [0.21, 0.025, 0.157], [0, 0, 0], body);
+      part(G.limb, LIME, [0, 1.2, 0], [0.222, 0.05, 0.166], [0, 0, 0], body);
+      part(G.box, tm('#1b1b1f'), [0, 0.86, 0], [0.42, 0.05, 0.31], [0, 0, 0], body); // belt
+      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.84, 0); g.add(hip); part(G.limb, robe, [0, -0.4, 0], [0.078, 0.8, 0.078], [0, 0, 0], hip); part(G.limb, LIME, [0, -0.6, 0], [0.074, 0.05, 0.074], [0, 0, 0], hip); part(G.limb, M.shoe, [0, -0.73, 0.01], [0.072, 0.16, 0.08], [0, 0, 0], hip); part(G.box, M.shoe, [0, -0.81, 0.05], [0.1, 0.06, 0.24], [0, 0, 0], hip); legs.push(hip); }
+    } else if (kind === 'suit') {
       part(G.jacket, robe, [0, 0, 0], [1, 1, 0.72], [0, 0, 0], body);
       part(G.box, M.white, [0, 1.3, 0.155], [0.1, 0.24, 0.01], [0, 0, 0], body);
       part(G.box, tm(['#c92a2a', '#1864ab', '#5c3d1e'][Math.floor(r('tie') * 3)]), [0, 1.26, 0.163], [0.035, 0.22, 0.008], [0, 0, 0], body);
@@ -670,6 +680,7 @@ const PEOPLE = (() => {
       const el = new THREE.Group(); el.position.y = -0.3; el.rotation.x = -0.18; sh.add(el);
       part(G.limb, sleeve, [0, -0.13, 0], [0.045, 0.27, 0.045], [0, 0, 0], el);
       if (kind === 'thobe' || kind === 'shemagh' || kind === 'ghutra' || kind === 'taqiyah' || kind === 'boy') part(G.limb, M.white, [0, -0.255, 0], [0.047, 0.03, 0.047], [0, 0, 0], el); // cuff
+      if (kind === 'cd') part(G.limb, tm('#d8f5a2'), [0, -0.18, 0], [0.05, 0.035, 0.05], [0, 0, 0], el);
       hand(el, skin, -0.27).scale.x = s;
       sh.rotation.z = s * 0.06; arms.push(sh);
     }
@@ -688,7 +699,7 @@ const PEOPLE = (() => {
       part(G.cone, skin, [0, -0.008, 0.115], [0.017, 0.045, 0.018], [-0.25, 0, 0], head);                        // nose
       part(G.sph, M.lip, [0, -0.052, 0.098], [0.026, 0.007, 0.007], [0, 0, 0], head);                            // lips
     }
-    const man = ['shemagh', 'ghutra', 'taqiyah', 'thobe', 'suit'].includes(kind);
+    const man = ['shemagh', 'ghutra', 'taqiyah', 'thobe', 'suit', 'cd'].includes(kind);
     if (man) {
       const full = r('bd') < 0.6;
       if (full) part(G.beard, M.hair, [0, -0.01, 0.01], [0.108, 0.128, 0.12], [0, 0, 0], head);
@@ -716,6 +727,12 @@ const PEOPLE = (() => {
     } else {
       part(G.cap, M.hair, [0, 0.025, -0.012], [0.108, 0.13, 0.12], [-0.42, 0, 0], head);
       part(G.sph, M.hair, [0, -0.015, -0.045], [0.098, 0.1, 0.08], [0, 0, 0], head);
+    }
+    if (kind === 'cd') { // yellow fire helmet with a brim and a lime band
+      const HY = tm('#fcc419');
+      part(G.cap, HY, [0, 0.035, -0.01], [0.128, 0.135, 0.138], [-0.12, 0, 0], head);
+      part(G.limb, HY, [0, 0.03, -0.03], [0.15, 0.014, 0.17], [-0.12, 0, 0], head);
+      part(G.limb, tm('#d8f5a2'), [0, 0.07, -0.01], [0.13, 0.02, 0.14], [-0.12, 0, 0], head);
     }
     if (kid) head.scale.setScalar(1.22); // children: bigger heads for their size
     g.scale.setScalar(kid ? 0.6 + r('ks') * 0.08 : 0.96 + r('as') * 0.08);
@@ -1327,47 +1344,116 @@ const pick = (r) => {
 // garage x 70..94, z 14..26 (doors face the street), hose-drying tower at (99, 21), two fire engines on the apron,
 // an emergency-exit sign under the market arch and an assembly point by the market's west corner.
 const STN = {x0: 70, x1: 94, z0: 14, z1: 26, h: 6.5, tower: [99, 21]};
-const STN_SOLIDS = [{x: 82, z: 20, w: 24, d: 12}, {x: 99, z: 21, w: 4.4, d: 4.4}, {x: 78.5, z: 10.4, w: 9, d: 2.6}, {x: 90.5, z: 10.4, w: 9, d: 2.6}];
-const fireTrucks = [];
+const STN_SOLIDS = [{x: 82, z: 20, w: 24, d: 12}, {x: 99, z: 21, w: 4.4, d: 4.4}, {x: 85.1, z: 11.8, w: 2.9, d: 4.4}];
+const fireTrucks = []; // [red lens material, blue lens material] per truck, flashed in the render loop
 {
   const S = new THREE.Group(); city.add(S);
-  const cx = (STN.x0 + STN.x1) / 2, cz = (STN.z0 + STN.z1) / 2, w = STN.x1 - STN.x0, d = STN.z1 - STN.z0;
+  const {P, ext, paint, glass, head, tail, amber, black, dark, chrome} = VEH, B = new THREE.BoxGeometry(1, 1, 1);
+  const cx = (STN.x0 + STN.x1) / 2, w = STN.x1 - STN.x0;
+  // beige stone cladding (like most government buildings in Riyadh)
+  const stone = (rx, ry) => { const t = canvasTex(128, 128, (g) => { g.fillStyle = '#e9dcc0'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#d4c3a1'; g.lineWidth = 2; for (let y = 0; y <= 128; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); for (let x = (y / 32) % 2 ? 0 : 32; x < 128; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } } }, true); t.repeat.set(rx, ry); return toon({map: t}); };
+  const sbox = (bw, bh, bd, x, y, z, rx = bw / 3, ry = bh / 3) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), stone(rx, ry)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; S.add(m); return m; };
+  // apron: concrete, yellow box in front of each bay, the kerb cut to the street
   plane(w + 12, 10, tm('#c9c9c4'), cx + 3, 0.05, 9, S);
-  box(w, STN.h, d, '#f1e8d4', cx, STN.h / 2, cz, S);
-  box(w + 0.6, 0.4, d + 0.6, '#d9480f', cx, STN.h + 0.2, cz, S);
-  box(w, 0.5, 0.06, '#e03131', cx, 5.4, STN.z0 - 0.02, S);
-  const doorMat = toon({map: canvasTex(128, 128, (g) => { g.fillStyle = '#c92a2a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#a61e1e'; for (let y = 0; y < 128; y += 14) g.fillRect(0, y, 128, 3); g.fillStyle = '#f8f9fa'; g.fillRect(0, 56, 128, 10); })});
-  for (const x of [74, 82, 90]) { const m = new THREE.Mesh(new THREE.BoxGeometry(6, 4.6, 0.06), doorMat); m.position.set(x, 2.3, STN.z0 - 0.04); S.add(m); }
-  // name board
-  box(14.6, 3.2, 0.2, '#ffffff', 82, 7.85, STN.z0 - 0.3, S);
-  const sign = plane(14.2, 2.95, new THREE.MeshBasicMaterial({map: canvasTex(1536, 320, (g) => {
-    g.fillStyle = '#1b3a6b'; g.fillRect(0, 0, 1536, 320); g.fillStyle = '#f08c00'; g.fillRect(0, 250, 1536, 70);
-    g.strokeStyle = '#fff'; g.lineWidth = 12; g.strokeRect(14, 14, 1508, 292);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-    g.font = `900 150px ${FONT}`; g.fillStyle = '#fff'; g.fillText('مركز الدفاع المدني', 768, 128);
-    g.font = `900 52px ${FONT}`; g.fillStyle = '#1b3a6b'; g.fillText('مدينة شرحوت · ٩٩٨', 768, 287);
-  })}), 82, 7.85, STN.z0 - 0.42, S, 0);
+  for (const x of [73.2, 79.2, 85.1]) { for (const dx of [-2.7, 2.7]) box(0.18, 0.02, 8, '#fcc419', x + dx, 0.07, 9.8, S); box(5.6, 0.02, 0.18, '#fcc419', x, 0.07, 5.9, S); }
+  // ---- vehicle hall (3 bays), x 70..88, z 14..26, hollow so the open bays show the engines inside
+  const H = 6.2, HX0 = 70, HX1 = 88, HC = (HX0 + HX1) / 2;
+  sbox(HX1 - HX0, H, 0.4, HC, H / 2, 25.8);
+  sbox(0.4, H, 12, HX0 + 0.2, H / 2, 20);
+  box(HX1 - HX0, 0.4, 12, '#d9cdb3', HC, H + 0.2, 20, S);
+  plane(HX1 - HX0, 12, tm('#8d8f93'), HC, 0.08, 20, S);
+  for (let k = 0; k < 9; k++) box(0.5, 1.1, 0.3, k % 3 ? '#e8a317' : '#2b2d31', 71.4 + k * 1.9, 1.8, 25.4, S); // turnout gear on hooks
+  for (let k = 0; k < 9; k++) box(0.42, 0.3, 0.35, '#e8a317', 71.4 + k * 1.9, 2.55, 25.4, S);                    // helmets
+  for (const x of [HX0 + 0.4, 76.2, 82.2]) sbox(0.8, H, 0.5, x, H / 2, 14.2, 0.3, 2);
+  sbox(HX1 - HX0, 1.2, 0.5, HC, H - 0.6, 14.2, 6, 0.4);
+  // parapet with Najdi triangles
+  sbox(HX1 - HX0, 0.8, 0.4, HC, H + 0.8, 14.2, 6, 0.3);
+  { const tri = new THREE.ConeGeometry(0.32, 0.55, 4); tri.rotateY(Math.PI / 4); const m = instanced(tri, tm('#e9dcc0'), 38); for (let k = 0; k < 19; k++) { setI(m, k, [HX0 + 0.5 + k * 0.95, H + 1.48, 14.2]); setI(m, 19 + k, [HX0 + 0.5 + k * 0.95, H + 1.48, 25.8]); } S.add(m); }
+  // roll-up doors: bay 1 closed, bays 2 and 3 open (the shutter rolled up under the lintel)
+  const doorMat = toon({map: canvasTex(128, 128, (g) => { g.fillStyle = '#c92a2a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#a61e1e'; for (let y = 0; y < 128; y += 9) g.fillRect(0, y, 128, 2); g.fillStyle = '#e9ecef'; g.fillRect(0, 60, 128, 7); })});
+  [[73.2, false], [79.2, true], [85.1, true]].forEach(([x, open], i) => {
+    if (open) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 5.3, 14), doorMat); r.rotation.z = Math.PI / 2; r.position.set(x, 4.65, 14.4); S.add(r); }
+    else { const m = new THREE.Mesh(new THREE.BoxGeometry(5.3, 5.0, 0.08), doorMat); m.position.set(x, 2.5, 14.15); S.add(m); }
+    box(1.0, 0.8, 0.06, '#ffffff', x, 5.6, 13.92, S);
+    plane(0.92, 0.72, new THREE.MeshBasicMaterial({map: textBoard(128, 100, '#c92a2a', [{text: AR(i + 1), y: 56, color: '#fff', font: `900 76px ${FONT}`}])}), x, 5.6, 13.88, S, 0).rotation.y = Math.PI;
+  });
+  // ---- admin block (two floors), x 88..94
+  sbox(6, 8.4, 12, 91, 4.2, 20);
+  sbox(6.4, 0.6, 12.4, 91, 8.7, 20);
+  { const tri = new THREE.ConeGeometry(0.32, 0.55, 4); tri.rotateY(Math.PI / 4); const m = instanced(tri, tm('#e9dcc0'), 7); for (let k = 0; k < 7; k++) setI(m, k, [88.3 + k * 0.9, 9.27, 13.85]); S.add(m); }
+  const win = new THREE.MeshPhongMaterial({color: '#2f6f62', shininess: 90, specular: '#9fd'});
+  for (const y of [2.2, 5.9]) for (const x of [89.6, 92.4]) { if (y < 3 && x < 90) continue; box(1.9, 1.6, 0.06, '#b8a88a', x, y, 13.97, S); P(B, win, [x, y, 13.93], [1.7, 1.4, 0.04], null, S); }
+  for (const y of [2.2, 5.9]) for (const z of [16.5, 20, 23.5]) { box(0.06, 1.6, 2.2, '#b8a88a', 94.03, y, z, S); P(B, win, [94.07, y, z], [0.04, 1.4, 2.0], null, S); }
+  P(B, win, [89.6, 1.25, 13.93], [1.5, 2.5, 0.04], null, S); box(2.4, 0.15, 1.6, '#495057', 89.6, 2.75, 13.2, S); // entrance + canopy
+  for (const s of [-1, 1]) box(0.08, 2.7, 0.08, '#495057', 89.6 + s * 1.1, 1.35, 12.5, S);
+  // name board on the hall parapet: Saudi green, the international civil-defence sign (blue triangle in an orange circle)
+  box(15.4, 2.6, 0.2, '#ffffff', 79, 8.6, 14.0, S);
+  const sign = plane(15.1, 2.35, new THREE.MeshBasicMaterial({map: canvasTex(1600, 250, (g) => {
+    g.fillStyle = '#0b6b3a'; g.fillRect(0, 0, 1600, 250); g.strokeStyle = '#fff'; g.lineWidth = 8; g.strokeRect(10, 10, 1580, 230);
+    const ex = 1460, ey = 125; g.fillStyle = '#f76707'; g.beginPath(); g.arc(ex, ey, 92, 0, 7); g.fill(); g.fillStyle = '#1864ab'; g.beginPath(); g.moveTo(ex, ey - 70); g.lineTo(ex + 64, ey + 46); g.lineTo(ex - 64, ey + 46); g.closePath(); g.fill();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = '#fff';
+    g.font = `700 44px ${FONT}`; g.fillText('المديرية العامة للدفاع المدني', 690, 58);
+    g.font = `900 104px ${FONT}`; g.fillText('مركز الدفاع المدني', 690, 150);
+    g.font = `700 36px ${FONT}`; g.fillStyle = '#d3f9d8'; g.fillText('مدينة شرحوت · ٩٩٨', 690, 222);
+  })}), 79, 8.6, 13.88, S, 0);
   sign.rotation.y = Math.PI;
-  // tower: open frame with hoses hanging to dry
-  const T = new THREE.Group(); T.position.set(STN.tower[0], 0, STN.tower[1]); S.add(T);
-  for (const [x, z] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) box(0.45, 17, 0.45, '#c92a2a', x, 8.5, z, T);
-  for (const y of [4, 8, 12, 16.6]) box(4, 0.3, 4, '#e9ecef', 0, y, 0, T);
-  { const roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.6, 4), tm('#d9480f')); roof.position.y = 17.3; roof.rotation.y = Math.PI / 4; roof.castShadow = true; T.add(roof); }
-  [-1.1, -0.4, 0.3, 1.0].forEach((x, i) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 11, 8), tm(i % 2 ? '#f8f9fa' : '#ffe8cc')); h.position.set(x, 16.4 - 5.5, i % 2 ? 0.5 : -0.5); T.add(h); });
-  // fire engines (front = +x)
-  const engine = (x, z) => {
-    const g = new THREE.Group(); g.position.set(x, 0.05, z); S.add(g);
-    box(9, 0.5, 2.4, '#2a2d34', 0, 0.75, 0, g); box(6.2, 1.9, 2.5, '#e03131', -1.2, 1.9, 0, g); box(6.22, 0.22, 2.52, '#f8f9fa', -1.2, 1.55, 0, g);
-    box(2.6, 2.1, 2.45, '#e03131', 3.1, 1.75, 0, g);
-    { const ws = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.8, 2.3), new THREE.MeshBasicMaterial({color: '#cfe8ff'})); ws.position.set(3.6, 2.25, 0); g.add(ws); }
-    const lights = [0.6, -0.6].map((zz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.25, 0.9), new THREE.MeshBasicMaterial({color: '#7a1f1f'})); m.position.set(3.1, 2.95, zz); g.add(m); return m; });
-    { const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.4, 16), tm('#ced4da')); tank.rotation.z = Math.PI / 2; tank.position.set(-2.2, 3.35, 0); g.add(tank); }
-    for (const zz of [0.45, -0.45]) box(7.2, 0.14, 0.12, '#dee2e6', -0.2, 3.1, zz, g);
-    for (let i = 0; i < 12; i++) box(0.06, 0.08, 0.9, '#dee2e6', -3.4 + i * 0.6, 3.1, 0, g);
-    for (const px of [-3, -1.6, 3]) for (const pz of [1.15, -1.15]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12), tm('#1d1f24')); wh.rotation.x = Math.PI / 2; wh.position.set(px, 0.5, pz); g.add(wh); }
-    fireTrucks.push(lights);
+  // ---- drill tower (concrete, window openings, balconies), at STN.tower
+  { const T = new THREE.Group(); T.position.set(STN.tower[0], 0, STN.tower[1]); S.add(T);
+    const tw = new THREE.Mesh(new THREE.BoxGeometry(4.2, 15, 4.2), stone(1.4, 5)); tw.position.y = 7.5; tw.castShadow = true; T.add(tw);
+    box(4.5, 0.7, 4.5, '#c92a2a', 0, 15.35, 0, T);
+    for (const y of [3.4, 7.0, 10.6]) { box(1.4, 1.8, 0.05, '#1f2126', -0.8, y, -2.13, T); box(0.05, 1.8, 1.4, '#1f2126', -2.13, y, 0.6, T); box(2.6, 0.15, 1.1, '#adb5bd', 0.6, y - 1.0, -2.65, T); box(2.6, 0.06, 0.06, '#c92a2a', 0.6, y - 0.1, -3.18, T); for (const x of [-0.7, 0.6, 1.9]) box(0.06, 0.9, 0.06, '#c92a2a', x, y - 0.5, -3.18, T); }
+    const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 9, 8), tm('#f8f9fa')); hose.position.set(1.6, 9.5, -2.25); T.add(hose); }
+  // ---- fire engines: Saudi Civil Defence style (red, crew cab, roller shutters, white/lime stripes, blue-red light bar)
+  const W = 2.5;
+  const decal = (text, sub, bw, bh, bg = '#c92a2a') => new THREE.MeshBasicMaterial({map: textBoard(512, Math.round(512 * bh / bw), bg, [{text, y: Math.round(256 * bh / bw) - (sub ? 18 : -6), color: '#fff', font: `900 ${Math.round(512 * bh / bw * 0.38)}px ${FONT}`}, ...(sub ? [{text: sub, y: Math.round(512 * bh / bw) - 30, color: '#d8f5a2', font: `900 ${Math.round(512 * bh / bw * 0.26)}px Arial`, dir: 'ltr'}] : [])], bg), transparent: false});
+  const shutterTex = canvasTex(64, 128, (g) => { g.fillStyle = '#d5d9de'; g.fillRect(0, 0, 64, 128); g.fillStyle = '#aab1b9'; for (let y = 0; y < 128; y += 6) g.fillRect(0, y, 64, 1.5); g.fillStyle = '#868e96'; g.fillRect(24, 112, 16, 6); });
+  const chevTex = canvasTex(256, 256, (g) => { g.fillStyle = '#c92a2a'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#d8f5a2'; for (let i = -256; i < 512; i += 64) { g.beginPath(); g.moveTo(i, 256); g.lineTo(i + 32, 256); g.lineTo(i + 160, 0); g.lineTo(i + 128, 0); g.closePath(); g.fill(); } });
+  const engine = (x, z, ry, ladder) => {
+    const t = new THREE.Group(); t.position.set(x, 0.05, z); t.rotation.y = ry; S.add(t);
+    const red = paint('#d01f1f');
+    P(B, black, [0, 0.85, 0], [9.4, 0.3, 1.2], null, t);
+    // crew cab, forward control
+    P(ext([[1.3, 0.85], [4.55, 0.85], [4.65, 1.15], [4.62, 1.8], [4.5, 2.0], [4.35, 3.1], [4.12, 3.3], [1.3, 3.3]], W, 0.1), red, [0, 0, 0], null, null, t);
+    P(ext([[4.4, 2.05], [4.53, 2.0], [4.33, 3.05], [4.2, 3.1]], W - 0.16, 0.02), glass, [0.02, 0, 0], null, null, t);
+    P(B, paint('#f8f9fa'), [2.9, 3.33, 0], [3.2, 0.06, W - 0.1], null, t); // white roof
+    for (const s of [-1, 1]) {
+      P(ext([[3.35, 2.05], [4.3, 2.05], [4.17, 2.95], [3.35, 2.95]], 0.03, 0.01), glass, [0, 0, s * (W / 2 + 0.005)], null, null, t);
+      P(B, glass, [2.25, 2.5, s * (W / 2 + 0.005)], [1.5, 0.85, 0.02], null, t);
+      for (const xx of [3.25, 1.4]) P(B, dark, [xx, 1.9, s * (W / 2 + 0.004)], [0.02, 2.2, 0.01], null, t);
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.55), decal('الدفاع المدني', '998', 1.0, 0.55)); d.position.set(3.8, 1.45, s * (W / 2 + 0.012)); d.rotation.y = s > 0 ? 0 : Math.PI; t.add(d);
+      P(B, black, [4.7, 2.5, s * (W / 2 + 0.25)], [0.06, 0.5, 0.16], null, t); P(B, chrome, [4.6, 2.75, s * (W / 2 + 0.12)], [0.04, 0.04, 0.26], null, t);
+      P(B, head, [4.64, 1.3, s * 0.85], [0.04, 0.2, 0.4], null, t); P(B, amber, [4.64, 1.08, s * 0.95], [0.04, 0.08, 0.22], null, t);
+      P(B, tm('#2b2d31'), [4.1, 0.95, s * (W / 2 + 0.02)], [0.5, 0.45, 0.05], null, t);
+    }
+    P(B, black, [4.66, 1.55, 0], [0.04, 0.38, 1.2], null, t);
+    for (let k = 0; k < 4; k++) P(B, chrome, [4.68, 1.42 + k * 0.09, 0], [0.01, 0.02, 1.18], null, t);
+    P(B, paint('#f8f9fa'), [4.72, 0.92, 0], [0.14, 0.26, W + 0.1], null, t);
+    // light bar (red / blue) on the cab roof
+    const rl = new THREE.MeshBasicMaterial({color: '#ff2b2b'}), bl = new THREE.MeshBasicMaterial({color: '#2f6bff'});
+    P(B, dark, [3.7, 3.42, 0], [0.38, 0.12, 2.0], null, t); P(B, rl, [3.7, 3.54, -0.5], [0.34, 0.14, 0.9], null, t); P(B, bl, [3.7, 3.54, 0.5], [0.34, 0.14, 0.9], null, t);
+    fireTrucks.push([rl, bl]);
+    // body with roller-shutter lockers
+    P(B, red, [-1.75, 2.05, 0], [5.9, 2.25, W], null, t);
+    for (const s of [-1, 1]) for (const lx of [-3.75, -1.75, 0.25]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.55), toon({map: shutterTex})); m.position.set(lx, 2.2, s * (W / 2 + 0.012)); m.rotation.y = s > 0 ? 0 : Math.PI; t.add(m); }
+    for (const s of [-1, 1]) { P(B, paint('#f8f9fa'), [-0.2, 1.17, s * (W / 2 + 0.01)], [9.0, 0.16, 0.02], null, t); P(B, tm('#c0eb75'), [-0.2, 1.03, s * (W / 2 + 0.01)], [9.0, 0.1, 0.02], null, t); }
+    { const m = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.1, 2.2), toon({map: chevTex})); m.position.set(-4.71, 2.05, 0); m.rotation.y = -Math.PI / 2; t.add(m); }
+    for (const s of [-1, 1]) P(B, tail, [-4.72, 1.1, s * 0.95], [0.04, 0.22, 0.32], null, t);
+    // roof: ladder rails / turntable + aerial ladder over the cab
+    if (ladder) {
+      const tt = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.1, 0.4, 20), tm('#495057')); tt.position.set(-3.4, 3.4, 0); t.add(tt);
+      const L = new THREE.Group(); L.position.set(-3.4, 3.75, 0); L.rotation.z = 0.06; t.add(L);
+      for (const zz of [-0.45, 0.45]) { P(B, chrome, [3.7, 0, zz], [8.6, 0.16, 0.08], null, L); P(B, chrome, [3.4, 0.35, zz], [7.6, 0.08, 0.06], null, L); }
+      for (let k = 0; k < 18; k++) P(B, chrome, [-0.3 + k * 0.48, 0.03, 0], [0.05, 0.05, 0.9], null, L);
+      P(B, tm('#d01f1f'), [7.7, 0.1, 0], [0.6, 0.5, 1.1], null, L); // basket
+    } else {
+      for (const zz of [-0.6, 0.6]) P(B, chrome, [-1.8, 3.3, zz], [5.0, 0.08, 0.08], null, t);
+      for (let k = 0; k < 10; k++) P(B, chrome, [-4.0 + k * 0.5, 3.3, 0], [0.05, 0.05, 1.2], null, t);
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.9, 16), tm('#e9ecef')); reel.rotation.x = Math.PI / 2; reel.position.set(0.6, 3.55, 0); t.add(reel);
+    }
+    for (const s of [-1, 1]) { VEH.wheel(t, 3.35, s * (W / 2 - 0.2), 0.55, 0.36); VEH.wheel(t, -2.4, s * (W / 2 - 0.2), 0.55, 0.36); if (ladder) VEH.wheel(t, -3.6, s * (W / 2 - 0.2), 0.55, 0.36); }
   };
-  engine(78.5, 10.4); engine(90.5, 10.4);
+  engine(79.2, 19.8, Math.PI / 2, false); // in bay 2, nose out
+  engine(85.1, 14.4, Math.PI / 2, true);  // ladder engine half out of bay 3
   // emergency exit under the market arch
   box(4.2, 1.35, 0.14, '#ffffff', 84, 6.75, -10.45, S);
   plane(4, 1.25, new THREE.MeshBasicMaterial({map: textBoard(512, 160, '#2b8a3e', [{text: 'مخرج طوارئ ⬅', y: 84, color: '#fff', font: `900 66px ${FONT}`}])}), 84, 6.75, -10.37, S, 0);
@@ -1378,6 +1464,23 @@ const fireTrucks = [];
     box(2.6, 2.6, 0.12, '#ffffff', 0, 3.9, 0.05, A);
     plane(2.45, 2.45, new THREE.MeshBasicMaterial({map: textBoard(512, 512, '#2b8a3e', [{text: '⬇ ⬆', y: 200, color: '#fff', font: `900 150px Arial`, dir: 'ltr'}, {text: 'نقطة تجمّع', y: 420, color: '#fff', font: `900 78px ${FONT}`}])}), 0, 3.9, 0.12, A, 0); }
 }
+// four civil-defence men on a loop: along the sidewalk, into the open bay 2 beside the engine (to the gear at the back),
+// out again on the other side of the lane, back along the sidewalk. They stop a moment at the back and at the far end.
+const CD_PATH = [[92, 8.0], [77.6, 8.0], [77.6, 23.4], [76.9, 23.4], [76.9, 8.8], [92, 8.8]];
+const CD_SEGS = CD_PATH.map((a, i) => { const b = CD_PATH[(i + 1) % CD_PATH.length]; return {a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1])}; });
+const CD_LEN = CD_SEGS.reduce((n, g) => n + g.len, 0), CD_V = 1.05, CD_STOP = 2.2; // m/s, seconds stopped at points 2 and 5
+const CD_T = CD_LEN / CD_V + 2 * CD_STOP;
+const cdAt = (tt) => { // -> {x, z, dx, dz, moving}
+  let d = ((tt % CD_T) + CD_T) % CD_T;
+  for (let i = 0; i < CD_SEGS.length; i++) {
+    const g = CD_SEGS[i], dur = g.len / CD_V;
+    if (d <= dur) { const k = d / dur, dx = (g.b[0] - g.a[0]) / g.len, dz = (g.b[1] - g.a[1]) / g.len; return {x: g.a[0] + (g.b[0] - g.a[0]) * k, z: g.a[1] + (g.b[1] - g.a[1]) * k, dx, dz, moving: true}; }
+    d -= dur;
+    if (i === 1 || i === 4) { if (d <= CD_STOP) { const n = CD_SEGS[(i + 1) % CD_SEGS.length]; return {x: g.b[0], z: g.b[1], dx: i === 1 ? 0 : -1, dz: i === 1 ? 1 : 0, moving: false}; } d -= CD_STOP; }
+  }
+  return {x: CD_PATH[0][0], z: CD_PATH[0][1], dx: -1, dz: 0, moving: true};
+};
+const cdWalkers = [0, 1, 2, 3].map((i) => { const p = PEOPLE('cd', 'cd' + i); city.add(p.g); return {p, off: i * CD_T / 4}; });
 const stnOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.includes('الإطفاء') || o.n.includes('عمار'));
 
 // ألعاب (محلات ثانية: the entry that starts with «ألعاب»): a games shop on the ground floor of a house on the main street
@@ -1648,6 +1751,8 @@ renderer.setAnimationLoop(() => {
   mkWalkers.forEach((w, i) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(w.x, 0.05 + bob, z); w.p.g.rotation.y = w.v > 0 ? 0 : Math.PI; w.p.g.visible = !walk || Math.hypot(w.x - walk.x, z - walk.z) > 1.6; });
   sideWalkers.forEach((w, i) => { let x = w.x0 + w.v * t; x = ((x + 164) % 328 + 328) % 328 - 164; const z = w.side * 8.1 + w.dz; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(x, 0.24 + bob, z); w.p.g.rotation.y = w.v > 0 ? Math.PI / 2 : -Math.PI / 2; w.p.g.visible = !walk || Math.hypot(x - walk.x, z - walk.z) > 1.6; });
   spits.forEach((m) => { m.rotation.y = t * 0.8; });
+  cdWalkers.forEach((w, i) => { const c = cdAt(t + w.off), inBay = c.z > 13.5; const bob = animatePerson(w.p, t * 5.5 + i * 0.4, c.moving); w.p.g.position.set(c.x, (inBay || c.z > 9.05 ? 0.08 : 0.24) + bob, c.z); w.p.g.rotation.y = Math.atan2(c.dx, c.dz); w.p.g.visible = !walk || Math.hypot(c.x - walk.x, c.z - walk.z) > 1.6; });
+  fireTrucks.forEach(([r, b], i) => { const on = Math.floor(t * 4 + i) % 2 === 0; r.color.setHex(on ? 0xff2b2b : 0x5a1212); b.color.setHex(on ? 0x16285a : 0x2f6bff); });
   { const px = SHAR.item.b.x, pz = SHAR.item.b.z, py = SHAR.s.rotation.y; SHAR.tick(t);
     if (picked === SHAR.item) { ring.position.x = SHAR.item.b.x; ring.position.z = SHAR.item.b.z;
       if (!fly && !walk) { // the camera follows them and turns with them at the corners
