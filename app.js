@@ -104,7 +104,8 @@ const buildGeo = (blds) => {
   for (const b of blds) {
     const h = b.f * FH, x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
     const g = walls[b.v], uw = Math.max(1, Math.round(b.w / BW)), ud = Math.max(1, Math.round(b.d / BW));
-    quad(g, [x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], uw, b.f);
+    if (b.open) { g.p.push(x0, FH, z1, x1, FH, z1, x1, h, z1, x0, FH, z1, x1, h, z1, x0, h, z1); for (let i = 0; i < 6; i++) g.n.push(0, 0, 1); g.u.push(0, 1, uw, 1, uw, b.f, 0, 1, uw, b.f, 0, b.f); } // ground floor left open (a shop)
+    else quad(g, [x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], uw, b.f);
     quad(g, [x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], uw, b.f);
     quad(g, [x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], ud, b.f);
     quad(g, [x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], ud, b.f);
@@ -322,6 +323,7 @@ for (const [z, c] of [[26.5, '#f2c230'], [34, '#2aa3b8']]) {
 STALLS.forEach(([x, z], i) => { if (random('st' + i) > 0.55) return; const c = carMesh(null, 'st' + i); c.position.set(x, 0.03, z); c.rotation.y = Math.PI / 2; city.add(c); });
 // buildings
 const blds = layout();
+for (const b of blds) if ((b.z === -16 && [-38, -18, 18, 38].includes(b.x)) || (Math.abs(b.x + 94) < 0.6 && Math.abs(b.z + b.d / 2 + 9) < 0.6)) b.open = true;
 const named = [...blds].filter((b) => b.w > 9 && b.d > 7).sort((a, b) => Math.hypot(a.x, a.z + 14) - Math.hypot(b.x, b.z + 14)).slice(0, data.houses.length);
 const geo = buildGeo(blds);
 geo.walls.forEach((g, i) => { const m = new THREE.Mesh(g, toon({map: facadeTex(i)})); m.castShadow = m.receiveShadow = true; city.add(m); });
@@ -351,6 +353,8 @@ for (let z = -50; z <= -12; z += 9) for (const x of [-7.6, 7.6]) palms.push([x, 
 for (let z = -160; z <= 160; z += 10) if (Math.abs(z) > 10) for (const x of [-63.6, -48.4, 48.4, 63.6]) palms.push([x, z, random('cq' + x + z)]);
 for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) > 9 && Math.abs(x % 56) < 47) palms.push([x, 7.8, random('cr' + x)]);
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
+// palms that stood inside a shop building (hidden before, visible now that the shops are open)
+for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => b.open && Math.abs(palms[i][0] - b.x) < b.w / 2 + 0.6 && Math.abs(palms[i][1] - b.z) < b.d / 2 + 0.6)) palms.splice(i, 1);
 // keep the civil-defence apron clear (the engines drive straight out to the main street)
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] < 96 && palms[i][1] > 5 && palms[i][1] < 14) palms.splice(i, 1);
 {
@@ -395,10 +399,24 @@ const palmHomes = data.palms.map((p, i) => {
 const MK_OWN = {5: (data.shops['مطاعم'] ?? [])[0]};
 const MK_USED = new Set(Object.values(MK_OWN).filter(Boolean));
 const mkTitle = (i, word) => MK_OWN[i]?.n ?? word;
+// an open shopfront: dark frame, clear glass on both sides, the glass doors in the middle swung open, stone piers to the
+// building's corners (the building's ground floor front is left open in buildGeo, the room behind is built further down)
+const GLASS = new THREE.MeshPhongMaterial({color: '#cfe8ff', transparent: true, opacity: 0.22, shininess: 120, specular: '#ffffff', depthWrite: false});
+const shopFront = (g, W, BW_, frame = '#2a2d34') => {
+  const hw = W / 2, door = 1.3;
+  box(W, 0.3, 0.14, frame, 0, 2.95, 0.08, g);
+  for (const x of [-hw, -door, door, hw]) box(0.14, 2.8, 0.14, frame, x, 1.4, 0.08, g);
+  for (const s2 of [-1, 1]) {
+    box(hw - door, 0.35, 0.1, frame, s2 * (hw + door) / 2, 0.18, 0.08, g);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(hw - door - 0.14, 2.4, 0.04), GLASS); gl.position.set(s2 * (hw + door) / 2, 1.58, 0.08); g.add(gl);
+    const dl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.6, 0.04), GLASS); dl.position.set(s2 * (door - 0.08), 1.35, 0.68); dl.rotation.y = Math.PI / 2; g.add(dl); // door leaf swung open
+    box(0.06, 2.6, 0.06, frame, s2 * (door - 0.08), 1.35, 1.28, g);
+    if (BW_ / 2 > hw + 0.1) box(BW_ / 2 - hw, FH, 0.3, '#d8cbb0', s2 * (hw + (BW_ / 2 - hw) / 2), FH / 2, -0.1, g);
+  }
+};
 SHOPS.forEach((sh) => {
   const g = new THREE.Group(); g.position.set(sh.x, 0, -8); city.add(g);
-  box(15.6, 3.1, 0.1, '#2a2d34', 0, 1.55, 0.06, g); box(15, 2.7, 0.05, '#7fb3d9', 0, 1.5, 0.13, g);
-  for (const x of [-5, 0, 5]) box(0.14, 2.7, 0.06, '#2a2d34', x, 1.5, 0.17, g);
+  shopFront(g, 15.6, 18);
   const aw = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.06, 1.9), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#fff' : sh.bg; c.fillRect(i * 32, 0, 32, 64); } })}));
   aw.position.set(0, 3.3, 0.9); aw.rotation.x = 0.42; g.add(aw);
   const owners = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o));
@@ -411,9 +429,10 @@ const WS = {x: 38, bg: '#e8590c'};
 const wsOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('ورشة'));
 if (wsOwner) {
   const g = new THREE.Group(); g.position.set(WS.x, 0, -8); city.add(g);
-  box(15.6, 3.3, 0.1, '#2a2d34', 0, 1.65, 0.06, g);
   const door = canvasTex(128, 128, (c) => { c.fillStyle = '#adb5bd'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#868e96'; for (let y = 0; y < 128; y += 12) c.fillRect(0, y, 128, 3); });
-  for (const x of [-3.9, 3.9]) { const m = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.9, 0.05), toon({map: door})); m.position.set(x, 1.45, 0.13); g.add(m); }
+  for (const x of [-3.9, 3.9]) { const m = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.45, 0.45), toon({map: door})); m.position.set(x, 3.05, 0.2); g.add(m); } // doors rolled up: open
+  for (const x of [-8.3, 8.3]) box(1.4, FH, 0.3, '#d8cbb0', x, FH / 2, -0.1, g);
+  box(15.6, 0.25, 0.12, '#2a2d34', 0, 3.25, 0.1, g);
   box(0.5, 3.3, 0.2, '#2a2d34', 0, 1.65, 0.18, g);
   for (const x of [-7.2, 7.2]) box(0.3, 0.3, 4.2, '#fcc419', x, 0.15, 2.3, g); // yellow bollards marking the bay
   const t2 = `${wsOwner.n}`;
@@ -1640,21 +1659,101 @@ const gameOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.st
 if (gameOwner) {
   const g = new THREE.Group(); g.position.set(GAME.x, 0, GAME.z); city.add(g); // local +z = towards the street
   const NEON = '#7b2ff7', CY = '#15aabf';
-  box(GAME.w + 0.4, 3.1, 0.12, '#1b1b2f', 0, 1.55, 0.06, g);
-  box(GAME.w - 1, 2.6, 0.05, '#3b5bdb', 0, 1.45, 0.14, g);
-  for (const x of [-4.5, 0, 4.5]) box(0.16, 2.6, 0.08, '#111', x, 1.45, 0.18, g);
+  shopFront(g, GAME.w + 0.4, 16.3, '#1b1b2f');
   box(GAME.w + 0.4, 0.12, 0.14, CY, 0, 3.1, 0.18, g); // neon strip
   const aw = new THREE.Mesh(new THREE.BoxGeometry(GAME.w + 0.4, 0.06, 1.6), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#111' : NEON; c.fillRect(i * 32, 0, 32, 64); } })}));
   aw.position.set(0, 3.0, 0.85); aw.rotation.x = 0.42; g.add(aw);
-  // posters / consoles behind the glass
-  for (let k = 0; k < 6; k++) box(1.2, 1.5, 0.04, ['#e03131', '#2f9e44', '#f59f00', '#1c7ed6', '#ae3ec9', '#f8f9fa'][k], -5.2 + k * 2.08, 1.8, 0.12, g);
-  for (let k = 0; k < 5; k++) { const pad = new THREE.Group(); pad.position.set(-4 + k * 2, 0.55, 0.12); g.add(pad); box(0.55, 0.12, 0.05, '#212529', 0, 0, 0.03, pad); for (const s2 of [-1, 1]) box(0.16, 0.22, 0.05, '#212529', s2 * 0.26, -0.06, 0.03, pad); }
   const t = gameOwner.n;
   box(10.6, 2.0, 0.14, '#111', 0, 4.3, 0.12, g);
   plane(10.4, 1.85, new THREE.MeshBasicMaterial({map: textBoard(1024, 182, NEON, [
     {text: '🎮 ' + t, y: 78, color: '#fff', font: `900 ${t.length > 12 ? 74 : 88}px ${FONT}`},
     {text: gameOwner.h, y: 154, color: '#66d9e8', font: `700 40px Arial, sans-serif`, dir: 'ltr'},
   ], CY)}), 0, 4.3, 0.21, g, 0);
+}
+
+// ---------- shop interiors on the main street (lights on, open for business) ----------
+{
+  const lit = (c) => new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.12});
+  const IB = (w, h, d, c, x, y, z, p) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? lit(c) : c); m.position.set(x, y, z); p.add(m); return m; };
+  const IC = (rt, rb, h, c, x, y, z, p, seg = 16) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), typeof c === 'string' ? lit(c) : c); m.position.set(x, y, z); p.add(m); return m; };
+  const IP = (w, h, mat, x, y, z, p, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = ry; p.add(m); return m; };
+  const basic = (draw, w = 256, h = 128) => new THREE.MeshBasicMaterial({map: canvasTex(w, h, draw)});
+  // a room behind an open ground floor: local origin = middle of the shop front, -z goes into the building
+  const room = (x, zFront, W, D, wall, floor) => {
+    const g = new THREE.Group(); g.position.set(x, 0, zFront); city.add(g);
+    const w = W - 0.3;
+    IP(w, D, lit(floor), 0, 0.03, -D / 2, g).rotation.x = -Math.PI / 2;
+    IP(w, D, lit('#f1f3f5'), 0, FH - 0.03, -D / 2, g).rotation.x = Math.PI / 2;
+    IP(w, FH, lit(wall), 0, FH / 2, -D, g);
+    IP(D, FH, lit(wall), -w / 2, FH / 2, -D / 2, g, Math.PI / 2); IP(D, FH, lit(wall), w / 2, FH / 2, -D / 2, g, -Math.PI / 2);
+    for (let k = 0; k < 3; k++) for (const lx of [-w / 4, w / 4]) IB(1.6, 0.04, 0.4, new THREE.MeshBasicMaterial({color: '#fffbe6'}), lx, FH - 0.06, -1.3 - k * (D - 2) / 2.2, g); // ceiling lights
+    return g;
+  };
+  const keeper = (kind, seed, x, z, g, ry = 0) => { const p = PEOPLE(kind, seed); p.g.position.set(x, 0.03, z); p.g.rotation.y = ry; animatePerson(p, 0, false); g.add(p.g); return p; };
+  const goods = (seed, rows = 4, w = 256, h = 160) => canvasTex(w, h, (c) => { c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, w, h); const rh = h / rows; for (let r = 0; r < rows; r++) { let x = 3; while (x < w - 6) { const bw = 8 + random(seed + r + 'w' + x) * 14, bh = rh * (0.45 + random(seed + r + 'h' + x) * 0.4); c.fillStyle = ['#e03131', '#f59f00', '#2f9e44', '#1c7ed6', '#ae3ec9', '#fab005', '#f76707', '#12b886', '#d6336c', '#ffffff'][Math.floor(random(seed + r + 'c' + x) * 10)]; c.fillRect(x, (r + 1) * rh - 4 - bh, bw, bh); x += bw + 2; } c.fillStyle = '#adb5bd'; c.fillRect(0, (r + 1) * rh - 4, w, 4); } });
+
+  // ---- بقالة (x -38): fridges along the back, two shelf islands, the till by the door, water and rice by the entrance
+  { const g = room(-38, -8, 18, 7.6, '#f1ece0', '#d9d4c7');
+    for (let k = 0; k < 6; k++) { const x = -6.5 + k * 2.6; IB(2.4, 2.4, 0.9, '#dee2e6', x, 1.2, -7.1, g); IP(2.1, 2.0, new THREE.MeshBasicMaterial({map: goods('fr' + k, 5, 128, 128)}), x, 1.25, -6.64, g); IB(2.1, 2.0, 0.02, GLASS, x, 1.25, -6.62, g); IB(0.05, 2.0, 0.05, '#868e96', x, 1.25, -6.6, g); }
+    IB(15, 0.35, 0.95, new THREE.MeshBasicMaterial({color: '#2f9e44'}), 0, 2.75, -7.1, g);
+    for (const z of [-3.2, -5.0]) { IB(8.5, 1.7, 0.9, '#e9ecef', -1.6, 0.85, z, g); for (const s2 of [-1, 1]) IP(8.4, 1.55, lit('#ffffff'), -1.6, 0.9, z + s2 * 0.46, g, s2 > 0 ? 0 : Math.PI).material = new THREE.MeshLambertMaterial({map: goods('gd' + z + s2), emissive: '#ffffff', emissiveIntensity: 0.15, emissiveMap: null}); }
+    IB(2.6, 1.05, 0.8, '#a0784f', 5.6, 0.53, -1.3, g); IB(2.7, 0.06, 0.9, '#6b4a2a', 5.6, 1.08, -1.3, g); IB(0.45, 0.25, 0.35, '#212529', 5.0, 1.24, -1.3, g); IB(0.4, 0.3, 0.04, new THREE.MeshBasicMaterial({color: '#74c0fc'}), 5.0, 1.5, -1.42, g);
+    IB(1.6, 1.4, 0.5, new THREE.MeshLambertMaterial({map: goods('cig', 6, 128, 128)}), 5.6, 2.2, -2.3, g);
+    keeper('shemagh', 'gk', 5.6, -2.1, g);
+    for (let k = 0; k < 6; k++) IB(0.75, 0.32, 0.55, '#a5d8ff', -7.4 + (k % 2) * 0.8, 0.18 + Math.floor(k / 2) * 0.33, -1.2, g); // water packs
+    for (let k = 0; k < 4; k++) IB(0.7, 0.28, 0.45, k % 2 ? '#f4e2b8' : '#e9d29b', -5.6, 0.16 + k * 0.29, -1.0, g);              // rice sacks
+    IB(1.6, 0.8, 0.8, '#f8f9fa', 2.4, 0.4, -1.4, g); IB(1.5, 0.04, 0.7, GLASS, 2.4, 0.82, -1.4, g); IP(1.4, 0.6, new THREE.MeshBasicMaterial({map: goods('ice', 2, 128, 64)}), 2.4, 0.78, -1.4, g).rotation.x = -Math.PI / 2; // ice-cream chest
+  }
+  // ---- مغسلة (x -18): washers + dryers at the back, thobes in covers on a rail, a steam press, the counter with folded clothes
+  { const g = room(-18, -8, 18, 7.6, '#e7f5ff', '#ced4da');
+    for (let k = 0; k < 4; k++) { const x = -6.8 + k * 1.6; for (const [y, h] of [[0.7, 1.4], [2.15, 1.1]]) { IB(1.45, h, 1.0, '#f1f3f5', x, y, -6.9, g); const d = IC(0.42, 0.42, 0.06, new THREE.MeshPhongMaterial({color: '#4dabf7', shininess: 90, transparent: true, opacity: 0.8}), x, y, -6.38, g, 20); d.rotation.x = Math.PI / 2; IC(0.47, 0.47, 0.03, '#868e96', x, y, -6.4, g, 20).rotation.x = Math.PI / 2; } }
+    IB(8.0, 0.08, 0.08, '#adb5bd', 3.2, 2.7, -6.2, g);
+    for (let k = 0; k < 14; k++) { const x = -0.4 + k * 0.52; IB(0.48, 1.6, 0.08, k % 4 === 3 ? '#e9ecef' : '#ffffff', x, 1.85, -6.2, g); IB(0.5, 1.62, 0.1, new THREE.MeshPhongMaterial({color: '#e7f5ff', transparent: true, opacity: 0.35, shininess: 100}), x, 1.85, -6.2, g); IB(0.02, 0.15, 0.02, '#495057', x, 2.62, -6.2, g); }
+    IB(1.5, 0.9, 0.6, '#dee2e6', 3.0, 0.45, -3.4, g); IB(1.3, 0.08, 0.5, '#495057', 3.0, 1.15, -3.4, g); IB(0.06, 0.25, 0.06, '#495057', 3.65, 1.0, -3.4, g); // steam press
+    IB(1.8, 0.05, 0.45, '#74c0fc', -0.8, 0.9, -3.4, g); for (const s2 of [-1, 1]) IB(0.05, 0.9, 0.05, '#868e96', -0.8 + s2 * 0.6, 0.45, -3.4, g); IB(0.3, 0.15, 0.16, '#f8f9fa', -0.5, 0.99, -3.4, g); // ironing board + iron
+    IB(4.2, 1.05, 0.8, '#1c7ed6', 4.6, 0.53, -1.3, g); IB(4.3, 0.06, 0.9, '#e9ecef', 4.6, 1.08, -1.3, g);
+    for (let k = 0; k < 5; k++) for (let q = 0; q < 3; q++) IB(0.55, 0.1, 0.4, ['#ffffff', '#f1f3f5', '#d0ebff'][(k + q) % 3], 3.0 + k * 0.7, 1.16 + q * 0.1, -1.3, g); // folded clothes
+    keeper('taqiyah', 'lk', 4.6, -2.1, g);
+    IB(1.0, 0.5, 0.6, '#ffd43b', -6.0, 0.25, -1.4, g); IB(1.0, 0.5, 0.6, '#ff8787', -4.8, 0.25, -1.4, g); // laundry baskets
+  }
+  // ---- مطعم (x 18): lit menu over the counter, shawarma spit and grill behind it, drinks fridge, tables and chairs
+  { const g = room(18, -8, 18, 7.6, '#fff4e6', '#c8b8a0');
+    IP(9, 1.3, basic((c) => { c.fillStyle = '#c92a2a'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#fff'; c.font = `900 26px ${FONT}`; c.textAlign = 'center'; c.direction = 'rtl'; ['شاورما ٨', 'بروستد ٢٢', 'برجر ١٥', 'فلافل ٥'].forEach((t, i) => { c.fillText(t, 448 - i * 128, 60); c.fillStyle = ['#ffd43b', '#f08c00', '#8c5a2b', '#5c940d'][i]; c.beginPath(); c.arc(448 - i * 128, 115, 26, 0, 7); c.fill(); c.fillStyle = '#fff'; }); }, 512, 160), 2.0, 2.45, -7.55, g);
+    IB(9.5, 1.05, 0.9, '#e8590c', 2.0, 0.53, -3.6, g); IB(9.6, 0.06, 1.0, '#ced4da', 2.0, 1.08, -3.6, g); IB(3.0, 0.45, 0.6, GLASS, 0.0, 1.33, -3.6, g);
+    { const sp = new THREE.Group(); sp.position.set(-1.6, 1.12, -5.8); g.add(sp); IB(0.7, 0.06, 0.7, '#adb5bd', 0, 0, 0, sp); const cone = IC(0.26, 0.15, 0.95, new THREE.MeshLambertMaterial({map: canvasTex(64, 64, (c) => { c.fillStyle = '#9c5a2a'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#c2783a'; for (let y = 0; y < 64; y += 6) c.fillRect(0, y, 64, 3); }), emissive: '#5a2a0a', emissiveIntensity: 0.3}), 0, 0.6, 0, sp); spits.push(cone); IB(0.55, 1.05, 0.06, '#495057', 0, 0.6, -0.4, sp); IP(0.45, 0.9, new THREE.MeshBasicMaterial({color: '#ff922b'}), 0, 0.6, -0.36, sp); }
+    IB(5.0, 0.95, 0.7, '#ced4da', 3.6, 0.48, -6.9, g); IB(1.4, 0.06, 0.6, new THREE.MeshBasicMaterial({color: '#ff6b35'}), 2.5, 0.98, -6.9, g); IB(1.2, 0.3, 0.6, '#212529', 4.6, 1.1, -6.9, g); IB(5.0, 0.7, 1.0, '#adb5bd', 3.6, 2.8, -7.0, g); // grill + fryer + hood
+    IB(1.3, 2.2, 0.8, '#e03131', 7.6, 1.1, -6.9, g); IP(1.1, 1.8, new THREE.MeshBasicMaterial({map: goods('dr', 5, 96, 128)}), 7.6, 1.15, -6.48, g); // drinks fridge
+    keeper('taqiyah', 'rk', 0.6, -4.6, g); keeper('ghutra', 'rc', 2.6, -2.5, g, Math.PI);
+    for (const [x, z] of [[-6.2, -1.6], [-6.2, -4.2], [-3.6, -1.6]]) { IC(0.55, 0.55, 0.05, '#f8f9fa', x, 0.78, z, g); IC(0.06, 0.08, 0.75, '#495057', x, 0.38, z, g); for (const a of [0, Math.PI]) { const cx = x + Math.cos(a) * 0.85, cz = z + Math.sin(a) * 0.85; IB(0.42, 0.06, 0.42, '#e8590c', cx, 0.46, cz, g); IB(0.42, 0.5, 0.06, '#e8590c', cx + Math.cos(a) * 0.2, 0.72, cz, g).rotation.y = a + Math.PI / 2; for (const dx of [-0.17, 0.17]) for (const dz of [-0.17, 0.17]) IB(0.04, 0.44, 0.04, '#343a40', cx + dx, 0.22, cz + dz, g); } IC(0.12, 0.1, 0.06, '#ffd43b', x + 0.15, 0.83, z, g); IB(0.2, 0.06, 0.12, '#f08c00', x - 0.18, 0.83, z, g); }
+  }
+  // ---- ورشة أبو قحط (x 38): a car up on a two-post lift, tool chest, workbench, pegboard of tools, tyres, oil drums, compressor
+  if (wsOwner) { const g = room(38, -8, 18, 7.6, '#dee2e6', '#868e96');
+    IP(16, 4, lit('#6c7178'), 0, 0.035, -3.8, g).rotation.x = -Math.PI / 2;
+    for (const x of [-6.3, -1.5]) { IB(0.35, FH - 0.2, 0.35, '#1c7ed6', x, (FH - 0.2) / 2, -3.6, g); IB(0.9, 0.1, 0.25, '#fab005', x + (x < -4 ? 0.6 : -0.6), 1.1, -3.6, g); }
+    { const car = VEH.make.camry('#adb5bd'); car.position.set(-3.9, 1.15, -3.6); car.rotation.y = Math.PI / 2; car.scale.setScalar(0.92); g.add(car); }
+    { const car = VEH.make.accent('#c92a2a'); car.position.set(3.6, 0.03, -3.4); car.rotation.y = Math.PI / 2 + 0.05; g.add(car); }
+    IP(6.5, 1.6, basic((c) => { c.fillStyle = '#ced4da'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#adb5bd'; for (let x = 6; x < 512; x += 14) for (let y = 6; y < 128; y += 14) c.fillRect(x, y, 3, 3); c.fillStyle = '#343a40'; for (let k = 0; k < 18; k++) { const x = 20 + k * 27, y = 20 + (k % 3) * 34; if (k % 3 === 0) { c.fillRect(x, y, 5, 40); c.fillRect(x - 6, y, 17, 8); } else if (k % 3 === 1) { c.fillRect(x, y + 8, 5, 34); c.beginPath(); c.arc(x + 2, y + 6, 8, 0, 7); c.fill(); } else { c.fillStyle = '#e03131'; c.fillRect(x - 3, y + 14, 11, 26); c.fillStyle = '#343a40'; c.fillRect(x, y, 5, 16); } } }, 512, 128), 1.0, 2.1, -7.55, g);
+    IB(4.0, 0.95, 0.9, '#8c6a45', 1.0, 0.48, -7.0, g); IB(4.1, 0.08, 1.0, '#495057', 1.0, 0.97, -7.0, g); IB(0.3, 0.25, 0.4, '#1c7ed6', -0.6, 1.13, -7.0, g); // workbench + vise
+    { const tc = IB(1.6, 1.3, 0.75, '#e03131', 5.2, 0.65, -7.1, g); for (let k = 0; k < 6; k++) IB(1.5, 0.03, 0.02, '#adb5bd', 5.2, 0.15 + k * 0.2, -6.72, g); IB(1.5, 0.5, 0.65, '#c92a2a', 5.2, 1.55, -7.1, g); } // tool chest
+    for (let k = 0; k < 6; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.15, 8, 16), lit('#1f2126')); t.rotation.x = Math.PI / 2; t.position.set(7.4, 0.16 + k * 0.3, -6.6 + (k > 2 ? 0 : 0)); g.add(t); }
+    for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.15, 8, 16), lit('#1f2126')); t.position.set(7.4, 0.5, -5.2 + k * 0.32); t.rotation.y = Math.PI / 2; g.add(t); }
+    for (const [x, c] of [[-7.4, '#1c7ed6'], [-6.6, '#2f9e44']]) { IC(0.32, 0.32, 0.9, c, x, 0.45, -7.0, g); IC(0.33, 0.33, 0.04, '#adb5bd', x, 0.62, -7.0, g); }
+    { const cp = IC(0.3, 0.3, 1.1, '#e03131', -7.4, 0.45, -5.6, g); cp.rotation.z = Math.PI / 2; IB(0.4, 0.3, 0.3, '#343a40', -7.4, 0.85, -5.6, g); } // compressor
+    IB(0.8, 0.4, 0.5, '#fab005', 0.6, 0.2, -2.0, g); IB(0.12, 0.12, 1.0, '#868e96', 0.6, 0.3, -1.4, g); // trolley jack
+    keeper('suit', 'mk', 1.6, -4.4, g, -Math.PI / 2);
+  }
+  // ---- ألعاب جيش ملزلز (x -94): game boxes on shelves, TVs with games running, gaming chairs, an arcade cabinet, LED strip
+  if (gameOwner) { const g = room(GAME.x, GAME.z, 16.3, 7.0, '#1b1b2f', '#2b2d42');
+    for (const s2 of [-1, 1]) IB(15.8, 0.06, 0.06, new THREE.MeshBasicMaterial({color: s2 > 0 ? '#7b2ff7' : '#15aabf'}), 0, FH - 0.15, s2 > 0 ? -6.9 : -0.2, g);
+    for (let k = 0; k < 3; k++) { const x = -5 + k * 3.6; IB(3.2, 2.3, 0.4, '#343a40', x, 1.25, -6.8, g); IP(3.0, 2.1, new THREE.MeshBasicMaterial({map: goods('gm' + k, 6, 128, 128)}), x, 1.3, -6.59, g); }
+    const screen = (seed) => basic((c) => { const gr = c.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, ['#4dabf7', '#9775fa', '#ff8787'][seed]); gr.addColorStop(1, ['#2f9e44', '#212529', '#f08c00'][seed]); c.fillStyle = gr; c.fillRect(0, 0, 256, 128); c.fillStyle = '#fff'; c.fillRect(40 + seed * 30, 70, 18, 28); c.fillStyle = '#e03131'; c.fillRect(150, 78 - seed * 10, 22, 22); c.fillStyle = '#ffd43b'; for (let i = 0; i < 6; i++) c.fillRect(10 + i * 40, 20, 8, 8); });
+    for (let k = 0; k < 2; k++) { const z = -2.0 - k * 2.6; IB(0.08, 1.15, 1.95, '#111', 7.9, 1.75, z, g); IP(1.85, 1.05, screen(k), 7.85, 1.75, z, g, -Math.PI / 2); IB(0.5, 0.6, 1.6, '#343a40', 7.6, 0.3, z, g); IB(0.35, 0.08, 0.3, '#f8f9fa', 7.6, 0.64, z, g);
+      const ch = new THREE.Group(); ch.position.set(5.8, 0, z); ch.rotation.y = -Math.PI / 2; g.add(ch); IB(0.6, 0.12, 0.6, '#e03131', 0, 0.5, 0, ch); IB(0.6, 0.9, 0.12, '#e03131', 0, 1.0, -0.3, ch); IB(0.62, 0.92, 0.04, '#111', 0, 1.0, -0.37, ch); IC(0.05, 0.05, 0.45, '#495057', 0, 0.25, 0, ch); }
+    { const a = new THREE.Group(); a.position.set(-7.0, 0, -2.0); a.rotation.y = Math.PI / 2; g.add(a); IB(0.9, 1.9, 0.8, '#7b2ff7', 0, 0.95, 0, a); IP(0.7, 0.55, screen(2), 0, 1.45, 0.41, a); IB(0.85, 0.12, 0.35, '#212529', 0, 1.05, 0.5, a); IB(0.9, 0.25, 0.8, '#15aabf', 0, 1.98, 0, a); }
+    IB(3.0, 1.0, 0.8, '#212529', 2.5, 0.5, -1.4, g); IB(3.1, 0.05, 0.9, '#7b2ff7', 2.5, 1.02, -1.4, g); for (let k = 0; k < 4; k++) IB(0.4, 0.5, 0.08, ['#1c7ed6', '#e03131', '#2f9e44', '#f59f00'][k], 1.4 + k * 0.7, 1.3, -1.4, g); // counter with game boxes
+    IP(4.5, 1.2, basic((c) => { c.fillStyle = '#2b2d42'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#e9ecef'; for (let k = 0; k < 8; k++) { const x = 18 + (k % 4) * 60, y = 18 + Math.floor(k / 4) * 42; c.fillRect(x, y + 6, 34, 14); c.beginPath(); c.arc(x + 4, y + 13, 9, 0, 7); c.arc(x + 30, y + 13, 9, 0, 7); c.fill(); } }, 256, 96), -6.0, 2.3, -6.59, g); // controllers on the wall
+    keeper('ghutra', 'gs', 2.5, -2.1, g);
+  }
 }
 
 // مزرعة أمين للدواجن: a poultry farm on the grass west of the city, at the end of the main street
