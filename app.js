@@ -425,7 +425,7 @@ if (wsOwner) {
   // سطحة: like the ones on Saudi roads: a white cab-over light truck (rounded nose, big windscreen, black grille), a long
   // steel deck with red side boards that say «سطحة», a headboard with the winch, amber beacons, dual rear wheels,
   // toolboxes, folded ramps and a broken-down car chained on the deck
-  const t = new THREE.Group(); t.position.set(WS.x - 1, 0, -3.4); t.rotation.y = Math.PI; city.add(t);
+  const t = new THREE.Group(); t.position.set(WS.x - 1, 0, -4.75); t.rotation.y = Math.PI; city.add(t);
   const {P, ext, paint, glass, head, tail, amber, black, dark, chrome} = VEH, B = new THREE.BoxGeometry(1, 1, 1), W = 2.0;
   const white = paint('#f6f7f4');
   P(B, black, [0.3, 0.82, 0], [7.4, 0.26, 0.95], null, t);                                                   // chassis rails
@@ -1288,14 +1288,164 @@ const SHAR = (() => {
   };
   return {item, tick, s, goat};
 })();
-// people on the main street's sidewalks
-const sideWalkers = Array.from({length: 18}, (_, i) => { const p = PEOPLE(MIX[(i * 5) % MIX.length], 'sw' + i); city.add(p.g); return {p, side: i % 2 ? 1 : -1, x0: -160 + random('swx' + i) * 320, v: (random('swv' + i) < 0.5 ? -1 : 1) * (1.0 + random('sws' + i) * 0.5), dz: (random('swz' + i) - 0.5) * 1.2}; });
-// moving traffic
-const traffic = Array.from({length: 10}, (_, i) => { const c = carMesh(null, 'tr' + i); city.add(c); return {c, lane: i % 2 ? 1 : -1, s: -150 + i * 33, v: 9 + random('tv' + i) * 3}; });
+let TRL = null;
 // the roundabout: cars keep to the right (eastbound on z = +3, westbound on z = -3), slow down as they come in, then
 // follow a true circle around the island anticlockwise (seen from above) and straighten out again on the far side
 const RC = RB + 2.3;
 const roundZ = (x, lane) => { const circ = Math.sqrt(Math.max(0, RC * RC - x * x)); return lane * Math.pow(Math.pow(3, 8) + Math.pow(circ, 8), 1 / 8); };
+// ---------- people walking on the sidewalks of every street ----------
+// each walker follows one street (a row z = L or a column x = L) on one side, and at each corner either goes straight on
+// (crossing the side street) or turns the corner and carries on along the side street. Main street: raised sidewalks.
+const GRID = [-165, -112, -56, 0, 56, 112, 165], INNER = [-112, -56, 0, 56, 112];
+const walkOff = (axis, L) => (axis === 'x' && L === 0 ? 8.0 : axis === 'z' && L === 0 ? 7.5 : 6.6);
+const walkY = (x, z) => {
+  if (Math.abs(z) > 6 && Math.abs(z) < 9 && Math.abs(x) < 168 && !INNER.some((ix) => Math.abs(x - ix) < 6.2)) return 0.24; // main street sidewalks
+  if (Math.abs(x) > 6 && Math.abs(x) < 9 && Math.abs(z) > 9 && Math.abs(z) < 65) return 0.24;                       // cross street by the roundabout
+  return 0.03;
+};
+const NW = PHONE ? 22 : 38;
+const sideWalkers = Array.from({length: NW}, (_, i) => {
+  const p = PEOPLE(MIX[(i * 5) % MIX.length], 'sw' + i); city.add(p.g);
+  const r = (k) => random('sw' + k + i), axis = r('a') < 0.5 ? 'x' : 'z', L = INNER[Math.floor(r('l') * 5)];
+  return {p, axis, L, side: r('s') < 0.5 ? -1 : 1, dir: r('d') < 0.5 ? -1 : 1, pos: -150 + r('p') * 300, v: 1.0 + r('v') * 0.5, n: 0};
+});
+const stepWalker = (w, dt) => {
+  const off = walkOff(w.axis, w.L), old = w.pos; w.pos += w.dir * w.v * dt;
+  // corners: one corner before each crossing street (the street centre minus the sidewalk offset on our side)
+  for (const c of GRID) {
+    const corner = c - w.dir * walkOff(w.axis === 'x' ? 'z' : 'x', c);
+    if ((old - corner) * (w.pos - corner) <= 0 && old !== corner) {
+      w.n++;
+      const k = random('wt' + w.p.g.id + w.n);
+      if (Math.abs(c) === 165 || k < 0.35) { // turn the corner, away from our street (or along the edge of the city)
+        const cornerAcross = w.L + w.side * off;
+        const nd = Math.abs(c) === 165 ? (Math.abs(cornerAcross) > 150 ? -Math.sign(cornerAcross) : w.side) : w.side;
+        w.axis = w.axis === 'x' ? 'z' : 'x'; w.side = -w.dir; w.L = c; w.dir = nd; w.pos = cornerAcross;
+        return;
+      }
+    }
+  }
+  if (Math.abs(w.pos) > 160) { w.dir = -Math.sign(w.pos); w.pos = Math.sign(w.pos) * 160; }
+};
+const placeWalker = (w, t, i) => {
+  const off = walkOff(w.axis, w.L) * w.side, x = w.axis === 'x' ? w.pos : w.L + off, z = w.axis === 'x' ? w.L + off : w.pos;
+  const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(x, walkY(x, z) + bob, z);
+  w.p.g.rotation.y = w.axis === 'x' ? (w.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (w.dir > 0 ? 0 : Math.PI);
+  w.p.g.visible = !walk || Math.hypot(x - walk.x, z - walk.z) > 1.6;
+};
+
+// ---------- traffic on every street: lanes, turns, signals, car-following ----------
+// Streets: rows z = GRID[j] and columns x = GRID[i]; the outer ring (±165) is a narrow road (lanes at ±1.5), the inner
+// streets have one lane each way at ±3 (right-hand traffic). Cars follow the one in front (IDM: they keep a gap, brake
+// when it stops and queue behind it), stop at red lights at every inner crossing except the roundabout, slow for turns,
+// and at each crossing pick a new street (straight / right / left, no U-turns). The centre crossing is the roundabout.
+const TR = (() => {
+  const NI = GRID.length, isPer = (i) => i === 0 || i === NI - 1;
+  const node = (i, j) => ({i, j, x: GRID[i], z: GRID[j]});
+  const corner = (n) => isPer(n.i) && isPer(n.j), perim = (n) => isPer(n.i) || isPer(n.j), round = (n) => n.x === 0 && n.z === 0;
+  const signal = (n) => !perim(n) && !round(n);
+  const margin = (n, d) => { if (round(n)) return 9.5; if (corner(n)) return 3.5; if (perim(n)) { const alongX = isPer(n.j); return (d[0] !== 0) === alongX ? 7.5 : 4.5; } return 7.5; };
+  const edges = [], E = {};
+  const addEdge = (a, b) => {
+    const len0 = Math.hypot(b.x - a.x, b.z - a.z), d = [(b.x - a.x) / len0, (b.z - a.z) / len0], right = [-d[1], d[0]];
+    const per = (isPer(a.i) && a.i === b.i) || (isPer(a.j) && a.j === b.j), off = per ? 1.5 : 3;
+    const ma = margin(a, d), mb = margin(b, d);
+    const p0 = [a.x + d[0] * ma + right[0] * off, a.z + d[1] * ma + right[1] * off], p1 = [b.x - d[0] * mb + right[0] * off, b.z - d[1] * mb + right[1] * off];
+    const e = {a, b, d, right, off, id: edges.length, seg: null}; e.seg = poly([p0, p1], 'lane', e); edges.push(e); (E[`${a.i},${a.j}`] ??= []).push(e);
+  };
+  const poly = (pts, kind, e) => { const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); return {pts, cum, len: cum[cum.length - 1], kind, e, cars: []}; };
+  for (let i = 0; i < NI; i++) for (let j = 0; j < NI; j++) { if (i + 1 < NI) { addEdge(node(i, j), node(i + 1, j)); addEdge(node(i + 1, j), node(i, j)); } if (j + 1 < NI) { addEdge(node(i, j), node(i, j + 1)); addEdge(node(i, j + 1), node(i, j)); } }
+  const turns = {};
+  const turnSeg = (e1, e2) => {
+    const key = e1.id + '>' + e2.id; if (turns[key]) return turns[key];
+    const P0 = e1.seg.pts[1], P2 = e2.seg.pts[0], pts = [];
+    if (round(e1.b)) { // around the island, anticlockwise from above (angle decreasing)
+      let a0 = Math.atan2(P0[1], P0[0]), a1 = Math.atan2(P2[1], P2[0]); while (a1 >= a0) a1 -= Math.PI * 2;
+      const r0 = Math.hypot(P0[0], P0[1]), r1 = Math.hypot(P2[0], P2[1]), RCc = RB + 2.3, N = 18;
+      for (let k = 0; k <= N; k++) { const u = k / N, a = a0 + (a1 - a0) * u, blend = Math.sin(Math.PI * u), r = (r0 * (1 - u) + r1 * u) * (1 - blend) + RCc * blend; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    } else {
+      const d1 = e1.d, d2 = e2.d, cross = d1[0] * d2[1] - d1[1] * d2[0];
+      let C;
+      if (Math.abs(cross) < 1e-6) C = [(P0[0] + P2[0]) / 2, (P0[1] + P2[1]) / 2];
+      else { const t = ((P2[0] - P0[0]) * d2[1] - (P2[1] - P0[1]) * d2[0]) / cross; C = [P0[0] + d1[0] * t, P0[1] + d1[1] * t]; }
+      const N = 10; for (let k = 0; k <= N; k++) { const u = k / N, w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u; pts.push([w0 * P0[0] + w1 * C[0] + w2 * P2[0], w0 * P0[1] + w1 * C[1] + w2 * P2[1]]); }
+    }
+    const sg = poly(pts, 'turn', null); sg.to = e2; sg.from = e1; turns[key] = sg; return sg;
+  };
+  const pick = (e, seed) => {
+    const opts = (E[`${e.b.i},${e.b.j}`] ?? []).filter((o) => !(o.b.i === e.a.i && o.b.j === e.a.j));
+    const w = opts.map((o) => { const c = e.d[0] * o.d[1] - e.d[1] * o.d[0], dot = e.d[0] * o.d[0] + e.d[1] * o.d[1]; return dot > 0.5 ? 0.5 : c > 0 ? 0.3 : 0.2; });
+    let r = random(seed) * w.reduce((a, b) => a + b, 0); for (let k = 0; k < opts.length; k++) { r -= w[k]; if (r <= 0) return opts[k]; } return opts[opts.length - 1];
+  };
+  const at = (sg, s) => { const c = sg.cum; let k = 1; while (k < c.length - 1 && c[k] < s) k++; const a = sg.pts[k - 1], b = sg.pts[k], L = c[k] - c[k - 1] || 1, u = Math.min(1, Math.max(0, (s - c[k - 1]) / L)); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+  // signals: one head per approach, at the near-right corner, facing the oncoming cars. Cycle 26 s, offset per crossing.
+  const CYC = 26, phaseOf = (n) => { const tt = ((tNow + (n.i * 7 + n.j * 11) % CYC) % CYC); return tt < 10 ? ['g', 'r'] : tt < 12 ? ['y', 'r'] : tt < 13 ? ['r', 'r'] : tt < 23 ? ['r', 'g'] : tt < 25 ? ['r', 'y'] : ['r', 'r']; };
+  let tNow = 0;
+  const heads = [];
+  for (const e of edges) if (signal(e.b)) heads.push({e, x: e.b.x - e.d[0] * 7.6 + e.right[0] * 7.0, z: e.b.z - e.d[1] * 7.6 + e.right[1] * 7.0});
+  {
+    const pole = instanced(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 6), tm('#3b3f45'), heads.length), box_ = instanced(new THREE.BoxGeometry(0.34, 1.05, 0.34), tm('#1f2126'), heads.length);
+    const lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({color: '#ffffff'}), heads.length * 3);
+    heads.forEach((h, k) => { const yaw = Math.atan2(-h.e.d[0], -h.e.d[1]); setI(pole, k, [h.x, 2.3, h.z]); setI(box_, k, [h.x, 4.25, h.z], yaw); for (let q = 0; q < 3; q++) setI(lamp, k * 3 + q, [h.x - h.e.d[0] * 0.18, 4.6 - q * 0.33, h.z - h.e.d[1] * 0.18]); });
+    city.add(pole, box_, lamp);
+    TRL = {lamp, cols: {r: new THREE.Color('#ff3030'), y: new THREE.Color('#ffc12e'), g: new THREE.Color('#35e06a'), off: new THREE.Color('#33363c')}};
+  }
+  // cars
+  const NC = PHONE ? 24 : 40, cars = [];
+  const pool = edges.filter((e) => e.seg.len > 20);
+  for (let k = 0; k < NC; k++) {
+    const e = pool[(k * 37 + 11) % pool.length], c = carMesh(null, 'tr' + k); city.add(c);
+    const car = {c, seg: e.seg, s: e.seg.len * (0.2 + random('cs' + k) * 0.5), v: 6, v0: 10 + random('cv' + k) * 3, k, n: 0, next: null};
+    car.next = pick(e, 'cp' + k + 'x'); cars.push(car);
+  }
+  const nextSeg = (car) => car.seg.kind === 'lane' ? turnSeg(car.seg.e, car.next) : car.seg.to.seg;
+  const A = 1.8, Bc = 2.6, S0 = 2.2, T = 1.1, LEN = 4.8;
+  const leaderGap = (car) => { // distance to the rear of whatever is ahead (car or red light), and its speed
+    let best = 60, bv = car.v0;
+    const scan = (sg, base) => { for (const o of sg.cars) { if (o === car) continue; const g = base + o.s - (sg === car.seg ? car.s : 0) - LEN; if ((sg !== car.seg || o.s > car.s) && g < best) { best = g; bv = o.v; } } };
+    scan(car.seg, 0);
+    if (best >= 60) {
+      const rem = car.seg.len - car.s, n1 = nextSeg(car); scan(n1, rem);
+      if (best >= 60 && n1.kind === 'turn') scan(n1.to.seg, rem + n1.len);
+      if (car.seg.kind === 'turn') for (const o of car.seg.to.seg.cars) { const g = rem + o.s - LEN; if (g < best) { best = g; bv = o.v; } }
+    }
+    if (car.seg.kind === 'turn') { // others merging into the same lane, further through their turn
+      const myRem = car.seg.len - car.s;
+      for (const o of cars) if (o !== car && o.seg.kind === 'turn' && o.seg.to === car.seg.to && o.seg !== car.seg) { const oRem = o.seg.len - o.s; if (oRem < myRem) { const g = myRem - oRem - LEN; if (g < best) { best = g; bv = o.v; } } }
+    }
+    if (car.seg.kind === 'lane' && signal(car.seg.e.b)) {
+      const axis = car.seg.e.d[0] !== 0 ? 0 : 1, ph = phaseOf(car.seg.e.b)[axis], rem = car.seg.len - car.s;
+      if (ph === 'r' || (ph === 'y' && rem > car.v * car.v / (2 * 3.5) + 1)) if (rem - 0.5 < best) { best = rem - 0.5; bv = 0; }
+    }
+    return [best, bv];
+  };
+  const tick = (t, dt) => {
+    tNow = t;
+    for (const e of edges) e.seg.cars.length = 0; for (const k in turns) turns[k].cars.length = 0;
+    for (const c of cars) c.seg.cars.push(c);
+    for (const c of cars) {
+      const [gap, lv] = leaderGap(c);
+      let v0 = c.seg.kind === 'turn' ? (round(c.seg.from.b) ? 6 : 5.5) : c.v0;
+      if (c.seg.kind === 'lane') v0 = Math.min(v0, Math.sqrt(5.5 * 5.5 + 2 * 2.2 * Math.max(0, c.seg.len - c.s))); // slow down before the crossing
+      const ss = S0 + Math.max(0, c.v * T + c.v * (c.v - lv) / (2 * Math.sqrt(A * Bc)));
+      let acc = A * (1 - Math.pow(c.v / v0, 4) - Math.pow(ss / Math.max(0.1, gap), 2));
+      acc = Math.max(-7, Math.min(A, acc));
+      c.v = Math.max(0, c.v + acc * dt); if (gap < 0.3) c.v = 0;
+      c.s += c.v * dt;
+      while (c.s >= c.seg.len) {
+        c.s -= c.seg.len;
+        if (c.seg.kind === 'lane') c.seg = turnSeg(c.seg.e, c.next);
+        else { const e = c.seg.to; c.seg = e.seg; c.n++; c.next = pick(e, 'cp' + c.k + 'n' + c.n); }
+      }
+      const [x, z, dx, dz] = at(c.seg, c.s);
+      c.c.position.set(x, 0.05, z); c.c.rotation.y = Math.atan2(-dz, dx);
+    }
+    const {lamp, cols} = TRL;
+    heads.forEach((h, k) => { const ph = phaseOf(h.e.b)[h.e.d[0] !== 0 ? 0 : 1]; lamp.setColorAt(k * 3, ph === 'r' ? cols.r : cols.off); lamp.setColorAt(k * 3 + 1, ph === 'y' ? cols.y : cols.off); lamp.setColorAt(k * 3 + 2, ph === 'g' ? cols.g : cols.off); });
+    lamp.instanceColor.needsUpdate = true;
+  };
+  return {tick, cars};
+})();
 
 // ---------- camera + controls ----------
 const controls = new OrbitControls(camera, canvas);
@@ -1749,7 +1899,7 @@ renderer.setAnimationLoop(() => {
   }
   if (walk) updateWalk(dt); else controls.update();
   mkWalkers.forEach((w, i) => { let z = w.z0 + w.v * t; z = -45 + (((z + 45) % 33) + 33) % 33; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(w.x, 0.05 + bob, z); w.p.g.rotation.y = w.v > 0 ? 0 : Math.PI; w.p.g.visible = !walk || Math.hypot(w.x - walk.x, z - walk.z) > 1.6; });
-  sideWalkers.forEach((w, i) => { let x = w.x0 + w.v * t; x = ((x + 164) % 328 + 328) % 328 - 164; const z = w.side * 8.1 + w.dz; const bob = animatePerson(w.p, t * 5.5 + i); w.p.g.position.set(x, 0.24 + bob, z); w.p.g.rotation.y = w.v > 0 ? Math.PI / 2 : -Math.PI / 2; w.p.g.visible = !walk || Math.hypot(x - walk.x, z - walk.z) > 1.6; });
+  sideWalkers.forEach((w, i) => { stepWalker(w, dt); placeWalker(w, t, i); });
   spits.forEach((m) => { m.rotation.y = t * 0.8; });
   cdWalkers.forEach((w, i) => { const c = cdAt(t + w.off), inBay = c.z > 13.5; const bob = animatePerson(w.p, t * 5.5 + i * 0.4, c.moving); w.p.g.position.set(c.x, (inBay || c.z > 9.05 ? 0.08 : 0.24) + bob, c.z); w.p.g.rotation.y = Math.atan2(c.dx, c.dz); w.p.g.visible = !walk || Math.hypot(c.x - walk.x, c.z - walk.z) > 1.6; });
   fireTrucks.forEach(([r, b], i) => { const on = Math.floor(t * 4 + i) % 2 === 0; r.color.setHex(on ? 0xff2b2b : 0x5a1212); b.color.setHex(on ? 0x16285a : 0x2f6bff); });
@@ -1761,13 +1911,7 @@ renderer.setAnimationLoop(() => {
         if (dy) { const ox = camera.position.x - controls.target.x, oz = camera.position.z - controls.target.z, c = Math.cos(dy), s = Math.sin(dy); camera.position.x = controls.target.x + ox * c + oz * s; camera.position.z = controls.target.z - ox * s + oz * c; } } } }
   incense.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t * 2 + k * 6) * 0.06, m.userData.y + k * 1.1, m.userData.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 0.45 * (1 - k); });
   chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
-  traffic.forEach((c) => {
-    const L = 2 * SPAN, ax = Math.abs(c.s), slow = 0.42 + 0.58 * Math.min(1, Math.max(0, (ax - 5) / 20));
-    c.s += c.lane * c.v * slow * dt; if (c.s > SPAN) c.s -= L; if (c.s < -SPAN) c.s += L;
-    const x = c.s, z = roundZ(x, c.lane), dzdx = (roundZ(x + 0.05, c.lane) - roundZ(x - 0.05, c.lane)) / 0.1;
-    const dx = c.lane, dz = c.lane * dzdx; // direction of travel
-    c.c.position.set(x, 0.05, z); c.c.rotation.y = Math.atan2(-dz, dx);
-  });
+  TR.tick(t, dt);
   if (fallTex) fallTex.offset.y = (t * 0.9) % 1;
   natureFx.mist.forEach((m) => { const k = (t * 0.12 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t + m.userData.k * 9) * 1.5, 1 + k * 16, m.userData.z + k * 4); m.scale.setScalar(6 + k * 14); m.material.opacity = 0.55 * (1 - k); });
   natureFx.ripples.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.scale.setScalar(4 + k * 22); m.material.opacity = 0.5 * (1 - k); });
