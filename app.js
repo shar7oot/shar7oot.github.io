@@ -1238,18 +1238,35 @@ const SHAR = (() => {
   }
   pp(new THREE.CylinderGeometry(0.05, 0.057, 0.1, 12), C.skin, [0, 1.52, 0], [1, 1, 1], [0, 0, 0], s);         // neck
   const head = new THREE.Group(); head.position.y = 1.66; s.add(head);
-  pp(SPH, C.skin, [0, 0, 0], [0.105, 0.125, 0.115], [0, 0, 0], head);
-  pp(SPH, C.skin, [0, -0.06, 0.035], [0.078, 0.062, 0.078], [0, 0, 0], head);
-  pp(CAP, C.hair, [0, -0.005, -0.03], [0.108, 0.1, 0.1], [-0.6, 0, 0], head);                                   // hair under the helmet at the back
+  // face like the character sheet: round face framed by the orange hood, dot eyes with a glint, arched brows,
+  // a tiny nose and a clear open smile showing the teeth (no moustache, no cheeks)
+  pp(SPH, C.skin, [0, 0, 0.005], [0.105, 0.12, 0.112], [0, 0, 0], head);
+  pp(SPH, C.skin, [0, -0.055, 0.03], [0.08, 0.065, 0.08], [0, 0, 0], head);
+  pp(SPH, C.hood, [0, -0.01, -0.03], [0.13, 0.148, 0.125], [0, 0, 0], head);                                  // hood up around the face
+  const ink = tm('#2A2D34'), glint = new THREE.MeshBasicMaterial({color: '#ffffff'});
   for (const sd of [-1, 1]) {
-    pp(SPH, C.skin, [sd * 0.104, 0, -0.005], [0.017, 0.032, 0.013], [0, 0, 0], head);
-    pp(SPH, C.sclera, [sd * 0.039, 0.016, 0.1], [0.021, 0.014, 0.008], [0, 0, 0], head);
-    pp(SPH, C.iris, [sd * 0.039, 0.016, 0.106], [0.01, 0.011, 0.004], [0, 0, 0], head);
-    pp(BOX, C.hair, [sd * 0.042, 0.044, 0.103], [0.044, 0.01, 0.008], [0, 0, sd * -0.16], head);
-    pp(SPH, C.cheek, [sd * 0.065, -0.03, 0.09], [0.022, 0.015, 0.008], [0, 0, 0], head);                      // a touch of pink
+    pp(SPH, ink, [sd * 0.038, 0.002, 0.108], [0.014, 0.02, 0.008], [0, 0, 0], head);                          // dot eyes
+    pp(SPH, glint, [sd * 0.038 - 0.004, 0.009, 0.1155], [0.004, 0.004, 0.002], [0, 0, 0], head);
+    pp(new THREE.TorusGeometry(0.02, 0.0035, 6, 14, Math.PI * 0.75), ink, [sd * 0.04, 0.026, 0.1148], [1, 0.75, 1], [-0.15, 0, Math.PI * 0.125], head); // arched brows
   }
-  pp(CONE, C.skin, [0, -0.005, 0.118], [0.018, 0.045, 0.019], [-0.25, 0, 0], head);
-  pp(new THREE.TorusGeometry(0.028, 0.006, 6, 14, Math.PI), C.lip, [0, -0.048, 0.1], [1, 0.8, 1], [0, 0, Math.PI], head); // smile
+  pp(SPH, tm('#dda27a'), [0, -0.012, 0.117], [0.011, 0.009, 0.008], [0, 0, 0], head);                         // tiny nose
+  { // open smile: dark mouth; the white teeth follow its shape: a top row under the flat lip and a row along the curve at the bottom (no tongue)
+    const mg = new THREE.Group(); mg.position.set(0, -0.045, 0.113); mg.rotation.x = -0.35; head.add(mg);
+    const off = (c, f = -2) => new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f * 2});
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(0.032, 24, Math.PI, Math.PI), tm('#5a1d18')); mouth.scale.y = 0.85; mg.add(mouth);
+    const enamel = off('#ffffff', -4), TB = new THREE.BoxGeometry(1, 1, 1);
+    const R = 0.032, RY = R * 0.85, ell = (k, a) => [k * R * Math.cos(a), k * RY * Math.sin(a)];
+    { const sh = new THREE.Shape(), h = 0.0095, xw = R * Math.sqrt(1 - (h / RY) ** 2) * 0.97; // top row: flat top, sides on the mouth's curve, bottom bowed like the smile
+      sh.moveTo(-R * 0.97, -0.0005); sh.lineTo(R * 0.97, -0.0005);
+      for (let k = 0; k <= 8; k++) { const y = -0.0005 - h * k / 8; sh.lineTo(R * 0.97 * Math.sqrt(Math.max(0, 1 - (y / RY) ** 2)), y); }
+      for (let k = 0; k <= 16; k++) { const x = xw - 2 * xw * k / 16; sh.lineTo(x, -h - 0.0025 * (1 - (x / xw) ** 2)); }
+      for (let k = 8; k >= 0; k--) { const y = -0.0005 - h * k / 8; sh.lineTo(-R * 0.97 * Math.sqrt(Math.max(0, 1 - (y / RY) ** 2)), y); }
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), enamel); m.position.z = 0.0012; mg.add(m); }
+    { const sh = new THREE.Shape(), a0 = Math.PI * 1.22, a1 = Math.PI * 1.78; // bottom row: a crescent along the curve
+      sh.moveTo(...ell(0.95, a0)); for (let k = 1; k <= 20; k++) sh.lineTo(...ell(0.95, a0 + (a1 - a0) * k / 20));
+      for (let k = 20; k >= 0; k--) sh.lineTo(...ell(0.74, a0 + (a1 - a0) * k / 20));
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), enamel); m.position.z = 0.0012; mg.add(m); }
+  }
   // hard hat: shell with a centre ridge and a brim with a peak
   pp(CAP, C.hat, [0, 0.045, 0], [0.128, 0.115, 0.138], [0, 0, 0], head);
   pp(new THREE.CylinderGeometry(0.15, 0.15, 0.012, 28), C.hatDark, [0, 0.05, 0.015], [1, 1, 1.08], [0, 0, 0], head);
