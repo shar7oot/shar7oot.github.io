@@ -351,9 +351,6 @@ for (let z = -50; z <= -12; z += 9) for (const x of [-7.6, 7.6]) palms.push([x, 
 for (let z = -160; z <= 160; z += 10) if (Math.abs(z) > 10) for (const x of [-63.6, -48.4, 48.4, 63.6]) palms.push([x, z, random('cq' + x + z)]);
 for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) > 9 && Math.abs(x % 56) < 47) palms.push([x, 7.8, random('cr' + x)]);
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
-// keep palms out of the telecom shop's lot (north side of the main street, west block)
-const TEL = {x: -30, z: 16, w: 14, d: 7};
-for (let i = palms.length - 1; i >= 0; i--) if (Math.abs(palms[i][0] - TEL.x) < TEL.w / 2 + 2.5 && Math.abs(palms[i][1] - TEL.z) < TEL.d / 2 + 3 && palms[i][1] > 9) palms.splice(i, 1);
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
@@ -468,6 +465,7 @@ if (wsOwner) {
 }
 // lamps, signal, street sign
 for (const x of [-150, -134, -96, -80, -40, -24, 24, 40, 80, 96, 134, 150]) for (const z of [6.7, -6.7]) {
+  if (x === -96 && z < 0) continue; // the games shop (GAME) is behind this spot
   const g = new THREE.Group(); g.position.set(x, 0, z); city.add(g);
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 8), tm('#495057')); p.position.y = 3.6; g.add(p);
   box(0.12, 0.12, 2, '#495057', 0, 7.1, -Math.sign(z), g); box(0.45, 0.18, 0.7, '#ced4da', 0, 7.0, -Math.sign(z) * 1.9, g);
@@ -1382,35 +1380,28 @@ const fireTrucks = [];
 }
 const stnOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.includes('الإطفاء') || o.n.includes('عمار'));
 
-// اتصالات (محلات ثانية: the entry that starts with «اتصالات»): a phone/telecom shop facing the main street, with a mast on the roof
-const telOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('اتصالات'));
-if (telOwner) {
-  const g = new THREE.Group(); g.position.set(TEL.x, 0, TEL.z); g.rotation.y = Math.PI; city.add(g); // front faces the street (-z)
-  const PUR = '#5f3dc4';
-  box(TEL.w, 4.4, TEL.d, '#f3efe6', 0, 2.2, 0, g);
-  box(TEL.w + 0.4, 0.35, TEL.d + 0.4, '#d9d2c3', 0, 4.55, 0, g);
-  box(TEL.w - 1.2, 2.8, 0.06, '#7fb3d9', 0, 1.55, TEL.d / 2 + 0.03, g);
-  for (const x of [-4.2, 0, 4.2]) box(0.16, 2.8, 0.1, '#2a2d34', x, 1.55, TEL.d / 2 + 0.06, g);
-  box(TEL.w, 0.5, 0.1, PUR, 0, 3.2, TEL.d / 2 + 0.06, g);
-  const aw = new THREE.Mesh(new THREE.BoxGeometry(TEL.w + 0.4, 0.06, 1.7), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#fff' : PUR; c.fillRect(i * 32, 0, 32, 64); } })}));
-  aw.position.set(0, 3.55, TEL.d / 2 + 0.8); aw.rotation.x = 0.42; g.add(aw);
-  const t = telOwner.n;
-  box(11.2, 2.9, 0.16, '#ffffff', 0, 5.9, TEL.d / 2 - 0.4, g);
-  plane(11, 2.7, new THREE.MeshBasicMaterial({map: textBoard(1024, 252, PUR, [
-    {text: '📶 ' + t, y: 104, color: '#fff', font: `900 ${t.length > 12 ? 92 : 112}px ${FONT}`},
-    {text: telOwner.h, y: 206, color: '#ffe066', font: `700 52px Arial, sans-serif`, dir: 'ltr'},
-  ])}), 0, 5.9, TEL.d / 2 - 0.3, g, 0);
-  // phones and SIM posters behind the glass, a counter
-  box(6, 1, 1, '#495057', 0, 0.5, 1.6, g);
-  for (let k = 0; k < 8; k++) box(0.45, 0.8, 0.06, k % 3 ? '#212529' : '#e9ecef', -5 + k * 1.45, 2.1, -TEL.d / 2 + 0.2, g);
-  // lattice mast with dishes and a red tip light
-  const mast = new THREE.Group(); mast.position.set(4.5, 4.7, -1.5); g.add(mast);
-  for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 9, 6), tm('#ced4da')); p.position.set(x * (1 - 0), 4.5, z); mast.add(p); }
-  for (let y = 1; y < 9; y += 1.5) box(1.1, 0.07, 1.1, '#adb5bd', 0, y, 0, mast);
-  for (const [y, a] of [[7, 0.4], [5.6, -2.2]]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.2, 0.25, 16), tm('#f8f9fa')); d.rotation.set(Math.PI / 2, 0, 0); const h = new THREE.Group(); h.position.set(0, y, 0); h.rotation.y = a; d.position.z = 0.7; h.add(d); mast.add(h); }
-  for (const s of [-1, 1]) box(0.25, 1.4, 0.12, '#e9ecef', s * 0.65, 8.2, 0, mast);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({color: '#ff3b30'})); tip.position.y = 9.2; mast.add(tip);
-  STN_SOLIDS.push({x: TEL.x, z: TEL.z, w: TEL.w, d: TEL.d});
+// ألعاب (محلات ثانية: the entry that starts with «ألعاب»): a games shop on the ground floor of a house on the main street
+// (building at x -94, its north face at z -9 looks at the street): glass front, neon sign, consoles and controllers inside
+const GAME = {x: -94, z: -9, w: 14};
+const gameOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('ألعاب'));
+if (gameOwner) {
+  const g = new THREE.Group(); g.position.set(GAME.x, 0, GAME.z); city.add(g); // local +z = towards the street
+  const NEON = '#7b2ff7', CY = '#15aabf';
+  box(GAME.w + 0.4, 3.1, 0.12, '#1b1b2f', 0, 1.55, 0.06, g);
+  box(GAME.w - 1, 2.6, 0.05, '#3b5bdb', 0, 1.45, 0.14, g);
+  for (const x of [-4.5, 0, 4.5]) box(0.16, 2.6, 0.08, '#111', x, 1.45, 0.18, g);
+  box(GAME.w + 0.4, 0.12, 0.14, CY, 0, 3.1, 0.18, g); // neon strip
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(GAME.w + 0.4, 0.06, 1.6), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#111' : NEON; c.fillRect(i * 32, 0, 32, 64); } })}));
+  aw.position.set(0, 3.0, 0.85); aw.rotation.x = 0.42; g.add(aw);
+  // posters / consoles behind the glass
+  for (let k = 0; k < 6; k++) box(1.2, 1.5, 0.04, ['#e03131', '#2f9e44', '#f59f00', '#1c7ed6', '#ae3ec9', '#f8f9fa'][k], -5.2 + k * 2.08, 1.8, 0.12, g);
+  for (let k = 0; k < 5; k++) { const pad = new THREE.Group(); pad.position.set(-4 + k * 2, 0.55, 0.12); g.add(pad); box(0.55, 0.12, 0.05, '#212529', 0, 0, 0.03, pad); for (const s2 of [-1, 1]) box(0.16, 0.22, 0.05, '#212529', s2 * 0.26, -0.06, 0.03, pad); }
+  const t = gameOwner.n;
+  box(10.6, 2.0, 0.14, '#111', 0, 4.3, 0.12, g);
+  plane(10.4, 1.85, new THREE.MeshBasicMaterial({map: textBoard(1024, 182, NEON, [
+    {text: '🎮 ' + t, y: 78, color: '#fff', font: `900 ${t.length > 12 ? 74 : 88}px ${FONT}`},
+    {text: gameOwner.h, y: 154, color: '#66d9e8', font: `700 40px Arial, sans-serif`, dir: 'ltr'},
+  ], CY)}), 0, 4.3, 0.21, g, 0);
 }
 
 // مزرعة أمين للدواجن: a poultry farm on the grass west of the city, at the end of the main street
@@ -1467,7 +1458,7 @@ const shopItems = SHOPS.map((sh) => {
   return {n: owner ? `${sh.word} ${owner.n}` : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
 });
 if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 16, d: 3, f: 1.5}, front: 24, up: 13});
-if (telOwner) shopItems.push({n: telOwner.n, h: telOwner.h, owner: telOwner, kind: 'محل', icon: '📶', x: TEL.x, b: {x: TEL.x, z: TEL.z, w: TEL.w, d: TEL.d, f: 1.6}, front: -26, up: 9, ty: 4});
+if (gameOwner) shopItems.push({n: gameOwner.n, h: gameOwner.h, owner: gameOwner, kind: 'محل', icon: '🎮', x: GAME.x, b: {x: GAME.x, z: GAME.z - 0.6, w: 16, d: 3, f: 1}, front: 15.5, up: 5.5, ty: 3, noRing: true});
 if (farmOwner) shopItems.push({n: farmOwner.n, h: farmOwner.h, owner: farmOwner, kind: 'محل', icon: '🐔', x: FARM.x, b: {x: FARM.x, z: FARM.z, w: 46, d: 40, f: 1}, front: -62, up: 34, ty: 1});
 const landmarks = [
   {n: 'دوّار العلم', h: '', kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت في نص المدينة', b: {x: 0, z: 0, w: 12, d: 12, f: 1}, front: 30, up: 10, ringDz: 0, ty: 7},
