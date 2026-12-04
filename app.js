@@ -389,13 +389,17 @@ const palmHomes = data.palms.map((p, i) => {
   return {...p, b: {x, z, w: 6, d: 6, f: 2.2}, kind: 'نخلة'};
 });
 // shops: glass, awnings, signs (word + follower names if any)
+// followers who own a shop inside سوق الفهم (Day 10 video): index = market shop (0 بقالة, 5 مطعم, 7 قيمنق)
+const MK_OWN = {0: (data.shops['بقالات'] ?? [])[0], 5: (data.shops['مطاعم'] ?? [])[0], 7: (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('قيمنق'))};
+const MK_USED = new Set(Object.values(MK_OWN).filter(Boolean));
+const mkTitle = (i, word) => { const o = MK_OWN[i]; if (!o) return word; return i === 0 && !o.n.startsWith('بقالة') ? `بقالة ${o.n}` : o.n; };
 SHOPS.forEach((sh) => {
   const g = new THREE.Group(); g.position.set(sh.x, 0, -8); city.add(g);
   box(15.6, 3.1, 0.1, '#2a2d34', 0, 1.55, 0.06, g); box(15, 2.7, 0.05, '#7fb3d9', 0, 1.5, 0.13, g);
   for (const x of [-5, 0, 5]) box(0.14, 2.7, 0.06, '#2a2d34', x, 1.5, 0.17, g);
   const aw = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.06, 1.9), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#fff' : sh.bg; c.fillRect(i * 32, 0, 32, 64); } })}));
   aw.position.set(0, 3.3, 0.9); aw.rotation.x = 0.42; g.add(aw);
-  const owners = data.shops[sh.key] ?? [];
+  const owners = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o));
   const title = owners.length ? `${sh.word} ${owners[0].n}` : sh.word;
   box(9.4, 2.5, 0.16, '#ffffff', 0, 4.75, 0.25, g);
   plane(9.2, 2.3, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, sh.bg, [{text: title, y: 132, color: '#fff', font: `900 ${title.length > 10 ? 110 : 150}px ${FONT}`}])}), 0, 4.75, 0.34, g, 0);
@@ -952,7 +956,9 @@ const mkWalkers = [];
     const aw = new THREE.Mesh(new THREE.BoxGeometry(8, 0.06, 1.8), toon({map: canvasTex(256, 64, (c) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#fff' : d.bg; c.fillRect(k * 32, 0, 32, 64); } })}));
     aw.position.set(0, 3.25, 0.85); aw.rotation.x = 0.42; aw.castShadow = true; g.add(aw);
     box(7.2, 1.95, 0.14, '#ffffff', 0, 4.75, 0.25, g);
-    plane(7, 1.75, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, d.bg, [{text: d.word, y: 132, color: '#fff', font: `900 150px ${FONT}`}])}), 0, 4.75, 0.33, g, 0);
+    { const o = MK_OWN[i], tt = mkTitle(i, d.word);
+      const L = o ? [{text: tt, y: 100, color: '#fff', font: `900 ${tt.length > 14 ? 78 : tt.length > 9 ? 100 : 120}px ${FONT}`}, {text: o.h, y: 206, color: '#ffe066', font: `700 50px Arial`, dir: 'ltr'}] : [{text: d.word, y: 132, color: '#fff', font: `900 150px ${FONT}`}];
+      plane(7, 1.75, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, d.bg, L)}), 0, 4.75, 0.33, g, 0); }
     // interior: counter, back shelves with goods
     box(5, 1, 1, '#a0784f', 0, 0.5, -5, g);
     const lamp = new THREE.PointLight('#fff1d6', 14, 11, 1.6); lamp.position.set(0, 3.3, -4.5); lamp.visible = false; shopLamps.push(lamp); g.add(lamp);
@@ -1315,11 +1321,68 @@ const pick = (r) => {
   }
   if (r.kind !== 'فاضي') history.replaceState(null, '', `?بيت=${encodeURIComponent(r.n + (r.h ? ' ' + r.h : ''))}`);
 };
+// ---------- مركز الدفاع المدني (Day 10): across the main street from the market, same place as the episode ----------
+// garage x 70..94, z 14..26 (doors face the street), hose-drying tower at (99, 21), two fire engines on the apron,
+// an emergency-exit sign under the market arch and an assembly point by the market's west corner.
+const STN = {x0: 70, x1: 94, z0: 14, z1: 26, h: 6.5, tower: [99, 21]};
+const STN_SOLIDS = [{x: 82, z: 20, w: 24, d: 12}, {x: 99, z: 21, w: 4.4, d: 4.4}, {x: 78.5, z: 10.4, w: 9, d: 2.6}, {x: 90.5, z: 10.4, w: 9, d: 2.6}];
+const fireTrucks = [];
+{
+  const S = new THREE.Group(); city.add(S);
+  const cx = (STN.x0 + STN.x1) / 2, cz = (STN.z0 + STN.z1) / 2, w = STN.x1 - STN.x0, d = STN.z1 - STN.z0;
+  plane(w + 12, 10, tm('#c9c9c4'), cx + 3, 0.05, 9, S);
+  box(w, STN.h, d, '#f1e8d4', cx, STN.h / 2, cz, S);
+  box(w + 0.6, 0.4, d + 0.6, '#d9480f', cx, STN.h + 0.2, cz, S);
+  box(w, 0.5, 0.06, '#e03131', cx, 5.4, STN.z0 - 0.02, S);
+  const doorMat = toon({map: canvasTex(128, 128, (g) => { g.fillStyle = '#c92a2a'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#a61e1e'; for (let y = 0; y < 128; y += 14) g.fillRect(0, y, 128, 3); g.fillStyle = '#f8f9fa'; g.fillRect(0, 56, 128, 10); })});
+  for (const x of [74, 82, 90]) { const m = new THREE.Mesh(new THREE.BoxGeometry(6, 4.6, 0.06), doorMat); m.position.set(x, 2.3, STN.z0 - 0.04); S.add(m); }
+  // name board
+  box(14.6, 3.2, 0.2, '#ffffff', 82, 7.85, STN.z0 - 0.3, S);
+  const sign = plane(14.2, 2.95, new THREE.MeshBasicMaterial({map: canvasTex(1536, 320, (g) => {
+    g.fillStyle = '#1b3a6b'; g.fillRect(0, 0, 1536, 320); g.fillStyle = '#f08c00'; g.fillRect(0, 250, 1536, 70);
+    g.strokeStyle = '#fff'; g.lineWidth = 12; g.strokeRect(14, 14, 1508, 292);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    g.font = `900 150px ${FONT}`; g.fillStyle = '#fff'; g.fillText('مركز الدفاع المدني', 768, 128);
+    g.font = `900 52px ${FONT}`; g.fillStyle = '#1b3a6b'; g.fillText('مدينة شرحوت · ٩٩٨', 768, 287);
+  })}), 82, 7.85, STN.z0 - 0.42, S, 0);
+  sign.rotation.y = Math.PI;
+  // tower: open frame with hoses hanging to dry
+  const T = new THREE.Group(); T.position.set(STN.tower[0], 0, STN.tower[1]); S.add(T);
+  for (const [x, z] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) box(0.45, 17, 0.45, '#c92a2a', x, 8.5, z, T);
+  for (const y of [4, 8, 12, 16.6]) box(4, 0.3, 4, '#e9ecef', 0, y, 0, T);
+  { const roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.6, 4), tm('#d9480f')); roof.position.y = 17.3; roof.rotation.y = Math.PI / 4; roof.castShadow = true; T.add(roof); }
+  [-1.1, -0.4, 0.3, 1.0].forEach((x, i) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 11, 8), tm(i % 2 ? '#f8f9fa' : '#ffe8cc')); h.position.set(x, 16.4 - 5.5, i % 2 ? 0.5 : -0.5); T.add(h); });
+  // fire engines (front = +x)
+  const engine = (x, z) => {
+    const g = new THREE.Group(); g.position.set(x, 0.05, z); S.add(g);
+    box(9, 0.5, 2.4, '#2a2d34', 0, 0.75, 0, g); box(6.2, 1.9, 2.5, '#e03131', -1.2, 1.9, 0, g); box(6.22, 0.22, 2.52, '#f8f9fa', -1.2, 1.55, 0, g);
+    box(2.6, 2.1, 2.45, '#e03131', 3.1, 1.75, 0, g);
+    { const ws = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.8, 2.3), new THREE.MeshBasicMaterial({color: '#cfe8ff'})); ws.position.set(3.6, 2.25, 0); g.add(ws); }
+    const lights = [0.6, -0.6].map((zz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.25, 0.9), new THREE.MeshBasicMaterial({color: '#7a1f1f'})); m.position.set(3.1, 2.95, zz); g.add(m); return m; });
+    { const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3.4, 16), tm('#ced4da')); tank.rotation.z = Math.PI / 2; tank.position.set(-2.2, 3.35, 0); g.add(tank); }
+    for (const zz of [0.45, -0.45]) box(7.2, 0.14, 0.12, '#dee2e6', -0.2, 3.1, zz, g);
+    for (let i = 0; i < 12; i++) box(0.06, 0.08, 0.9, '#dee2e6', -3.4 + i * 0.6, 3.1, 0, g);
+    for (const px of [-3, -1.6, 3]) for (const pz of [1.15, -1.15]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12), tm('#1d1f24')); wh.rotation.x = Math.PI / 2; wh.position.set(px, 0.5, pz); g.add(wh); }
+    fireTrucks.push(lights);
+  };
+  engine(78.5, 10.4); engine(90.5, 10.4);
+  // emergency exit under the market arch
+  box(4.2, 1.35, 0.14, '#ffffff', 84, 6.75, -10.45, S);
+  plane(4, 1.25, new THREE.MeshBasicMaterial({map: textBoard(512, 160, '#2b8a3e', [{text: 'مخرج طوارئ ⬅', y: 84, color: '#fff', font: `900 66px ${FONT}`}])}), 84, 6.75, -10.37, S, 0);
+  // assembly point
+  { const A = new THREE.Group(); A.position.set(66, 0, -9.2); S.add(A);
+    plane(7, 6, new THREE.MeshBasicMaterial({color: '#40c057', transparent: true, opacity: 0.55}), 0, 0.07, -3.6, A);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.2, 8), tm('#adb5bd')); pole.position.y = 1.6; A.add(pole);
+    box(2.6, 2.6, 0.12, '#ffffff', 0, 3.9, 0.05, A);
+    plane(2.45, 2.45, new THREE.MeshBasicMaterial({map: textBoard(512, 512, '#2b8a3e', [{text: '⬇ ⬆', y: 200, color: '#fff', font: `900 150px Arial`, dir: 'ltr'}, {text: 'نقطة تجمّع', y: 420, color: '#fff', font: `900 78px ${FONT}`}])}), 0, 3.9, 0.12, A, 0); }
+}
+const stnOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.includes('الإطفاء') || o.n.includes('عمار'));
+
 // the first street (its name sign) and the shops are searchable and tappable too
 const streets = [{n: streetName, h: '', kind: 'شارع', note: 'أول شارع في مدينة شرحوت', b: {x: 6.5, z: -7.5, w: 3, d: 3, f: 1.15}, front: 13}];
 const shopIcon = {'بقالات': '🛒', 'مغاسل': '🧺', 'مطاعم': '🍽️'};
 const shopItems = SHOPS.map((sh) => {
-  const owner = (data.shops[sh.key] ?? [])[0];
+  const owner = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o))[0];
   return {n: owner ? `${sh.word} ${owner.n}` : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
 });
 if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 16, d: 3, f: 1.5}, front: 24, up: 13});
@@ -1328,8 +1391,9 @@ const landmarks = [
   {n: 'لوحة مدينة شرحوت ترحب بكم', h: '', kind: 'معلم', icon: '🏙️', note: 'أكبر لوحة في المدينة', b: {x: 0, z: -188, w: 64, d: 2, f: 7}, front: 130, up: 4, noRing: true, ty: 18},
 ];
 landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒', note: 'اضغط «ادخل السوق» فوق البوابة وتمشّى 🚶', b: {x: MK.ax, z: -28, w: 24, d: 38, f: 3}, front: 62, up: 38, noRing: true, ty: 1});
-const mktShops = MSHOPS.map((d) => ({n: `${d.word} (${marketName.n})`, h: '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
+const mktShops = MSHOPS.map((d, i) => ({n: MK_OWN[i] ? `${mkTitle(i, d.word)} (${marketName.n})` : `${d.word} (${marketName.n})`, h: MK_OWN[i]?.h ?? '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
+landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
 landmarks.push(SHAR.item);
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
@@ -1422,6 +1486,7 @@ const cityStand = (x, z) => {
   if (Math.abs(x) > 166 || Math.abs(z) > 166) return false;
   if (inMarket(x, z)) return marketStand(x, z);
   if (Math.hypot(x, z) < RB + 0.4) return false;
+  if (STN_SOLIDS.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.4)) return false;
   return !blds.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.4);
 };
 const enterWalk = (x, z, yaw, mode = 'market') => {
