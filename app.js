@@ -20,7 +20,7 @@ const SHOPS = [
 const LOT = {x0: 8, x1: 48, z0: 8, z1: 48};
 const STALLS = [];
 for (const z of [14.5, 26.5, 34, 45]) for (let x = 11; x <= 45; x += 3.1) STALLS.push([x, z]);
-const DHAHAB = [-12, 22];
+const DHAHAB = [-12, 22], FAHAD = [-12, 32]; // named palms of followers
 const CAR_COLORS = ['#d9d9d9', '#f4f4f4', '#2f6fd6', '#c8372d', '#2e9a5a', '#e0b23a', '#3a3f4b', '#9aa3ad', '#f39a2b'];
 const WALLS = ['#f1e8d4', '#eadbbb', '#f6f2ea', '#efd2ad'];
 
@@ -353,6 +353,7 @@ for (let z = -50; z <= -12; z += 9) for (const x of [-7.6, 7.6]) palms.push([x, 
 for (let z = -160; z <= 160; z += 10) if (Math.abs(z) > 10) for (const x of [-63.6, -48.4, 48.4, 63.6]) palms.push([x, z, random('cq' + x + z)]);
 for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) > 9 && Math.abs(x % 56) < 47) palms.push([x, 7.8, random('cr' + x)]);
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
+palms.push([FAHAD[0], FAHAD[1], 1.5]);
 // palms that stood inside a shop building (hidden before, visible now that the shops are open)
 for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => b.open && Math.abs(palms[i][0] - b.x) < b.w / 2 + 0.6 && Math.abs(palms[i][1] - b.z) < b.d / 2 + 0.6)) palms.splice(i, 1);
 // keep the civil-defence apron clear (the engines drive straight out to the main street)
@@ -386,7 +387,7 @@ for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] 
   for (const m of [trunks, fronds, heart, dates]) city.add(m);
 }
 // named palms (plate next to the palm)
-const palmSpots = [DHAHAB];
+const palmSpots = [DHAHAB, FAHAD];
 const palmHomes = data.palms.map((p, i) => {
   const [x, z] = palmSpots[i] ?? [DHAHAB[0] - 6 * i, DHAHAB[1] + 4];
   const g = new THREE.Group(); g.position.set(x + 2.2, 0, z - 1); city.add(g);
