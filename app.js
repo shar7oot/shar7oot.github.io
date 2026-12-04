@@ -351,6 +351,9 @@ for (let z = -50; z <= -12; z += 9) for (const x of [-7.6, 7.6]) palms.push([x, 
 for (let z = -160; z <= 160; z += 10) if (Math.abs(z) > 10) for (const x of [-63.6, -48.4, 48.4, 63.6]) palms.push([x, z, random('cq' + x + z)]);
 for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) > 9 && Math.abs(x % 56) < 47) palms.push([x, 7.8, random('cr' + x)]);
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
+// keep palms out of the telecom shop's lot (north side of the main street, west block)
+const TEL = {x: -30, z: 16, w: 14, d: 7};
+for (let i = palms.length - 1; i >= 0; i--) if (Math.abs(palms[i][0] - TEL.x) < TEL.w / 2 + 2.5 && Math.abs(palms[i][1] - TEL.z) < TEL.d / 2 + 3 && palms[i][1] > 9) palms.splice(i, 1);
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
@@ -389,10 +392,10 @@ const palmHomes = data.palms.map((p, i) => {
   return {...p, b: {x, z, w: 6, d: 6, f: 2.2}, kind: 'نخلة'};
 });
 // shops: glass, awnings, signs (word + follower names if any)
-// followers who own a shop inside سوق الفهم (Day 10 video): index = market shop (0 بقالة, 5 مطعم, 7 قيمنق)
-const MK_OWN = {0: (data.shops['بقالات'] ?? [])[0], 5: (data.shops['مطاعم'] ?? [])[0], 7: (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('قيمنق'))};
+// followers who own a shop inside سوق الفهم: index = market shop (5 مطعم = تسالي محمد)
+const MK_OWN = {5: (data.shops['مطاعم'] ?? [])[0]};
 const MK_USED = new Set(Object.values(MK_OWN).filter(Boolean));
-const mkTitle = (i, word) => { const o = MK_OWN[i]; if (!o) return word; return i === 0 && !o.n.startsWith('بقالة') ? `بقالة ${o.n}` : o.n; };
+const mkTitle = (i, word) => MK_OWN[i]?.n ?? word;
 SHOPS.forEach((sh) => {
   const g = new THREE.Group(); g.position.set(sh.x, 0, -8); city.add(g);
   box(15.6, 3.1, 0.1, '#2a2d34', 0, 1.55, 0.06, g); box(15, 2.7, 0.05, '#7fb3d9', 0, 1.5, 0.13, g);
@@ -512,6 +515,7 @@ const natureFx = {mist: [], ripples: []};
     const m = Math.max(Math.abs(x), Math.abs(z));
     if (m < EDGE || m > OUT) continue;
     if (Math.abs(x) < 40 && z < -176 && z > -200) continue; // clearing around the welcome sign posts
+    if (x < -164 && x > -246 && z > -8 && z < 62) continue; // clearing for مزرعة أمين للدواجن (FARM, west of the main street's end)
     if (Math.abs(x) < 34 && z < -330) continue;             // the lake / waterfall
     const s = 0.8 + random('fs' + n) * 0.9;
     (random('ft' + n) < 0.6 ? pines : rounds).push([x, z, s, random('fc' + n)]);
@@ -1378,6 +1382,83 @@ const fireTrucks = [];
 }
 const stnOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.includes('الإطفاء') || o.n.includes('عمار'));
 
+// اتصالات (محلات ثانية: the entry that starts with «اتصالات»): a phone/telecom shop facing the main street, with a mast on the roof
+const telOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('اتصالات'));
+if (telOwner) {
+  const g = new THREE.Group(); g.position.set(TEL.x, 0, TEL.z); g.rotation.y = Math.PI; city.add(g); // front faces the street (-z)
+  const PUR = '#5f3dc4';
+  box(TEL.w, 4.4, TEL.d, '#f3efe6', 0, 2.2, 0, g);
+  box(TEL.w + 0.4, 0.35, TEL.d + 0.4, '#d9d2c3', 0, 4.55, 0, g);
+  box(TEL.w - 1.2, 2.8, 0.06, '#7fb3d9', 0, 1.55, TEL.d / 2 + 0.03, g);
+  for (const x of [-4.2, 0, 4.2]) box(0.16, 2.8, 0.1, '#2a2d34', x, 1.55, TEL.d / 2 + 0.06, g);
+  box(TEL.w, 0.5, 0.1, PUR, 0, 3.2, TEL.d / 2 + 0.06, g);
+  const aw = new THREE.Mesh(new THREE.BoxGeometry(TEL.w + 0.4, 0.06, 1.7), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#fff' : PUR; c.fillRect(i * 32, 0, 32, 64); } })}));
+  aw.position.set(0, 3.55, TEL.d / 2 + 0.8); aw.rotation.x = 0.42; g.add(aw);
+  const t = telOwner.n;
+  box(11.2, 2.9, 0.16, '#ffffff', 0, 5.9, TEL.d / 2 - 0.4, g);
+  plane(11, 2.7, new THREE.MeshBasicMaterial({map: textBoard(1024, 252, PUR, [
+    {text: '📶 ' + t, y: 104, color: '#fff', font: `900 ${t.length > 12 ? 92 : 112}px ${FONT}`},
+    {text: telOwner.h, y: 206, color: '#ffe066', font: `700 52px Arial, sans-serif`, dir: 'ltr'},
+  ])}), 0, 5.9, TEL.d / 2 - 0.3, g, 0);
+  // phones and SIM posters behind the glass, a counter
+  box(6, 1, 1, '#495057', 0, 0.5, 1.6, g);
+  for (let k = 0; k < 8; k++) box(0.45, 0.8, 0.06, k % 3 ? '#212529' : '#e9ecef', -5 + k * 1.45, 2.1, -TEL.d / 2 + 0.2, g);
+  // lattice mast with dishes and a red tip light
+  const mast = new THREE.Group(); mast.position.set(4.5, 4.7, -1.5); g.add(mast);
+  for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 9, 6), tm('#ced4da')); p.position.set(x * (1 - 0), 4.5, z); mast.add(p); }
+  for (let y = 1; y < 9; y += 1.5) box(1.1, 0.07, 1.1, '#adb5bd', 0, y, 0, mast);
+  for (const [y, a] of [[7, 0.4], [5.6, -2.2]]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.2, 0.25, 16), tm('#f8f9fa')); d.rotation.set(Math.PI / 2, 0, 0); const h = new THREE.Group(); h.position.set(0, y, 0); h.rotation.y = a; d.position.z = 0.7; h.add(d); mast.add(h); }
+  for (const s of [-1, 1]) box(0.25, 1.4, 0.12, '#e9ecef', s * 0.65, 8.2, 0, mast);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({color: '#ff3b30'})); tip.position.y = 9.2; mast.add(tip);
+  STN_SOLIDS.push({x: TEL.x, z: TEL.z, w: TEL.w, d: TEL.d});
+}
+
+// مزرعة أمين للدواجن: a poultry farm on the grass west of the city, at the end of the main street
+const farmOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('مزرعة'));
+const FARM = {x: -212, z: 32};
+if (farmOwner) {
+  const g = new THREE.Group(); g.position.set(FARM.x, 0, FARM.z); city.add(g);
+  // dirt track from the end of the main street (local x 44, z -32) to the gate (local x 20, z -20)
+  const dirt = '#c9a46a';
+  box(27, 0.18, 7, dirt, 33, 0.09, -32, g);
+  box(7, 0.18, 12, dirt, 20, 0.09, -26, g);
+  box(46, 0.12, 40, '#d8bf8a', 0, 0.06, 0, g); // the yard
+  // fence
+  const fence = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 3); for (let k = 0; k <= n; k++) box(0.25, 1.6, 0.25, '#8a6a48', x0 + (x1 - x0) * k / n, 0.8, z0 + (z1 - z0) * k / n, g); for (const y of [0.6, 1.3]) { const r = box(L, 0.14, 0.1, '#a07850', (x0 + x1) / 2, y, (z0 + z1) / 2, g); r.rotation.y = -Math.atan2(z1 - z0, x1 - x0); } };
+  fence(-23, -20, 16.4, -20); fence(23, -20, 23, 20); fence(23, 20, -23, 20); fence(-23, 20, -23, -20);
+  for (const s of [-1, 1]) box(0.4, 3.4, 0.4, '#5c3d22', 20 + s * 3.6, 1.7, -20, g);
+  box(7.6, 0.4, 0.4, '#5c3d22', 20, 3.4, -20, g);
+  // two long chicken houses: white walls, window strip, green gable roofs, fans at the end
+  for (const z of [-7, 9]) {
+    const hz = z;
+    box(32, 3, 8, '#f6f4ee', -3, 1.5, hz, g);
+    for (const s of [-1, 1]) box(30, 0.7, 0.06, '#7fb3d9', -3, 2, hz + s * 4.03, g);
+    for (const s of [-1, 1]) { const r = box(33, 0.25, 5, '#2f9e44', -3, 3.9, hz + s * 2.1, g); r.rotation.x = s * 0.42; }
+    box(33, 0.3, 0.3, '#2b8a3e', -3, 4.85, hz, g);
+    box(0.06, 1.8, 6.5, '#495057', 13.03, 1.6, hz, g);
+    for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.08, 18), tm('#868e96')); f.rotation.z = Math.PI / 2; f.position.set(13.07, 1.5, hz + s * 1.6); g.add(f); }
+  }
+  // feed silos
+  for (const [x, z] of [[17, 6], [17, 11]]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 6, 16), tm('#dee2e6')); s.position.set(x, 4, z); s.castShadow = true; g.add(s); const c = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.4, 16), tm('#adb5bd')); c.position.set(x, 7.7, z); g.add(c); const cone = new THREE.Mesh(new THREE.ConeGeometry(1.4, 1.2, 16), tm('#adb5bd')); cone.rotation.x = Math.PI; cone.position.set(x, 0.6, z); g.add(cone); for (const a of [0, 1.6, 3.2, 4.8]) box(0.15, 1.2, 0.15, '#868e96', x + Math.cos(a) * 1.1, 0.6, z + Math.sin(a) * 1.1, g); }
+  // chickens in the yard (white hens with red combs, a few brown)
+  const hens = [];
+  for (let k = 0; k < 46; k++) { const x = -20 + random('hx' + k) * 34, z = random('hz' + k) < 0.5 ? -17 + random('hz2' + k) * 5 : 15 + random('hz3' + k) * 3.5; hens.push([x, z, random('hr' + k) * 6.3, random('hc' + k) < 0.2]); }
+  const body = instanced(new THREE.SphereGeometry(0.32, 10, 8), tm('#fbfbf8'), hens.length), comb = instanced(new THREE.BoxGeometry(0.06, 0.14, 0.16), tm('#e03131'), hens.length), beak = instanced(new THREE.ConeGeometry(0.06, 0.16, 6), tm('#f59f00'), hens.length), brown = instanced(new THREE.SphereGeometry(0.33, 10, 8), tm('#a0522d'), hens.length);
+  let nb = 0, nw = 0;
+  hens.forEach(([x, z, r, br], k) => { const fx = Math.sin(r), fz = Math.cos(r); if (br) setI(brown, nb++, [x, 0.38, z], r, [1, 0.9, 1.25]); else setI(body, nw++, [x, 0.38, z], r, [1, 0.9, 1.25]); setI(comb, k, [x + fx * 0.3, 0.8, z + fz * 0.3], r); setI(beak, k, [x + fx * 0.48, 0.64, z + fz * 0.48], r, [1, 1, 1], Math.PI / 2); });
+  body.count = nw; brown.count = nb;
+  for (const m of [body, comb, beak, brown]) g.add(m);
+  // big sign by the gate, facing the track (south)
+  const sg = new THREE.Group(); sg.position.set(8, 0, -23.5); sg.rotation.y = Math.PI; g.add(sg);
+  for (const x of [-4.6, 4.6]) box(0.35, 6.5, 0.35, '#495057', x, 3.25, 0, sg);
+  box(10.4, 3.4, 0.25, '#ffffff', 0, 5, 0, sg);
+  const ft = farmOwner.n;
+  plane(10.2, 3.2, new THREE.MeshBasicMaterial({map: textBoard(1024, 320, '#2f9e44', [
+    {text: '🐔 ' + ft, y: 140, color: '#fff', font: `900 ${ft.length > 14 ? 92 : 112}px ${FONT}`},
+    {text: farmOwner.h, y: 262, color: '#ffe066', font: `700 54px Arial, sans-serif`, dir: 'ltr'},
+  ], '#2b8a3e')}), 0, 5, 0.14, sg, 0);
+}
+
 // the first street (its name sign) and the shops are searchable and tappable too
 const streets = [{n: streetName, h: '', kind: 'شارع', note: 'أول شارع في مدينة شرحوت', b: {x: 6.5, z: -7.5, w: 3, d: 3, f: 1.15}, front: 13}];
 const shopIcon = {'بقالات': '🛒', 'مغاسل': '🧺', 'مطاعم': '🍽️'};
@@ -1386,6 +1467,8 @@ const shopItems = SHOPS.map((sh) => {
   return {n: owner ? `${sh.word} ${owner.n}` : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
 });
 if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 16, d: 3, f: 1.5}, front: 24, up: 13});
+if (telOwner) shopItems.push({n: telOwner.n, h: telOwner.h, owner: telOwner, kind: 'محل', icon: '📶', x: TEL.x, b: {x: TEL.x, z: TEL.z, w: TEL.w, d: TEL.d, f: 1.6}, front: -26, up: 9, ty: 4});
+if (farmOwner) shopItems.push({n: farmOwner.n, h: farmOwner.h, owner: farmOwner, kind: 'محل', icon: '🐔', x: FARM.x, b: {x: FARM.x, z: FARM.z, w: 46, d: 40, f: 1}, front: -62, up: 34, ty: 1});
 const landmarks = [
   {n: 'دوّار العلم', h: '', kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت في نص المدينة', b: {x: 0, z: 0, w: 12, d: 12, f: 1}, front: 30, up: 10, ringDz: 0, ty: 7},
   {n: 'لوحة مدينة شرحوت ترحب بكم', h: '', kind: 'معلم', icon: '🏙️', note: 'أكبر لوحة في المدينة', b: {x: 0, z: -188, w: 64, d: 2, f: 7}, front: 130, up: 4, noRing: true, ty: 18},
