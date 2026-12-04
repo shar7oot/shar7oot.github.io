@@ -388,11 +388,13 @@ for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] 
 }
 // named palms (plate next to the palm)
 const palmSpots = [DHAHAB, FAHAD];
+const fitFont = (text, max, maxW) => { const c = document.createElement('canvas').getContext('2d'); let sz = max; for (; sz > 30; sz -= 4) { c.font = `900 ${sz}px ${FONT}`; if (c.measureText(text).width * 1.08 <= maxW) break; } return sz; };
 const palmHomes = data.palms.map((p, i) => {
   const [x, z] = palmSpots[i] ?? [DHAHAB[0] - 6 * i, DHAHAB[1] + 4];
   const g = new THREE.Group(); g.position.set(x + 2.2, 0, z - 1); city.add(g);
   box(0.15, 2, 0.15, '#6b4a2a', 0, 1, 0, g);
-  plane(2.6, 1.02, new THREE.MeshBasicMaterial({map: textBoard(512, 200, '#2f9e44', [{text: `نخلة ${p.n}`, y: 104, color: '#fff', font: `900 84px ${FONT}`}])}), 0, 2.2, 0.09, g, 0);
+  const fs = fitFont(p.n, 84, 430); // the name shrinks until it fits the plate
+  plane(2.6, 1.3, new THREE.MeshBasicMaterial({map: textBoard(512, 256, '#2f9e44', [{text: '🌴 نخلة', y: 72, color: '#ffe066', font: `900 54px ${FONT}`}, {text: p.n, y: 166, color: '#fff', font: `900 ${fs}px ${FONT}`}])}), 0, 2.35, 0.09, g, 0);
   return {...p, b: {x, z, w: 6, d: 6, f: 2.2}, kind: 'نخلة'};
 });
 // shops: glass, awnings, signs (word + follower names if any)
