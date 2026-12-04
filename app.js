@@ -1972,7 +1972,7 @@ if (gameOwner) {
 // track from the main street, the yard, and broiler house ١ (عنبر ١) inside, full of chickens at feeder and drinker lines.
 const farmOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('مزرعة'));
 const FARM = {x: -212, z: 32};
-let farmTick = null;
+let farmTick = null, broilers = null;
 // walking rules (local farm coords: x = wx - FARM.x, z = wz - FARM.z)
 const FARM_SOLIDS = [ // [x, z, w, d]
   [-3, 9, 32.4, 8.4],                                  // house ٢ (closed)
@@ -1994,6 +1994,43 @@ if (farmOwner) {
   const LM = (c, e = 0.3) => new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: e});
   const mb = (w, h, d, mat, x, y, z, p = g) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); p.add(m); return m; };
   const cyl = (rt, rb, h, mat, x, y, z, seg = 12, p = g) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; };
+  // ---- chickens built from parts (one merged, vertex-coloured mesh for the body and one for the head, so heads can peck)
+  const T = (x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+  const merge = (parts) => { const pos = [], nor = [], col = [], c = new THREE.Color();
+    for (const [geo, color, m] of parts) { const g2 = geo.toNonIndexed().applyMatrix4(m), pa = g2.attributes.position.array, na = g2.attributes.normal.array; c.set(color); for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); nor.push(na[i]); } for (let i = 0; i < pa.length / 3; i++) col.push(c.r, c.g, c.b); }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out; };
+  const GS = new THREE.SphereGeometry(1, 10, 8), GC = new THREE.ConeGeometry(1, 1, 7), GY = new THREE.CylinderGeometry(1, 1, 1, 6), GB = new THREE.BoxGeometry(1, 1, 1);
+  const NECK = [0, 0.4, 0.14]; // where the head pivots, in body space
+  const BREED = {
+    broiler: {main: '#fbfbf8', breast: '#fffdf6', wing: '#eeeee8', tail: '#f1f1ec', leg: '#f4c542', beak: '#f0b44a', comb: '#e03131', combN: 3, combH: 0.6, fat: 1.18, tails: [[-1.25, 0.11]]},
+    white: {main: '#f8f9fa', breast: '#ffffff', wing: '#e9ecef', tail: '#e9ecef', leg: '#f4c542', beak: '#f0b44a', comb: '#e03131', combN: 4, combH: 1.0, fat: 1, tails: [[-0.75, 0.2]]},
+    brown: {main: '#9c4a1f', breast: '#b5652d', wing: '#7a3814', tail: '#5a2a0e', leg: '#e9b949', beak: '#e0a04a', comb: '#e03131', combN: 4, combH: 1.0, fat: 1, tails: [[-0.75, 0.2]]},
+    rooster: {main: '#b0441c', breast: '#2b1a10', wing: '#7a2e10', tail: '#1f4d3a', leg: '#e9b949', beak: '#e0a04a', comb: '#d61f1f', combN: 5, combH: 1.7, fat: 1, tails: [[-0.35, 0.34], [-0.75, 0.32], [-1.15, 0.28]], hackle: '#e8932f'},
+  };
+  const chickenGeo = (b) => {
+    const f = b.fat, body = [
+      [GS, b.main, T(0, 0.27, -0.01, 0.17 * f, 0.15 * f, 0.22, -0.12)],
+      [GS, b.breast, T(0, 0.25, 0.1, 0.13 * f, 0.13 * f, 0.12)],
+      [GS, b.hackle ?? b.main, T(0, 0.35, 0.12, 0.08, 0.11, 0.08, 0.35)], // neck
+      ...[-1, 1].map((s) => [GS, b.wing, T(s * 0.145 * f, 0.28, -0.02, 0.045, 0.11, 0.17, -0.1)]),
+      ...[-1, 1].flatMap((s) => [[GY, b.leg, T(s * 0.05, 0.075, 0.02, 0.013, 0.15, 0.013)], [GB, b.leg, T(s * 0.05, 0.006, 0.05, 0.05, 0.012, 0.08)], [GB, b.leg, T(s * 0.05, 0.006, 0.0, 0.012, 0.012, 0.05)]]),
+      ...b.tails.map(([rx, h], i) => [GC, b.tail, T(0, 0.34 + h * 0.2, -0.17 - h * 0.25, 0.075 - i * 0.012, h, 0.035, rx)]),
+    ];
+    const head = [
+      [GS, b.main, T(0, 0.04, 0.03, 0.058, 0.065, 0.07)],
+      [GC, b.beak, T(0, 0.032, 0.11, 0.018, 0.05, 0.016, Math.PI / 2)],
+      ...Array.from({length: b.combN}, (_, i) => [GS, b.comb, T(0, 0.09 + (i % 2) * 0.012 * b.combH, -0.02 + i * (0.09 / b.combN), 0.011, 0.028 * b.combH, 0.016)]),
+      ...[-1, 1].map((s) => [GS, b.comb, T(s * 0.012, -0.012, 0.085, 0.012, 0.026 * b.combH, 0.012)]), // wattles
+      ...[-1, 1].map((s) => [GS, '#111111', T(s * 0.05, 0.05, 0.06, 0.011, 0.011, 0.011)]),
+      ...[-1, 1].map((s) => [GS, '#f8f0e0', T(s * 0.052, 0.035, 0.035, 0.008, 0.012, 0.01)]), // ear lobes
+    ];
+    return {body: merge(body), head: merge(head)};
+  };
+  const flockMesh = (breed, n, mat) => { const geo = chickenGeo(BREED[breed]); const b = instanced(geo.body, mat, n), h = instanced(geo.head, mat, n); b.castShadow = h.castShadow = n < 200; g.add(b, h); return {b, h}; };
+  const placeBird = (fm, i, x, y, z, r, sc, pitch, yaw = 0, bob = 0) => {
+    setI(fm.b, i, [x, y + bob, z], r, [sc, sc, sc]);
+    setI(fm.h, i, [x + Math.sin(r) * NECK[2] * sc, y + bob + NECK[1] * sc, z + Math.cos(r) * NECK[2] * sc], r + yaw, [sc, sc, sc], pitch);
+  };
   // dirt track from the end of the main street (local x 44, z -32) to the gate, the yard, tyre ruts
   const dirt = '#c9a46a';
   box(27, 0.18, 7, dirt, 33, 0.09, -32, g);
@@ -2045,11 +2082,11 @@ if (farmOwner) {
     for (const dz of [-3.0, -1.0, 1.0, 3.0]) { cyl(0.025, 0.025, 31.5, LM('#868e96', 0.2), -3, 0.42, hz + dz).rotation.z = Math.PI / 2; for (let k = 0; k < 62; k++) setI(cups, n++, [-18.3 + k * 0.5, 0.37, hz + dz]); for (let x = -16; x <= 10; x += 6.5) cyl(0.006, 0.006, 2.55, LM('#495057'), x, 1.7, hz + dz, 4); }
     g.add(cups);
     for (let x = -15; x <= 9; x += 6) for (const dz of [-2, 2]) { cyl(0.32, 0.45, 0.22, LM('#adb5bd', 0.2), x, 1.55, hz + dz, 14); cyl(0.3, 0.3, 0.02, new THREE.MeshBasicMaterial({color: '#ff6b35'}), x, 1.43, hz + dz, 14); cyl(0.006, 0.006, 1.3, LM('#495057'), x, 2.3, hz + dz, 4); } // gas brooders
-    // the flock: white broilers on both sides of the walkway (z hz ±0.7 stays clear)
-    const N = 950, chick = instanced(new THREE.SphereGeometry(0.2, 9, 7), LM('#fbfbf8', 0.35), N), cmb = instanced(new THREE.BoxGeometry(0.025, 0.05, 0.07), LM('#e03131', 0.3), N), bk = instanced(new THREE.ConeGeometry(0.035, 0.1, 5), LM('#f59f00', 0.3), N);
-    for (let k = 0; k < N; k++) { const x = -18.5 + random('bx' + k) * 30.8, side = k % 2 ? 1 : -1, dz = side * (0.8 + random('bz' + k) * 3.0), z = hz + dz, r = random('br' + k) * 6.3, fx = Math.sin(r), fz = Math.cos(r), sc = 0.85 + random('bs' + k) * 0.35;
-      setI(chick, k, [x, 0.13 + 0.2 * sc * 0.85, z], r, [sc, sc * 0.85, sc * 1.25]); setI(cmb, k, [x + fx * 0.18 * sc, 0.13 + 0.42 * sc, z + fz * 0.18 * sc], r); setI(bk, k, [x + fx * 0.3 * sc, 0.13 + 0.33 * sc, z + fz * 0.3 * sc], r, [1, 1, 1], Math.PI / 2); }
-    for (const m of [chick, cmb, bk]) { m.castShadow = false; g.add(m); }
+    // the flock: white broilers on both sides of the walkway (z hz ±0.7 stays clear); some eat, some drink, some look round
+    const N = 950, BRO = flockMesh('broiler', N, new THREE.MeshLambertMaterial({vertexColors: true, emissive: '#707070'}));
+    const bro = [];
+    for (let k = 0; k < N; k++) { const side = k % 2 ? 1 : -1; bro.push({x: -18.5 + random('bx' + k) * 30.8, z: hz + side * (0.8 + random('bz' + k) * 3.0), r: random('br' + k) * 6.3, sc: 0.8 + random('bs' + k) * 0.25, ph: random('bp' + k) * 6.3, eat: random('be' + k) < 0.45}); }
+    broilers = {fm: BRO, list: bro};
     const worker = PEOPLE('suit', 'farmw'); worker.g.position.set(-6, 0.13, hz); worker.g.rotation.y = Math.PI / 2; animatePerson(worker, 0, false); g.add(worker.g);
   }
   // feed silos with auger pipes into house ٢
@@ -2071,19 +2108,28 @@ if (farmOwner) {
   { const c = new THREE.Group(); c.position.set(-17.5, 0, -17.2); g.add(c); box(3, 1.6, 2.2, '#a0784f', 0, 1.0, 0, c); const rf = box(3.4, 0.12, 2.8, '#6b4a2a', 0, 1.95, 0, c); rf.rotation.x = 0.2; box(0.6, 0.7, 0.05, '#3b2414', 0, 0.55, 1.12, c); const rp = box(0.5, 0.05, 1.2, '#8a6a48', 0, 0.3, 1.6, c); rp.rotation.x = 0.45; for (let k = 0; k < 4; k++) box(0.35, 0.35, 0.05, '#e9d29b', -1.1 + k * 0.6, 1.1, -1.12, c); }
   for (const [x, z] of [[-8, -15.5], [-2.5, -14], [-12, 16.5], [3, 17]]) { cyl(0.28, 0.32, 0.08, tm('#e03131'), x, 0.16, z, 14); cyl(0.12, 0.2, 0.35, tm('#e03131'), x, 0.36, z, 12); }
   { box(2.4, 0.25, 0.4, '#adb5bd', -5, 0.25, -17.8, g); box(2.4, 0.12, 0.42, '#f4d58d', -5, 0.38, -17.8, g); }
-  const hens = [];
-  for (let k = 0; k < 52; k++) { const south = k < 30, hx = south ? -20 + random('hx' + k) * 19.4 : -20 + random('hx' + k) * 27.4, hzz = south ? -18.3 + random('hz' + k) * 5.1 : 14.9 + random('hz' + k) * 3.4; hens.push({hx, hz: hzz, ph: random('hp' + k) * 6.3, sp: 0.15 + random('hs' + k) * 0.25, rad: 0.4 + random('hr' + k) * 0.8, br: random('hc' + k) < 0.25}); }
-  const body = instanced(new THREE.SphereGeometry(0.32, 10, 8), tm('#fbfbf8'), hens.length), comb = instanced(new THREE.BoxGeometry(0.06, 0.14, 0.16), tm('#e03131'), hens.length), beak = instanced(new THREE.ConeGeometry(0.06, 0.16, 6), tm('#f59f00'), hens.length), brown = instanced(new THREE.SphereGeometry(0.33, 10, 8), tm('#a0522d'), hens.length), tail = instanced(new THREE.ConeGeometry(0.14, 0.3, 6), tm('#e9ecef'), hens.length);
-  const nB = hens.filter((h) => h.br).length; body.count = hens.length - nB; brown.count = nB;
-  for (const m of [body, comb, beak, brown, tail]) g.add(m);
-  farmTick = (t) => { let nb = 0, nw = 0;
-    hens.forEach((h, k) => { const a = h.ph + t * h.sp, x = h.hx + Math.cos(a) * h.rad, z = h.hz + Math.sin(a) * h.rad, r = Math.atan2(-Math.sin(a), Math.cos(a)) * (h.sp > 0 ? 1 : -1), fx = Math.sin(r), fz = Math.cos(r);
-      const peck = Math.max(0, Math.sin(t * 3 + k * 1.7)) ** 6 * 0.18, pitch = peck * 2;
-      if (h.br) setI(brown, nb++, [x, 0.38, z], r, [1, 0.9, 1.25]); else setI(body, nw++, [x, 0.38, z], r, [1, 0.9, 1.25]);
-      setI(comb, k, [x + fx * 0.3, 0.8 - peck, z + fz * 0.3], r); setI(beak, k, [x + fx * (0.48 + peck * 0.4), 0.64 - peck * 1.2, z + fz * (0.48 + peck * 0.4)], r, [1, 1, 1], Math.PI / 2 + pitch);
-      setI(tail, k, [x - fx * 0.36, 0.62, z - fz * 0.36], r, [1, 1, 1], -0.7); });
-    for (const m of [body, comb, beak, brown, tail]) m.instanceMatrix.needsUpdate = true;
+  // the yard flock: brown and white laying hens and three roosters wandering the runs, pecking at the ground
+  const yard = [];
+  for (let k = 0; k < 55; k++) { const south = k < 32, kind = k >= 52 ? 'rooster' : random('hc' + k) < 0.55 ? 'brown' : 'white';
+    yard.push({kind, hx: south ? -20 + random('hx' + k) * 19.4 : -20 + random('hx' + k) * 27.4, hz: south ? -18.3 + random('hz' + k) * 5.1 : 14.9 + random('hz' + k) * 3.4, ph: random('hp' + k) * 6.3, sp: (0.12 + random('hs' + k) * 0.22) * (random('hd' + k) < 0.5 ? -1 : 1), rad: 0.4 + random('hr' + k) * 0.9, a: random('hp' + k) * 6.3, sc: kind === 'rooster' ? 1.35 : 1.05 + random('hk' + k) * 0.15}); }
+  const yardMat = toon({vertexColors: true}), YM = {};
+  for (const kind of ['brown', 'white', 'rooster']) { const n = yard.filter((h) => h.kind === kind).length; YM[kind] = flockMesh(kind, n, yardMat); }
+  const FC = new THREE.Vector3(FARM.x, 0, FARM.z);
+  let lastT = 0;
+  farmTick = (t) => { const dt = Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
     fanBlades.forEach((f, i) => { f.rotation.x = t * 9 + i; });
+    if (t !== 0 && camera.position.distanceTo(FC) > 140) return; // nobody is looking: skip the chickens
+    const idx = {brown: 0, white: 0, rooster: 0};
+    yard.forEach((h, k) => { const pause = Math.sin(t * 0.5 + h.ph * 3) > 0.3; // stop now and then to peck
+      if (!pause) h.a += h.sp * dt;
+      const x = h.hx + Math.cos(h.a) * h.rad, z = h.hz + Math.sin(h.a) * h.rad, r = Math.atan2(-Math.sin(h.a), Math.cos(h.a)) + (h.sp < 0 ? Math.PI : 0);
+      const peck = pause ? Math.max(0, Math.sin(t * 5 + k)) ** 3 * 1.1 : Math.max(0, Math.sin(t * 2 + k * 1.3)) ** 8 * 0.5;
+      const bob = pause ? 0 : Math.abs(Math.sin(t * 9 + k)) * 0.015, yaw = pause ? 0 : Math.sin(t * 1.7 + k) * 0.35;
+      placeBird(YM[h.kind], idx[h.kind]++, x, 0.12, z, r, h.sc, peck - 0.1, yaw, bob); });
+    for (const kind in YM) { YM[kind].b.instanceMatrix.needsUpdate = true; YM[kind].h.instanceMatrix.needsUpdate = true; }
+    if (broilers) { const {fm, list} = broilers, near = camera.position.distanceTo(FC) < 45 || t === 0;
+      if (near) { list.forEach((c, k) => { const peck = c.eat ? 0.7 + Math.max(0, Math.sin(t * 4 + c.ph)) ** 2 * 0.5 : Math.sin(t * 0.7 + c.ph) * 0.15 - 0.15; placeBird(fm, k, c.x, 0.13, c.z, c.r, c.sc, peck, Math.sin(t * 0.9 + c.ph) * 0.4); });
+        fm.b.instanceMatrix.needsUpdate = true; fm.h.instanceMatrix.needsUpdate = true; } }
   };
   farmTick(0);
   // a few palms and a sidr tree inside the fence
