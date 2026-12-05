@@ -294,7 +294,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#cfe6f3'); scene.fog = new THREE.Fog('#cfe6f3', 300, 900);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 2000);
-scene.add(new THREE.HemisphereLight('#fffaf0', '#b9a98c', 1.2));
+const hemi = new THREE.HemisphereLight('#fffaf0', '#b9a98c', 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff4e0', 2.1);
 sun.position.set(-90, 160, 110); sun.castShadow = true;
 sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048); Object.assign(sun.shadow.camera, {left: -200, right: 200, top: 200, bottom: -200, near: 1, far: 500});
@@ -353,7 +353,10 @@ const blds = layout();
 for (const b of blds) if ((b.z === -16 && [-38, -18, 18, 38].includes(b.x)) || (Math.abs(b.x + 94) < 0.6 && Math.abs(b.z + b.d / 2 + 9) < 0.6)) b.open = true;
 const named = [...blds].filter((b) => b.w > 9 && b.d > 7).sort((a, b) => Math.hypot(a.x, a.z + 14) - Math.hypot(b.x, b.z + 14)).slice(0, data.houses.length);
 const geo = buildGeo(blds);
-geo.walls.forEach((g, i) => { const m = new THREE.Mesh(g, toon({map: facadeTex(i)})); m.castShadow = m.receiveShadow = true; city.add(m); });
+// lit windows for the night: only the window panes glow (emissive map), dark by day
+const winGlowTex = (v) => canvasTex(128, 128, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.fillStyle = v === 1 ? '#ffb45c' : '#ffd98a'; g.fillRect(35, 44, 58, 45); g.fillStyle = v === 2 ? '#000' : 'rgba(0,0,0,0)'; g.fillRect(35, 35, 27, 54); g.fillStyle = '#000'; g.fillRect(62, 35, 4, 54); }, true);
+const facadeMats = [];
+geo.walls.forEach((g, i) => { const mat = toon({map: facadeTex(i), emissive: '#ffffff', emissiveMap: winGlowTex(i), emissiveIntensity: 0}); facadeMats.push(mat); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; city.add(m); });
 { const m = new THREE.Mesh(geo.roof, toon({map: roofTex()})); m.castShadow = m.receiveShadow = true; city.add(m); }
 city.add(new THREE.LineSegments(geo.edges, new THREE.LineBasicMaterial({color: INK, transparent: true, opacity: 0.85})));
 const homes = named.map((b, i) => {
@@ -515,11 +518,13 @@ if (wsOwner) {
   for (const x of [-1.9, 0.9]) for (const s of [-1, 1]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.6, 6), tm('#495057')); ch.position.set(x - 0.55, 0.3, s * 0.98); ch.rotation.x = s * 0.6; bed.add(ch); }
 }
 // lamps, signal, street sign
+const LAMPS = [], lampGlow = new THREE.MeshBasicMaterial({color: '#ced4da'}), LAMP_HEAD = new THREE.BoxGeometry(0.4, 0.1, 0.62);
 for (const x of [-150, -134, -96, -80, -40, -24, 24, 40, 80, 96, 134, 150]) for (const z of [6.7, -6.7]) {
   if (x === -96 && z < 0) continue; // the games shop (GAME) is behind this spot
   const g = new THREE.Group(); g.position.set(x, 0, z); city.add(g);
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 8), tm('#495057')); p.position.y = 3.6; g.add(p);
   box(0.12, 0.12, 2, '#495057', 0, 7.1, -Math.sign(z), g); box(0.45, 0.18, 0.7, '#ced4da', 0, 7.0, -Math.sign(z) * 1.9, g);
+  const hd = new THREE.Mesh(LAMP_HEAD, lampGlow); hd.position.set(0, 6.9, -Math.sign(z) * 1.9); g.add(hd); LAMPS.push([x, z - Math.sign(z) * 1.9]);
 }
 const lights = []; // (the centre traffic light was replaced by the roundabout)
 // roundabout in the centre with the city flag (شرحوت's profile picture)
@@ -2386,8 +2391,61 @@ const placeMktTag = () => { // the «ادخل السوق» button floats above t
 // ---------- loop ----------
 const clock = new THREE.Clock();
 const P = new THREE.Vector3();
+// ---------- night mode (🌙 button): the sun sets in two seconds, stars and moon come out, windows, street lamps
+// and their pools of light come on; press again for day. Everything is faked (no extra real lights) so phones keep up.
+{
+  // street lamps along every other street (the main street has its own), on the sidewalks, arms over the road
+  const spots = [];
+  for (const L of SWL) for (const ax of ['x', 'z']) { if (ax === 'x' && L === 0) continue;
+    SW_SEGS.forEach(([a, b], si) => [a + 7, (a + b) / 2, b - 7].forEach((u, k) => { const sd = (k + si) % 2 ? 1 : -1, off = L + sd * (L === 0 ? 8.3 : 7.5);
+      if (ax === 'z' && L === 0 && Math.abs(u) < 9) return;
+      spots.push(ax === 'x' ? {x: u, z: off, ry: sd > 0 ? Math.PI : 0} : {x: off, z: u, ry: -sd * Math.PI / 2}); })); }
+  const pole = instanced(new THREE.CylinderGeometry(0.08, 0.12, 6.4, 7).translate(0, 3.2, 0), tm('#495057'), spots.length);
+  const arm = instanced(new THREE.BoxGeometry(0.1, 0.1, 1.7).translate(0, 6.3, 0.8), tm('#495057'), spots.length);
+  const hd = instanced(LAMP_HEAD.clone().translate(0, 6.2, 1.6), lampGlow, spots.length);
+  spots.forEach((p, i) => { for (const m of [pole, arm, hd]) setI(m, i, [p.x, 0, p.z], p.ry); LAMPS.push([p.x + Math.sin(p.ry) * 1.6, p.z + Math.cos(p.ry) * 1.6]); });
+  arm.castShadow = hd.castShadow = false; city.add(pole, arm, hd);
+}
+const NIGHT = (() => {
+  const pool = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,226,160,0.85)'); r.addColorStop(0.45, 'rgba(255,210,130,0.35)'); r.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+  const poolMat = new THREE.MeshBasicMaterial({map: pool, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false});
+  const pools = instanced(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolMat, LAMPS.length);
+  LAMPS.forEach(([x, z], i) => setI(pools, i, [x, 0.3, z])); pools.castShadow = pools.receiveShadow = false; pools.visible = false; city.add(pools);
+  // stars + moon (no fog, far away)
+  const N = 1400, pos = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const a = random('sa' + i) * Math.PI * 2, e = 0.06 + Math.acos(1 - random('se' + i)) * 0.9, r = 1500; pos.set([Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r], i * 3); }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const starMat = new THREE.PointsMaterial({color: '#ffffff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false});
+  const stars = new THREE.Points(sg, starMat); stars.visible = false; stars.frustumCulled = false; scene.add(stars);
+  const moonMat = new THREE.MeshBasicMaterial({color: '#fff6dc', transparent: true, opacity: 0, fog: false});
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(38, 24, 16), moonMat); moon.position.set(500, 700, -1100); moon.visible = false; scene.add(moon);
+  const C = (c) => new THREE.Color(c);
+  const DAY = {sky: C('#cfe6f3'), hs: C('#fffaf0'), hg: C('#b9a98c'), sun: C('#fff4e0'), lamp: C('#ced4da')};
+  const DUSK = {sky: C('#f2a46b')};
+  const NGT = {sky: C('#0c1633'), hs: C('#7f95c9'), hg: C('#2e2a40'), sun: C('#9fb3ff'), lamp: C('#ffe6a3')};
+  const sky = new THREE.Color();
+  let k = 0, target = 0;
+  const btn = document.getElementById('nightBtn') ?? Object.assign(document.querySelector('.bar').appendChild(document.createElement('button')), {id: 'nightBtn', className: 'nightBtn'});
+  const label = () => { btn.textContent = target ? '☀️' : '🌙'; btn.setAttribute('aria-label', target ? 'نهار' : 'ليل'); };
+  btn.onclick = () => { target = target ? 0 : 1; label(); };
+  label();
+  const apply = () => {
+    // sky goes day → orange dusk → night blue; lights come on in the second half
+    if (k < 0.5) sky.lerpColors(DAY.sky, DUSK.sky, k * 2); else sky.lerpColors(DUSK.sky, NGT.sky, (k - 0.5) * 2);
+    scene.background.copy(sky); scene.fog.color.copy(sky);
+    hemi.intensity = 1.2 - 0.75 * k; hemi.color.lerpColors(DAY.hs, NGT.hs, k); hemi.groundColor.lerpColors(DAY.hg, NGT.hg, k);
+    sun.intensity = 2.1 - 1.65 * k; sun.color.lerpColors(DAY.sun, NGT.sun, k);
+    const on = Math.max(0, (k - 0.45) / 0.55);
+    facadeMats.forEach((m) => { m.emissiveIntensity = on * 0.95; });
+    lampGlow.color.lerpColors(DAY.lamp, NGT.lamp, on);
+    poolMat.opacity = on * 0.9; pools.visible = on > 0;
+    starMat.opacity = on; moonMat.opacity = on; stars.visible = moon.visible = on > 0;
+  };
+  return {tick: (dt) => { if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
+})();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  NIGHT.tick(dt);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / 1.6);
     const e = fly.k < 0.5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2;
