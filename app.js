@@ -2453,6 +2453,47 @@ const NIGHT = (() => {
     spr.position.set(camera.position.x + (dx / hd) * Math.cos(e) * D, camera.position.y + Math.sin(e) * D, camera.position.z + (dz / hd) * Math.cos(e) * D);
   };
   let sunRise = 1, moonRise = 0;
+  // ---- birds: a flock circling the sun above the waterfall (dark silhouettes against it) and a few gliding over the
+  // city. Each bird = body + two wings that flap (instanced, so they cost almost nothing). They scatter and fade at
+  // sunset and come back with the morning sun.
+  const birdGeo = (() => {
+    const wing = new THREE.BufferGeometry(); // left wing, pivot at the body (x 0), span along -x
+    wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.32, -0.7, 0.06, 0.18, 0, 0, -0.3, -0.7, 0.06, 0.18, -1.55, -0.05, -0.28, 0, 0, -0.3, -0.7, 0.06, 0.18, -1.55, -0.05, -0.28, -0.5, 0.03, -0.3], 3));
+    wing.computeVertexNormals();
+    const body = new THREE.SphereGeometry(1, 8, 6).scale(0.16, 0.13, 0.62);
+    const tail = new THREE.ConeGeometry(0.2, 0.45, 4).rotateX(-Math.PI / 2).translate(0, 0, -0.72);
+    return {wing, body, tail};
+  })();
+  const birdMat = new THREE.MeshBasicMaterial({color: '#2b2723', side: THREE.DoubleSide, transparent: true, fog: false});
+  const flock = (n) => { const m = [birdGeo.body, birdGeo.tail, birdGeo.wing, birdGeo.wing].map((g) => { const im = instanced(g, birdMat, n); im.castShadow = im.receiveShadow = false; im.frustumCulled = false; scene.add(im); return im; }); return m; };
+  const SUNB = flock(11), CITYB = flock(7);
+  const sb = Array.from({length: 11}, (_, i) => ({r: 20 + random('br' + i) * 26, w: (0.16 + random('bw' + i) * 0.12) * (i % 4 ? 1 : -1), a: random('ba' + i) * 6.3, h: (random('bh' + i) - 0.5) * 14, f: 7 + random('bf' + i) * 4, ph: random('bp' + i) * 6.3, sc: 2.2 + random('bs' + i) * 0.9}));
+  const cb = Array.from({length: 7}, (_, i) => ({cx: (random('cx' + i) - 0.5) * 160, cz: (random('cz' + i) - 0.5) * 160, r: 25 + random('cr' + i) * 30, w: (0.12 + random('cw' + i) * 0.08) * (i % 2 ? 1 : -1), a: random('ca' + i) * 6.3, y: 42 + random('cy' + i) * 22, f: 6 + random('cf' + i) * 3, ph: random('cp' + i) * 6.3, sc: 3}));
+  const BM = new THREE.Matrix4(), WM = new THREE.Matrix4(), MIR = new THREE.Matrix4().makeScale(-1, 1, 1), dummy = new THREE.Object3D(), tgt = new THREE.Vector3();
+  const setBird = (fl, i, pos, ahead, sc, flap) => {
+    dummy.position.copy(pos); dummy.scale.setScalar(sc); dummy.lookAt(ahead); dummy.updateMatrix(); BM.copy(dummy.matrix);
+    fl[0].setMatrixAt(i, BM); fl[1].setMatrixAt(i, BM);
+    WM.makeRotationZ(flap); fl[2].setMatrixAt(i, WM.premultiply(BM));
+    WM.makeRotationZ(flap).premultiply(MIR); fl[3].setMatrixAt(i, WM.premultiply(BM));
+  };
+  const DIR = new THREE.Vector3(), RT = new THREE.Vector3(), UPV = new THREE.Vector3(), CEN = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  let birdT = 0;
+  const birdsTick = (dt) => {
+    const on = Math.max(0, Math.min(1, 1 - k * 2.2)); // gone by dusk
+    birdMat.opacity = on; [...SUNB, ...CITYB].forEach((m) => { m.visible = on > 0; });
+    if (on <= 0) return;
+    birdT += dt; const t = birdT, spread = 1 + (1 - on) * 2.5;
+    // the sun flock lives in a frame 420 m from the camera, in the sun's direction (so it stays in front of the sun)
+    DIR.copy(sunS.position).sub(camera.position).normalize(); RT.crossVectors(DIR, Y).normalize(); UPV.crossVectors(RT, DIR);
+    CEN.copy(camera.position).addScaledVector(DIR, 420);
+    const orbit = (b, tt, out) => { const a = b.a + tt * b.w, r = b.r * spread; return out.copy(CEN).addScaledVector(RT, Math.cos(a) * r).addScaledVector(UPV, Math.sin(a) * r * 0.42 + b.h + Math.sin(tt * 0.7 + b.ph) * 2).addScaledVector(DIR, Math.sin(a) * r * 0.6); };
+    sb.forEach((b, i) => { orbit(b, t, P); orbit(b, t + 0.15, tgt); const glide = Math.sin(t * 0.5 + b.ph) > 0.4;
+      setBird(SUNB, i, P, tgt, b.sc, glide ? 0.12 : Math.sin(t * b.f + b.ph) * 0.65); });
+    cb.forEach((b, i) => { const at = (tt) => { const a = b.a + tt * b.w, r = b.r * spread; return [b.cx + Math.cos(a) * r, b.y + Math.sin(tt * 0.6 + b.ph) * 3, b.cz + Math.sin(a) * r]; };
+      P.set(...at(t)); tgt.set(...at(t + 0.15)); const glide = Math.sin(t * 0.4 + b.ph) > 0.2;
+      setBird(CITYB, i, P, tgt, b.sc, glide ? 0.1 : Math.sin(t * b.f + b.ph) * 0.6); });
+    [...SUNB, ...CITYB].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+  };
   const C = (c) => new THREE.Color(c);
   const DAY = {sunDisc: C('#ffffff'), water: C('#ffffff'), sky: C('#cfe6f3'), hs: C('#fffaf0'), hg: C('#b9a98c'), sun: C('#fff4e0'), lamp: C('#ced4da')};
   const DUSK = {sky: C('#f2a46b'), sunDisc: C('#ff8a3d')};
@@ -2479,7 +2520,7 @@ const NIGHT = (() => {
     moonRise = mk; moon.visible = mk > 0; moonMat.opacity = mk;
     natureFx.water.forEach((m) => m.color.lerpColors(DAY.water, NGT.water, k));
   };
-  return {tick: (dt) => { if (sunS.visible) placeSky(sunS, sunRise); if (moon.visible) placeSky(moon, moonRise); if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
+  return {tick: (dt) => { if (sunS.visible) placeSky(sunS, sunRise); birdsTick(dt); if (moon.visible) placeSky(moon, moonRise); if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
 })();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
