@@ -306,11 +306,38 @@ plane(2 * SPAN, 2 * SPAN, toon({map: gt}), 0, 0, 0, city);
 plane(SPAN * 10, SPAN * 10, toon({color: '#6fb44e'}), 0, -0.05, 0, city); // grass outside the city
 // main street dashes + cross street + sidewalks + crossings
 const intersections = [-112, -56, 0, 56, 112];
-for (let i = 0; i < 6; i++) {
-  const a = -SPAN + i * CELL + (i ? 6 : 0), b = -SPAN + (i + 1) * CELL - (i < 5 ? 6 : 0);
-  for (const sd of [1, -1]) box(b - a, 0.24, 3, '#d9cdb5', (a + b) / 2, 0.12, sd * 7.5, city);
+// raised sidewalks (0.24 high) with a grey kerb along both sides of every street, and on the inner side of the ring
+// road; they stop at each crossing street. Main street and the cross street by the roundabout are 3 m wide, the rest 2 m.
+const SWL = [-112, -56, 0, 56, 112], SW_H = 0.24;
+const SW_SEGS = [[-162, -118], [-106, -62], [-50, -6], [6, 50], [62, 106], [118, 162]];
+const swAlong = (u) => Math.abs(u) <= 162 && !SWL.some((c) => Math.abs(u - c) < 6);
+const sidewalkY = (x, z) => {
+  for (const [u, v] of [[x, z], [z, x]]) { // u: along the street, v: across it
+    if (!swAlong(u)) continue;
+    for (const L of SWL) { const d = Math.abs(v - L); if (d >= 6 && d <= (L === 0 ? 9 : 8)) return SW_H; }
+    if (Math.abs(v) >= 160 && Math.abs(v) <= 162) return SW_H;
+  }
+  return 0;
+};
+{
+  const bands = []; // [axis the street runs along, across offset of the road-side edge (signed), width]
+  for (const L of SWL) for (const sd of [-1, 1]) for (const ax of ['x', 'z']) bands.push([ax, L + sd * 6, sd * (L === 0 ? 3 : 2)]);
+  for (const sd of [-1, 1]) for (const ax of ['x', 'z']) bands.push([ax, sd * 162, -sd * 2]);
+  const n = bands.length * SW_SEGS.length, B = new THREE.BoxGeometry(1, 1, 1);
+  const KL = 1; // kerb painted in 1 m black and white stripes
+  const nk = bands.length * SW_SEGS.reduce((t, [a, b]) => t + Math.ceil((b - a) / KL), 0);
+  const slab = instanced(B, tm('#c9c4ba'), n), kerbs = [instanced(B, tm('#f4f3ee'), nk), instanced(B, tm('#26282c'), nk)];
+  let i = 0; const ki = [0, 0];
+  for (const [ax, e, w] of bands) for (const [a, b] of SW_SEGS) {
+    const mid = (a + b) / 2, len = b - a, c = e + w / 2, k = e + Math.sign(w) * 0.15;
+    const at = (o) => (ax === 'x' ? [mid, 0, o] : [o, 0, mid]), sc = (h, wd) => (ax === 'x' ? [len, h, wd] : [wd, h, len]);
+    const ps = at(c), pk = at(k); ps[1] = SW_H / 2; pk[1] = 0.135;
+    setI(slab, i, ps, 0, sc(SW_H, Math.abs(w))); i++;
+    for (let u = a, j = 0; u < b - 0.01; u += KL, j++) { const l = Math.min(KL, b - u), q = j % 2, m = u + l / 2;
+      const pos = ax === 'x' ? [m, 0.135, pk[2]] : [pk[0], 0.135, m]; setI(kerbs[q], ki[q]++, pos, 0, ax === 'x' ? [l, 0.27, 0.3] : [0.3, 0.27, l]); }
+  }
+  kerbs.forEach((k, q) => { k.count = ki[q]; k.castShadow = false; }); slab.castShadow = false; city.add(slab, ...kerbs);
 }
-for (const z of [37, -37]) for (const sd of [1, -1]) box(3, 0.24, 56, '#d9cdb5', sd * 7.5, 0.12, z, city); // cross-street sidewalks stop at the main street (no curb across the road)
 const white = new THREE.MeshBasicMaterial({color: '#f8f9fa'});
 for (const ix of intersections) for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) plane(2.6, 1.05, white, ix + sd * 8.2, 0.05, -5 + k * 2, city);
 for (const x of [-30, -6, 18, 42]) for (const z of [5.5, -5.5]) box(1.2, 0.04, 0.6, '#202227', x, 0.06, z, city);
@@ -1311,14 +1338,14 @@ const SHAR = (() => {
   const item = {n: 'شرحوت والعنز', h: '', kind: 'معلم', icon: '👷', note: 'يتمشون في شوارع المدينة 🐐', b: {x: 0, z: 0, w: 3, d: 3, f: 0.75}, front: 9, up: 3, ty: 1.2};
   const tick = (t) => {
     const sp = 1.25, d = t * sp, p = at(d), yaw = Math.atan2(p.dx, p.dz);
-    const kerb = Math.abs(p.z) > 7 ? 0.24 : 0;
+    const kerb = sidewalkY(p.x, p.z);
     const ph = t * 6.2, a = Math.sin(ph) * 0.5;
     s.position.set(p.x, kerb + Math.abs(Math.cos(ph)) * 0.03, p.z); s.rotation.y = yaw;
     arms[0].rotation.x = a; arms[1].rotation.x = -a; legs[0].rotation.x = -a * 0.8; legs[1].rotation.x = a * 0.8;
     const think = (t % 14) > 10.5; bulb.visible = think; bulb.position.y = 2.06 + Math.sin(t * 5) * 0.03; head.rotation.z = think ? Math.sin(t * 2) * 0.08 : 0;
     // goat: a step behind, on his left
     const q = at(d - 1.7), lx = q.dz, lz = -q.dx; // left of the walking direction
-    const gx = q.x + lx * 0.75, gz = q.z + lz * 0.75, gkerb = Math.abs(gz) > 7 ? 0.24 : 0;
+    const gx = q.x + lx * 0.75, gz = q.z + lz * 0.75, gkerb = sidewalkY(gx, gz);
     goat.position.set(gx, gkerb + Math.abs(Math.sin(t * 9)) * 0.04, gz); goat.rotation.y = Math.atan2(q.dx, q.dz);
     gl.forEach((h, i) => { h.rotation.x = Math.sin(t * 9 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5; });
     gh.rotation.x = Math.sin(t * 4.5) * 0.08;
@@ -1336,12 +1363,8 @@ const roundZ = (x, lane) => { const circ = Math.sqrt(Math.max(0, RC * RC - x * x
 // each walker follows one street (a row z = L or a column x = L) on one side, and at each corner either goes straight on
 // (crossing the side street) or turns the corner and carries on along the side street. Main street: raised sidewalks.
 const GRID = [-165, -112, -56, 0, 56, 112, 165], INNER = [-112, -56, 0, 56, 112];
-const walkOff = (axis, L) => (axis === 'x' && L === 0 ? 8.0 : axis === 'z' && L === 0 ? 7.5 : 6.6);
-const walkY = (x, z) => {
-  if (Math.abs(z) > 6 && Math.abs(z) < 9 && Math.abs(x) < 168 && !INNER.some((ix) => Math.abs(x - ix) < 6.2)) return 0.24; // main street sidewalks
-  if (Math.abs(x) > 6 && Math.abs(x) < 9 && Math.abs(z) > 9 && Math.abs(z) < 65) return 0.24;                       // cross street by the roundabout
-  return 0.03;
-};
+const walkOff = (axis, L) => (axis === 'x' && L === 0 ? 8.0 : axis === 'z' && L === 0 ? 7.5 : 7.0);
+const walkY = (x, z) => sidewalkY(x, z) || 0.03; // on the sidewalks, or crossing the street
 const NW = PHONE ? 22 : 38;
 const sideWalkers = Array.from({length: NW}, (_, i) => {
   const p = PEOPLE(MIX[(i * 5) % MIX.length], 'sw' + i); city.add(p.g);
@@ -2303,8 +2326,9 @@ const updateWalk = (dt) => {
     if (can(nx, nz)) { walk.x = nx; walk.z = nz; } else if (can(nx, walk.z)) walk.x = nx; else if (can(walk.x, nz)) walk.z = nz;
   }
   const bob = mv || side ? Math.sin(performance.now() / 140) * 0.04 : 0;
-  camera.position.set(walk.x, EYE + bob, walk.z);
-  camera.lookAt(walk.x - Math.sin(walk.yaw) * Math.cos(walk.pitch), EYE + bob + Math.sin(walk.pitch), walk.z - Math.cos(walk.yaw) * Math.cos(walk.pitch));
+  const up = walk.mode === 'city' ? sidewalkY(walk.x, walk.z) : 0;
+  camera.position.set(walk.x, EYE + up + bob, walk.z);
+  camera.lookAt(walk.x - Math.sin(walk.yaw) * Math.cos(walk.pitch), EYE + up + bob + Math.sin(walk.pitch), walk.z - Math.cos(walk.yaw) * Math.cos(walk.pitch));
 };
 // look around by dragging (one finger / mouse)
 let look = null;
