@@ -328,8 +328,12 @@ const sidewalkY = (x, z) => {
   const nk = bands.length * SW_SEGS.reduce((t, [a, b]) => t + Math.ceil((b - a) / KL), 0);
   const slab = instanced(B, tm('#c9c4ba'), n), kerbs = [instanced(B, tm('#f4f3ee'), nk), instanced(B, tm('#26282c'), nk)];
   let i = 0; const ki = [0, 0];
-  for (const [ax, e, w] of bands) for (const [a, b] of SW_SEGS) {
-    const mid = (a + b) / 2, len = b - a, c = e + w / 2, k = e + Math.sign(w) * 0.15;
+  // no two faces share a plane (that made them flicker): the slab starts behind the kerb, and the sidewalks along z
+  // stop where the crossing street's sidewalk (along x) begins, so the corners belong to one slab only
+  const trim = (c) => (Math.abs(c) > 161 ? 2 : c === 0 ? 3 : 2); // width of the crossing sidewalk at a segment end
+  for (const [ax, e, w0] of bands) for (const [a0, b0] of SW_SEGS) {
+    const a = ax === 'z' ? a0 + trim(a0 === -162 ? -165 : a0 - 6) : a0, b = ax === 'z' ? b0 - trim(b0 === 162 ? 165 : b0 + 6) : b0;
+    const sg = Math.sign(w0), w = w0 - sg * 0.3, mid = (a + b) / 2, len = b - a, c = e + sg * 0.3 + w / 2, k = e + sg * 0.15;
     const at = (o) => (ax === 'x' ? [mid, 0, o] : [o, 0, mid]), sc = (h, wd) => (ax === 'x' ? [len, h, wd] : [wd, h, len]);
     const ps = at(c), pk = at(k); ps[1] = SW_H / 2; pk[1] = 0.135;
     setI(slab, i, ps, 0, sc(SW_H, Math.abs(w))); i++;
@@ -518,13 +522,13 @@ if (wsOwner) {
   for (const x of [-1.9, 0.9]) for (const s of [-1, 1]) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.6, 6), tm('#495057')); ch.position.set(x - 0.55, 0.3, s * 0.98); ch.rotation.x = s * 0.6; bed.add(ch); }
 }
 // lamps, signal, street sign
-const LAMPS = [], lampGlow = new THREE.MeshBasicMaterial({color: '#ced4da'}), LAMP_HEAD = new THREE.BoxGeometry(0.4, 0.1, 0.62);
+const PERCH = [], LAMPS = [], lampGlow = new THREE.MeshBasicMaterial({color: '#ced4da'}), LAMP_HEAD = new THREE.BoxGeometry(0.4, 0.1, 0.62);
 for (const x of [-150, -134, -96, -80, -40, -24, 24, 40, 80, 96, 134, 150]) for (const z of [6.7, -6.7]) {
   if (x === -96 && z < 0) continue; // the games shop (GAME) is behind this spot
   const g = new THREE.Group(); g.position.set(x, 0, z); city.add(g);
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 8), tm('#495057')); p.position.y = 3.6; g.add(p);
   box(0.12, 0.12, 2, '#495057', 0, 7.1, -Math.sign(z), g); box(0.45, 0.18, 0.7, '#ced4da', 0, 7.0, -Math.sign(z) * 1.9, g);
-  const hd = new THREE.Mesh(LAMP_HEAD, lampGlow); hd.position.set(0, 6.9, -Math.sign(z) * 1.9); g.add(hd); LAMPS.push([x, z - Math.sign(z) * 1.9]);
+  const hd = new THREE.Mesh(LAMP_HEAD, lampGlow); hd.position.set(0, 6.9, -Math.sign(z) * 1.9); g.add(hd); LAMPS.push([x, z - Math.sign(z) * 1.9]); PERCH.push({x, y: 7.16, z: z - Math.sign(z) * 1.1, sx: 0.05, sz: 0.55, yaw: Math.PI / 2});
 }
 const lights = []; // (the centre traffic light was replaced by the roundabout)
 // roundabout in the centre with the city flag (شرحوت's profile picture)
@@ -2419,7 +2423,7 @@ const P = new THREE.Vector3();
   const pole = instanced(new THREE.CylinderGeometry(0.08, 0.12, 6.4, 7).translate(0, 3.2, 0), tm('#495057'), spots.length);
   const arm = instanced(new THREE.BoxGeometry(0.1, 0.1, 1.7).translate(0, 6.3, 0.8), tm('#495057'), spots.length);
   const hd = instanced(LAMP_HEAD.clone().translate(0, 6.2, 1.6), lampGlow, spots.length);
-  spots.forEach((p, i) => { for (const m of [pole, arm, hd]) setI(m, i, [p.x, 0, p.z], p.ry); LAMPS.push([p.x + Math.sin(p.ry) * 1.6, p.z + Math.cos(p.ry) * 1.6]); });
+  spots.forEach((p, i) => { for (const m of [pole, arm, hd]) setI(m, i, [p.x, 0, p.z], p.ry); LAMPS.push([p.x + Math.sin(p.ry) * 1.6, p.z + Math.cos(p.ry) * 1.6]); PERCH.push({x: p.x + Math.sin(p.ry) * 0.8, y: 6.35, z: p.z + Math.cos(p.ry) * 0.8, sx: Math.abs(Math.sin(p.ry)) * 0.6 + 0.04, sz: Math.abs(Math.cos(p.ry)) * 0.6 + 0.04, yaw: p.ry + Math.PI / 2}); });
   arm.castShadow = hd.castShadow = false; city.add(pole, arm, hd);
 }
 const NIGHT = (() => {
@@ -2466,9 +2470,8 @@ const NIGHT = (() => {
   })();
   const birdMat = new THREE.MeshBasicMaterial({color: '#2b2723', side: THREE.DoubleSide, transparent: true, fog: false});
   const flock = (n) => { const m = [birdGeo.body, birdGeo.tail, birdGeo.wing, birdGeo.wing].map((g) => { const im = instanced(g, birdMat, n); im.castShadow = im.receiveShadow = false; im.frustumCulled = false; scene.add(im); return im; }); return m; };
-  const SUNB = flock(11), CITYB = flock(7);
+  const SUNB = flock(11);
   const sb = Array.from({length: 11}, (_, i) => ({r: 20 + random('br' + i) * 26, w: (0.16 + random('bw' + i) * 0.12) * (i % 4 ? 1 : -1), a: random('ba' + i) * 6.3, h: (random('bh' + i) - 0.5) * 14, f: 7 + random('bf' + i) * 4, ph: random('bp' + i) * 6.3, sc: 2.2 + random('bs' + i) * 0.9}));
-  const cb = Array.from({length: 7}, (_, i) => ({cx: (random('cx' + i) - 0.5) * 160, cz: (random('cz' + i) - 0.5) * 160, r: 25 + random('cr' + i) * 30, w: (0.12 + random('cw' + i) * 0.08) * (i % 2 ? 1 : -1), a: random('ca' + i) * 6.3, y: 42 + random('cy' + i) * 22, f: 6 + random('cf' + i) * 3, ph: random('cp' + i) * 6.3, sc: 3}));
   const BM = new THREE.Matrix4(), WM = new THREE.Matrix4(), MIR = new THREE.Matrix4().makeScale(-1, 1, 1), dummy = new THREE.Object3D(), tgt = new THREE.Vector3();
   const setBird = (fl, i, pos, ahead, sc, flap) => {
     dummy.position.copy(pos); dummy.scale.setScalar(sc); dummy.lookAt(ahead); dummy.updateMatrix(); BM.copy(dummy.matrix);
@@ -2477,10 +2480,76 @@ const NIGHT = (() => {
     WM.makeRotationZ(flap).premultiply(MIR); fl[3].setMatrixAt(i, WM.premultiply(BM));
   };
   const DIR = new THREE.Vector3(), RT = new THREE.Vector3(), UPV = new THREE.Vector3(), CEN = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  // ---- white pigeons: they sit on the street-lamp arms and on the roof edges, look round and peck, and every so often
+  // take off (often together with the others on the same perch), fly a low arc and land on another lamp or roof.
+  // Real size (about 33 cm), white with pale grey wing tips, pink beak and legs, orange eyes. At night they stay put.
+  const pigeons = (() => {
+    const T4 = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+    const mergeC = (parts) => { const pos = [], nor = [], col = [], c = new THREE.Color();
+      for (const [geo, color, m] of parts) { const g2 = geo.toNonIndexed().applyMatrix4(m), pa = g2.attributes.position.array, na = g2.attributes.normal.array; c.set(color); for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); nor.push(na[i]); } for (let i = 0; i < pa.length / 3; i++) col.push(c.r, c.g, c.b); }
+      const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return out; };
+    const S = new THREE.SphereGeometry(1, 10, 8), CO = new THREE.ConeGeometry(1, 1, 6), CY = new THREE.CylinderGeometry(1, 1, 1, 5), BX = new THREE.BoxGeometry(1, 1, 1);
+    const WH = '#f5f5f2', W2 = '#e8e8e3', GR = '#c9c9c4', PINK = '#d8737a';
+    const body = mergeC([
+      [S, WH, T4(0, 0.13, -0.01, 0.075, 0.075, 0.14, -0.18)], [S, WH, T4(0, 0.125, 0.06, 0.07, 0.072, 0.075)],
+      [S, WH, T4(0, 0.185, 0.085, 0.042, 0.06, 0.042, 0.3)],                                                     // neck
+      ...[-1, 1].map((d) => [S, W2, T4(d * 0.062, 0.14, -0.04, 0.025, 0.055, 0.13, -0.2)]),                      // folded wings
+      ...[-1, 1].map((d) => [S, GR, T4(d * 0.06, 0.13, -0.15, 0.02, 0.03, 0.05, -0.3)]),                         // grey wing tips
+      [BX, W2, T4(0, 0.12, -0.17, 0.075, 0.016, 0.12, -0.25)], [BX, GR, T4(0, 0.103, -0.235, 0.075, 0.017, 0.03, -0.25)], // tail
+      ...[-1, 1].flatMap((d) => [[CY, PINK, T4(d * 0.024, 0.03, 0.02, 0.007, 0.06, 0.007)], [BX, PINK, T4(d * 0.024, 0.003, 0.035, 0.02, 0.006, 0.04)]]),
+    ]);
+    const head = mergeC([ // around the neck pivot
+      [S, WH, T4(0, 0.03, 0.02, 0.038, 0.04, 0.045)], [CO, '#e0a2a6', T4(0, 0.022, 0.075, 0.009, 0.03, 0.009, Math.PI / 2)], [S, '#ffffff', T4(0, 0.03, 0.06, 0.012, 0.01, 0.012)],
+      ...[-1, 1].map((d) => [S, '#e8590c', T4(d * 0.03, 0.04, 0.035, 0.008, 0.008, 0.008)]), ...[-1, 1].map((d) => [S, '#111111', T4(d * 0.034, 0.04, 0.036, 0.004, 0.004, 0.004)]),
+    ]);
+    const wing = new THREE.BufferGeometry(); // left wing, spread; shoulder at the origin
+    const V = {sf: [0, 0, 0.05], sb: [0, 0, -0.07], mf: [-0.16, 0.012, 0.06], mb: [-0.16, 0, -0.1], tp: [-0.34, -0.01, -0.05], tb: [-0.3, 0, -0.14]};
+    const tris = [['sf', 'mf', 'sb'], ['sb', 'mf', 'mb'], ['mf', 'tp', 'mb'], ['mb', 'tp', 'tb']], grey = new Set(['tp', 'tb']), cw = new THREE.Color(W2), cg = new THREE.Color(GR);
+    wing.setAttribute('position', new THREE.Float32BufferAttribute(tris.flat().flatMap((k) => V[k]), 3));
+    wing.setAttribute('color', new THREE.Float32BufferAttribute(tris.flat().flatMap((k) => (grey.has(k) ? cg : cw).toArray()), 3)); wing.computeVertexNormals();
+    const N = PHONE ? 22 : 40, mat = toon({vertexColors: true}), wmat = toon({vertexColors: true, side: THREE.DoubleSide});
+    const M = [instanced(body, mat, N), instanced(head, mat, N), instanced(wing, wmat, N), instanced(wing, wmat, N)];
+    M.forEach((m) => { m.castShadow = false; m.frustumCulled = false; city.add(m); });
+    // perches: lamp arms (already listed) + the front edge of the roofs of houses near the middle of the city
+    const roofs = blds.filter((b) => !b.open && Math.hypot(b.x, b.z) < 150 && random('pr' + b.x + b.z) < 0.5).slice(0, 50)
+      .map((b) => ({x: b.x, y: b.f * FH, z: b.z + b.d / 2 - 0.12, sx: b.w / 2 - 0.6, sz: 0.02, yaw: 0}));
+    const P = [...PERCH, ...roofs];
+    const spot = (pi, i) => { const q = P[pi]; return new THREE.Vector3(q.x + (random('psx' + i + pi) * 2 - 1) * q.sx, q.y, q.z + (random('psz' + i + pi) * 2 - 1) * q.sz); };
+    const birds = Array.from({length: N}, (_, i) => { const pi = Math.floor(random('pp' + i) * P.length); return {pi, pos: spot(pi, i), yaw: P[pi].yaw + (random('py' + i) < 0.5 ? 0 : Math.PI) + (random('pyy' + i) - 0.5), timer: 3 + random('pt' + i) * 20, fly: null, n: 0, ph: random('pph' + i) * 6.3}; });
+    const near = (pi, n) => { const a = P[pi]; for (let tries = 0; tries < 12; tries++) { const j = Math.floor(random('pn' + pi + '_' + n + '_' + tries) * P.length); if (j !== pi && Math.hypot(P[j].x - a.x, P[j].z - a.z) < 70) return j; } return Math.floor(random('pf' + pi + n) * P.length); };
+    const takeOff = (b, i, to) => { const from = b.pos.clone(), dest = spot(to, i + b.n * 7), d = from.distanceTo(dest); b.fly = {from, to: dest, pi: to, u: 0, dur: 1.2 + d / 9, arc: 2.5 + d * 0.12, d}; };
+    const BM = new THREE.Matrix4(), HM = new THREE.Matrix4(), WM = new THREE.Matrix4(), MIR = new THREE.Matrix4().makeScale(-1, 1, 1), dm = new THREE.Object3D(), A = new THREE.Vector3(), R = new THREE.Matrix4(), EU = new THREE.Euler();
+    const NECK = new THREE.Matrix4().makeTranslation(0, 0.2, 0.1), SH = (d) => new THREE.Matrix4().makeTranslation(d * 0.05, 0.155, 0.02), SHL = SH(1), SHR = SH(-1);
+    const FOLD = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001), SC = 1.35;
+    let pt = 0;
+    const arcAt = (f, u, out) => out.lerpVectors(f.from, f.to, u).setY(f.from.y + (f.to.y - f.from.y) * u + Math.sin(Math.PI * u) * f.arc);
+    return (dt, night) => {
+      pt += dt;
+      birds.forEach((b, i) => {
+        let flap = 0, pitch = 0, turn = 0, spread = false;
+        if (b.fly) { const f = b.fly; f.u = Math.min(1, f.u + dt / f.dur); arcAt(f, f.u, b.pos); arcAt(f, Math.min(1, f.u + 0.02), A); if (f.u >= 1) { b.pos.copy(f.to); b.pi = f.pi; b.fly = null; b.timer = 6 + random('pt' + i + b.n) * 22; b.yaw = Math.atan2(A.x - f.from.x, A.z - f.from.z); }
+          else { spread = true; const glide = f.d > 22 && f.u > 0.3 && f.u < 0.7; flap = glide ? 0.15 + Math.sin(pt * 3 + i) * 0.05 : Math.sin(pt * 24 + i) * 0.95; if (A.distanceToSquared(b.pos) < 1e-6) A.set(b.pos.x + Math.sin(b.yaw), b.pos.y, b.pos.z + Math.cos(b.yaw)); } }
+        if (!b.fly) {
+          b.timer -= dt;
+          if (b.timer <= 0) { if (night) b.timer = 5; else { b.n++; const to = near(b.pi, b.n); const old = b.pi; takeOff(b, i, to);
+            birds.forEach((o, j) => { if (j !== i && !o.fly && o.pi === old && random('pfl' + j + b.n) < 0.65) o.timer = Math.min(o.timer, 0.15 + random('pd' + j + b.n) * 0.6); }); } }
+          if (!b.fly) { // sitting: turn now and then, look round, peck at roofs
+            const look = Math.sin(pt * 0.7 + b.ph * 3); turn = look > 0.6 ? 0.6 : look < -0.6 ? -0.6 : 0;
+            pitch = Math.max(0, Math.sin(pt * 1.3 + b.ph)) ** 12 * 0.9; A.set(b.pos.x + Math.sin(b.yaw), b.pos.y, b.pos.z + Math.cos(b.yaw)); }
+        }
+        dm.position.copy(b.pos); dm.scale.setScalar(SC); dm.lookAt(A); dm.updateMatrix(); BM.copy(dm.matrix);
+        M[0].setMatrixAt(i, BM);
+        HM.copy(BM).multiply(NECK).multiply(R.makeRotationFromEuler(EU.set(pitch, turn, 0, 'YXZ'))); M[1].setMatrixAt(i, HM);
+        if (spread) { R.makeRotationZ(flap); WM.copy(BM).multiply(SHL).multiply(R); M[2].setMatrixAt(i, WM); WM.copy(BM).multiply(SHR).multiply(MIR).multiply(R); M[3].setMatrixAt(i, WM); }
+        else { WM.copy(BM).multiply(FOLD); M[2].setMatrixAt(i, WM); M[3].setMatrixAt(i, WM); }
+      });
+      M.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    };
+  })();
   let birdT = 0;
   const birdsTick = (dt) => {
     const on = Math.max(0, Math.min(1, 1 - k * 2.2)); // gone by dusk
-    birdMat.opacity = on; [...SUNB, ...CITYB].forEach((m) => { m.visible = on > 0; });
+    birdMat.opacity = on; SUNB.forEach((m) => { m.visible = on > 0; });
     if (on <= 0) return;
     birdT += dt; const t = birdT, spread = 1 + (1 - on) * 2.5;
     // the sun flock lives in a frame 420 m from the camera, in the sun's direction (so it stays in front of the sun)
@@ -2489,10 +2558,7 @@ const NIGHT = (() => {
     const orbit = (b, tt, out) => { const a = b.a + tt * b.w, r = b.r * spread; return out.copy(CEN).addScaledVector(RT, Math.cos(a) * r).addScaledVector(UPV, Math.sin(a) * r * 0.42 + b.h + Math.sin(tt * 0.7 + b.ph) * 2).addScaledVector(DIR, Math.sin(a) * r * 0.6); };
     sb.forEach((b, i) => { orbit(b, t, P); orbit(b, t + 0.15, tgt); const glide = Math.sin(t * 0.5 + b.ph) > 0.4;
       setBird(SUNB, i, P, tgt, b.sc, glide ? 0.12 : Math.sin(t * b.f + b.ph) * 0.65); });
-    cb.forEach((b, i) => { const at = (tt) => { const a = b.a + tt * b.w, r = b.r * spread; return [b.cx + Math.cos(a) * r, b.y + Math.sin(tt * 0.6 + b.ph) * 3, b.cz + Math.sin(a) * r]; };
-      P.set(...at(t)); tgt.set(...at(t + 0.15)); const glide = Math.sin(t * 0.4 + b.ph) > 0.2;
-      setBird(CITYB, i, P, tgt, b.sc, glide ? 0.1 : Math.sin(t * b.f + b.ph) * 0.6); });
-    [...SUNB, ...CITYB].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    SUNB.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
   };
   const C = (c) => new THREE.Color(c);
   const DAY = {sunDisc: C('#ffffff'), water: C('#ffffff'), sky: C('#cfe6f3'), hs: C('#fffaf0'), hg: C('#b9a98c'), sun: C('#fff4e0'), lamp: C('#ced4da')};
@@ -2520,7 +2586,7 @@ const NIGHT = (() => {
     moonRise = mk; moon.visible = mk > 0; moonMat.opacity = mk;
     natureFx.water.forEach((m) => m.color.lerpColors(DAY.water, NGT.water, k));
   };
-  return {tick: (dt) => { if (sunS.visible) placeSky(sunS, sunRise); birdsTick(dt); if (moon.visible) placeSky(moon, moonRise); if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
+  return {tick: (dt) => { if (sunS.visible) placeSky(sunS, sunRise); birdsTick(dt); pigeons(dt, k > 0.5); if (moon.visible) placeSky(moon, moonRise); if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
 })();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
