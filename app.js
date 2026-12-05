@@ -640,19 +640,35 @@ const natureFx = {mist: [], ripples: []};
     for (let i = 0; i < p.count; i++) { const k = 1 + 0.18 * nz(p.getX(i), p.getY(i), x); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.7, p.getZ(i) * k); }
     g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({color: '#7b746b', flatShading: true})); m.position.set(x, r * 0.25, z); city.add(m);
   }
-  const fallLayer = (rep, op, off) => {
-    const tx = canvasTex(64, 256, (c) => {
-      c.clearRect(0, 0, 64, 256); c.fillStyle = 'rgba(160,215,245,0.55)'; c.fillRect(0, 0, 64, 256);
-      for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + random('wf' + off + i) * 0.6})`; c.fillRect(random('wx' + off + i) * 64, random('wy' + off + i) * 256, 1 + random('ww' + off + i) * 3, 20 + random('wl' + off + i) * 60); }
-    }, true);
-    tx.repeat.set(rep, 2);
-    const g = new THREE.PlaneGeometry(W - off * 2, TOP, 1, 30), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = (TOP / 2 - y) / TOP; p.setZ(i, Math.pow(d, 0.6) * 5 + Math.sin(d * 3) * 0.6 + off * 0.4); }
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map: tx, transparent: true, opacity: op, depthWrite: false})); m.position.set(0, TOP / 2 - 1, ZC - 3); city.add(m);
-    return tx;
+  // the water slides over the lip, curls down in a free-fall curve (out ∝ √drop), widens as it falls and sinks into
+  // the lake; soft streaks scroll at three speeds, the sides fade out, a white crest rolls over the lip
+  const streakTex = (seed, n, op) => canvasTex(128, 512, (c) => {
+    c.clearRect(0, 0, 128, 512); const bg = c.createLinearGradient(0, 0, 128, 0);
+    bg.addColorStop(0, 'rgba(150,205,240,0.5)'); bg.addColorStop(0.5, 'rgba(185,225,250,0.62)'); bg.addColorStop(1, 'rgba(150,205,240,0.5)'); c.fillStyle = bg; c.fillRect(0, 0, 128, 512);
+    c.filter = 'blur(1.6px)';
+    for (let i = 0; i < n; i++) { const x = random(seed + 'x' + i) * 128, y = random(seed + 'y' + i) * 512, h = 60 + random(seed + 'h' + i) * 180, w = 1.5 + random(seed + 'w' + i) * 5;
+      for (const yy of [y, y - 512]) { const g = c.createLinearGradient(0, yy, 0, yy + h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${op * (0.4 + random(seed + 'o' + i) * 0.6)})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - w / 2, yy, w, h); } }
+  }, true);
+  const LIP = TOP - 2, FACE = ZC - 3, FOUT = 7.5;
+  const curve = (s) => { // s: 0 on top of the cliff → 1 in the lake; returns [y, z, width]
+    if (s < 0.05) { const q = s / 0.05; return [LIP + 0.5 - q * 0.5, FACE - 5 + q * 5, W * 0.78]; }
+    const q = (s - 0.05) / 0.95, drop = q * LIP; return [LIP - drop, FACE + FOUT * Math.sqrt(q) + 0.6 * Math.sin(q * Math.PI), W * (0.8 + 0.32 * q)];
   };
-  const fallA = fallLayer(2, 0.92, 0), fallB = fallLayer(3, 0.55, 1.5);
-  fallTex = {offset: {set y(v) { fallA.offset.y = v; fallB.offset.y = (v * 1.6) % 1; }}};
+  const ribbon = (off, rep, op, tex) => {
+    const NS = 70, NX = 14, pos = [], uv = [], col = [], idx = [];
+    for (let j = 0; j <= NS; j++) { const s = j / NS, [y, z, w] = curve(s), ww = w - off * 2;
+      for (let i = 0; i <= NX; i++) { const u = i / NX, x = (u - 0.5) * ww + Math.sin(s * 9 + u * 5 + off) * 0.25, edge = Math.min(1, Math.min(u, 1 - u) * 7);
+        pos.push(x, y, z + off * 0.35 + Math.sin(u * Math.PI * 3 + s * 4) * 0.15); uv.push(u * rep, (1 - s) * 2); col.push(1, 1, 1, edge * (s > 0.93 ? (1 - s) / 0.07 * 0.7 + 0.3 : 1)); } }
+    for (let j = 0; j < NS; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + NX + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map: tex, transparent: true, opacity: op, vertexColors: true, depthWrite: false, side: THREE.DoubleSide})); m.renderOrder = 2; city.add(m); natureFx.water.push(m.material);
+    return tex;
+  };
+  natureFx.water = [];
+  const fA = ribbon(0, 2, 0.95, streakTex('fa', 70, 0.9)), fB = ribbon(1.2, 3, 0.6, streakTex('fb', 50, 1)), fC = ribbon(2.2, 1.5, 0.45, streakTex('fc', 30, 1));
+  // white crest where the water rolls over the lip
+  { const crest = new THREE.Mesh(new THREE.CapsuleGeometry(0.7, W * 0.74, 6, 12).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#f4fbff', transparent: true, opacity: 0.85})); crest.position.set(0, LIP + 0.2, FACE + 0.2); crest.scale.set(1, 0.7, 1); city.add(crest); natureFx.water.push(crest.material); }
+  fallTex = {offset: {set y(v) { fA.offset.y = v; fB.offset.y = (v * 1.45) % 1; fC.offset.y = (v * 0.8 + 0.3) % 1; }}};
   // lake: deep blue towards the edges, white water under the fall
   const lakeTex = canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 30, 10, 128, 128, 140); g.addColorStop(0, '#e7f5ff'); g.addColorStop(0.25, '#74c0fc'); g.addColorStop(0.7, '#2f86c8'); g.addColorStop(1, '#1d5f8f'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); });
   const lake = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshBasicMaterial({map: lakeTex}));
@@ -2417,12 +2433,30 @@ const NIGHT = (() => {
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const starMat = new THREE.PointsMaterial({color: '#ffffff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false});
   const stars = new THREE.Points(sg, starMat); stars.visible = false; stars.frustumCulled = false; scene.add(stars);
-  const moonMat = new THREE.MeshBasicMaterial({color: '#fff6dc', transparent: true, opacity: 0, fog: false});
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(38, 24, 16), moonMat); moon.position.set(500, 700, -1100); moon.visible = false; scene.add(moon);
+  // sun and moon both sit in the sky straight above the waterfall: the sun sinks behind the mountains, the moon rises
+  const disc = (draw) => canvasTex(256, 256, (c) => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 128); draw(c, g); c.fillStyle = g; c.fillRect(0, 0, 256, 256); });
+  const sunTex = disc((c, g) => { g.addColorStop(0, '#fffef6'); g.addColorStop(0.2, '#fff6c8'); g.addColorStop(0.27, 'rgba(255,214,110,0.85)'); g.addColorStop(0.55, 'rgba(255,200,100,0.3)'); g.addColorStop(1, 'rgba(255,210,120,0)'); });
+  const moonTex = canvasTex(256, 256, (c) => {
+    const h = c.createRadialGradient(128, 128, 0, 128, 128, 128); h.addColorStop(0, 'rgba(220,230,255,0.35)'); h.addColorStop(0.3, 'rgba(200,215,255,0.18)'); h.addColorStop(1, 'rgba(200,215,255,0)'); c.fillStyle = h; c.fillRect(0, 0, 256, 256);
+    c.fillStyle = '#f6f1df'; c.beginPath(); c.arc(128, 128, 40, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(170,165,150,0.45)'; for (const [x, y, r] of [[114, 118, 9], [140, 138, 7], [132, 108, 5], [118, 146, 5], [146, 118, 4]]) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+  });
+  const sunMat = new THREE.SpriteMaterial({map: sunTex, color: '#ffffff', transparent: true, depthWrite: false, fog: false});
+  const moonMat = new THREE.SpriteMaterial({map: moonTex, transparent: true, opacity: 0, depthWrite: false, fog: false});
+  const sunS = new THREE.Sprite(sunMat), moon = new THREE.Sprite(moonMat); sunS.scale.setScalar(560); moon.scale.setScalar(360); moon.visible = false; scene.add(sunS, moon);
+  // placed by direction from the camera (like a real sun, infinitely far): towards the waterfall, a few degrees above
+  // its cliff as seen from where you stand; rise 0..1 lifts it from behind the cliff to its spot
+  const FALL = {x: 0, z: -392, top: 98}, D = 1500;
+  const placeSky = (spr, rise) => {
+    const dx = FALL.x - camera.position.x, dz = FALL.z - camera.position.z, hd = Math.max(1, Math.hypot(dx, dz));
+    const cliff = Math.atan2(FALL.top - camera.position.y, hd), e = cliff + THREE.MathUtils.degToRad(-9 + 12 * rise);
+    spr.position.set(camera.position.x + (dx / hd) * Math.cos(e) * D, camera.position.y + Math.sin(e) * D, camera.position.z + (dz / hd) * Math.cos(e) * D);
+  };
+  let sunRise = 1, moonRise = 0;
   const C = (c) => new THREE.Color(c);
-  const DAY = {sky: C('#cfe6f3'), hs: C('#fffaf0'), hg: C('#b9a98c'), sun: C('#fff4e0'), lamp: C('#ced4da')};
-  const DUSK = {sky: C('#f2a46b')};
-  const NGT = {sky: C('#0c1633'), hs: C('#7f95c9'), hg: C('#2e2a40'), sun: C('#9fb3ff'), lamp: C('#ffe6a3')};
+  const DAY = {sunDisc: C('#ffffff'), water: C('#ffffff'), sky: C('#cfe6f3'), hs: C('#fffaf0'), hg: C('#b9a98c'), sun: C('#fff4e0'), lamp: C('#ced4da')};
+  const DUSK = {sky: C('#f2a46b'), sunDisc: C('#ff8a3d')};
+  const NGT = {water: C('#9db4dc'), sky: C('#0c1633'), hs: C('#7f95c9'), hg: C('#2e2a40'), sun: C('#9fb3ff'), lamp: C('#ffe6a3')};
   const sky = new THREE.Color();
   let k = 0, target = 0;
   const btn = document.getElementById('nightBtn') ?? Object.assign(document.querySelector('.bar').appendChild(document.createElement('button')), {id: 'nightBtn', className: 'nightBtn'});
@@ -2439,9 +2473,13 @@ const NIGHT = (() => {
     facadeMats.forEach((m) => { m.emissiveIntensity = on * 0.95; });
     lampGlow.color.lerpColors(DAY.lamp, NGT.lamp, on);
     poolMat.opacity = on * 0.9; pools.visible = on > 0;
-    starMat.opacity = on; moonMat.opacity = on; stars.visible = moon.visible = on > 0;
+    starMat.opacity = on; stars.visible = on > 0;
+    const sk = Math.min(1, k * 2), mk = Math.max(0, k * 2 - 1); // sun goes down in the first half, moon comes up in the second
+    sunRise = 1 - sk; sunS.visible = sk < 1; sunMat.color.lerpColors(DAY.sunDisc, DUSK.sunDisc, sk);
+    moonRise = mk; moon.visible = mk > 0; moonMat.opacity = mk;
+    natureFx.water.forEach((m) => m.color.lerpColors(DAY.water, NGT.water, k));
   };
-  return {tick: (dt) => { if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
+  return {tick: (dt) => { if (sunS.visible) placeSky(sunS, sunRise); if (moon.visible) placeSky(moon, moonRise); if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
 })();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
