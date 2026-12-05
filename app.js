@@ -2588,6 +2588,73 @@ const NIGHT = (() => {
   };
   return {tick: (dt) => { if (sunS.visible) placeSky(sunS, sunRise); birdsTick(dt); pigeons(dt, k > 0.5); if (moon.visible) placeSky(moon, moonRise); if (k === target) return; k = target > k ? Math.min(target, k + dt / 2) : Math.max(target, k - dt / 2); apply(); }};
 })();
+// ---------- static bake: pieces that never move are merged into one mesh per material per 64 m cell (thousands of draw calls → a few hundred).
+// Watches every mesh for the first seconds; anything that moves, hides or deforms in that time stays a separate mesh.
+const BAKE = (() => {
+  const watch = new Map(), nodes = new Map(), movers = []; let t0 = -1, frames = 0, done = false;
+  const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  const ok = (m) => m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh && !Array.isArray(m.material) && !m.material.transparent && m.geometry?.attributes?.position
+    && !m.geometry.morphAttributes?.position && m.geometry.drawRange.count === Infinity && m.geometry.drawRange.start === 0 && !m.userData.noBake;
+  const sig = (m) => [m.matrixWorld.clone(), m.geometry.attributes.position.version, m.geometry.attributes.normal?.version ?? 0];
+  const begin = () => { scene.updateMatrixWorld(true); scene.traverse((m) => { nodes.set(m, m.matrixWorld.clone()); if (ok(m) && shown(m)) watch.set(m, sig(m)); }); };
+  const check = () => { for (const [m, [M, v, n]] of watch) if (!shown(m) || !m.matrixWorld.equals(M) || m.geometry.attributes.position.version !== v || (m.geometry.attributes.normal?.version ?? 0) !== n) watch.delete(m); };
+  const rootOf = (o) => { while (o.parent && o.parent !== scene) o = o.parent; return o; };
+  const C = new THREE.Vector3(), N3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(), V = new THREE.Vector3();
+  const bake = () => {
+    // things that move (people, cars, birds…): far away they are only a few pixels, so they are skipped there (see tick)
+    const moved = new Set(); for (const [o, M] of nodes) if (o.parent && !o.matrixWorld.equals(M)) moved.add(o);
+    const box = new THREE.Box3(), sph = new THREE.Sphere();
+    for (const o of moved) { if (moved.has(o.parent) || o.isInstancedMesh || o.isCamera || o.isLight) continue;
+      let meshes = 0; o.traverse((c) => { if (c.isMesh && !c.isInstancedMesh) meshes++; }); if (meshes < 3) continue;
+      box.setFromObject(o).getBoundingSphere(sph); movers.push({o, r: Math.max(0.5, sph.radius), hid: false}); }
+    nodes.clear();
+    const groups = new Map();
+    for (const m of watch.keys()) {
+      const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+      C.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld);
+      const root = rootOf(m), names = Object.keys(g.attributes).sort().join(',');
+      const key = [root.id, m.material.id, m.castShadow, m.receiveShadow, m.renderOrder, m.frustumCulled, names, Math.floor(C.x / 64), Math.floor(C.z / 64)].join('|');
+      let G = groups.get(key); if (!G) groups.set(key, G = {root, mat: m.material, names: names.split(','), list: [], cast: m.castShadow, recv: m.receiveShadow, ro: m.renderOrder, fc: m.frustumCulled}); G.list.push(m);
+    }
+    const used = new Map(); scene.traverse((o) => { if (o.isMesh) used.set(o.geometry, (used.get(o.geometry) ?? 0) + 1); });
+    const gone = new Map();
+    for (const G of groups.values()) {
+      if (G.list.length < 2) continue;
+      G.root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G.root.matrixWorld).invert();
+      let nv = 0, ni = 0; for (const m of G.list) { nv += m.geometry.attributes.position.count; ni += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }
+      const out = {}; for (const a of G.names) { const src = G.list[0].geometry.attributes[a]; out[a] = {size: src.itemSize, norm: src.normalized, arr: new Float32Array(nv * src.itemSize)}; }
+      const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+      let vo = 0, io = 0;
+      for (const m of G.list) {
+        const g = m.geometry, cnt = g.attributes.position.count;
+        M4.multiplyMatrices(inv, m.matrixWorld); N3.getNormalMatrix(M4);
+        for (const a of G.names) { const src = g.attributes[a], o = out[a], sz = o.size;
+          for (let i = 0; i < cnt; i++) {
+            if (a === 'position') { V.fromBufferAttribute(src, i).applyMatrix4(M4); o.arr.set([V.x, V.y, V.z], (vo + i) * 3); }
+            else if (a === 'normal') { V.fromBufferAttribute(src, i).applyMatrix3(N3).normalize(); o.arr.set([V.x, V.y, V.z], (vo + i) * 3); }
+            else for (let c = 0; c < sz; c++) o.arr[(vo + i) * sz + c] = src.getComponent(i, c);
+          } }
+        const flip = M4.determinant() < 0, n = g.index ? g.index.count : cnt;
+        for (let i = 0; i < n; i += 3) { const a = g.index ? g.index.getX(i) : i, b = g.index ? g.index.getX(i + 1) : i + 1, c = g.index ? g.index.getX(i + 2) : i + 2;
+          idx[io++] = vo + a; idx[io++] = vo + (flip ? c : b); idx[io++] = vo + (flip ? b : c); }
+        vo += cnt; m.visible = false; m.userData.baked = true; gone.set(g, (gone.get(g) ?? 0) + 1);
+      }
+      const geo = new THREE.BufferGeometry(); for (const a of G.names) geo.setAttribute(a, new THREE.BufferAttribute(out[a].arr, out[a].size, out[a].norm));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
+      const mm = new THREE.Mesh(geo, G.mat); mm.castShadow = G.cast; mm.receiveShadow = G.recv; mm.renderOrder = G.ro; mm.frustumCulled = G.fc; mm.matrixAutoUpdate = false; mm.userData.bake = true; G.root.add(mm);
+    }
+    for (const [g, k] of gone) if (k === used.get(g)) g.dispose(); // GPU copy no longer needed (the CPU copy stays for tap-picking)
+  };
+  const FAR = PHONE ? 45 : 90, MIN = PHONE ? 70 : 140, W = new THREE.Vector3();
+  const cull = () => { for (const m of movers) { m.o.getWorldPosition(W); const far = W.distanceTo(camera.position) > Math.max(MIN, m.r * FAR);
+    if (far && m.o.visible) { m.o.visible = false; m.hid = true; } else if (!far && m.hid) { m.o.visible = true; m.hid = false; } } };
+  return {tick: (t) => { if (done) { cull(); return; } if (t0 < 0) { t0 = t; begin(); return; } check(); frames++; if (t - t0 > 2.5 && frames > 20) { done = true; bake(); } }};
+})();
+// phones: the sun's shadow only covers the area around what you are looking at (fewer shadow draws, sharper shadows)
+const SHADOW_NEAR = PHONE ? 75 : 0, SUN_OFF = sun.position.clone();
+if (PHONE) { Object.assign(sun.shadow.camera, {left: -SHADOW_NEAR, right: SHADOW_NEAR, top: SHADOW_NEAR, bottom: -SHADOW_NEAR}); sun.shadow.camera.updateProjectionMatrix(); scene.add(sun.target); }
+const followSun = () => { if (!PHONE) return; const s = (2 * SHADOW_NEAR) / sun.shadow.mapSize.x, x = Math.round(controls.target.x / s) * s, z = Math.round(controls.target.z / s) * s;
+  sun.target.position.set(x, 0, z); sun.position.set(x + SUN_OFF.x, SUN_OFF.y, z + SUN_OFF.z); };
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   NIGHT.tick(dt);
@@ -2626,6 +2693,7 @@ renderer.setAnimationLoop(() => {
     p.needsUpdate = true; flagGeo.computeVertexNormals(); }
   const ph = Math.floor((t * 0.5) % 3); lights.forEach(([m, c], k) => m.material.color.set(2 - ph === k ? c : '#3b3f45'));
   if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = (picked.up ? 0.3 : picked.b.f * FH + 0.4) + Math.sin(t * 4) * 0.15; }
+  BAKE.tick(t); followSun();
   renderer.render(scene, camera);
   placeMktTag(); placeFarmTag();
   if (picked) {
