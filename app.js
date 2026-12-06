@@ -1834,9 +1834,9 @@ STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}
     return g; };
   const ward = tex(512, 160, (c) => { c.fillStyle = '#0b3d2e'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#ffd43b'; c.font = '900 64px Arial'; c.textAlign = 'center'; c.fillText('042  →  3', 256, 72); c.fillStyle = '#fff'; c.font = `800 40px ${FONT}`; c.fillText('رقم الانتظار • العيادة', 256, 132); });
   // forecourt paving with bollards and a yellow-hatched ambulance-only bay
-  plane(W + 7, 4.4, tm('#d8d3c8'), cx + 1.5, 0.06, 10.9, S);
+  plane(W + 7, 4.2, tm('#d8d3c8'), cx + 1.5, 0.06, 10.8, S);
   plane(7, 2.8, new THREE.MeshStandardMaterial({map: canvasTex(512, 200, (c) => { c.fillStyle = '#5c5f66'; c.fillRect(0, 0, 512, 200); c.strokeStyle = '#fcc419'; c.lineWidth = 12; c.strokeRect(8, 8, 496, 184); c.lineWidth = 8; for (let i = -6; i < 18; i++) { c.beginPath(); c.moveTo(i * 40, 192); c.lineTo(i * 40 + 120, 8); c.stroke(); }
-    c.fillStyle = '#5c5f66'; c.fillRect(120, 64, 272, 72); c.fillStyle = '#fcc419'; c.font = `900 52px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('إسعاف فقط', 256, 102); }), roughness: 0.9}), -87, 0.075, 10.4, S).rotation.z = Math.PI;
+    c.fillStyle = '#5c5f66'; c.fillRect(120, 64, 272, 72); c.fillStyle = '#fcc419'; c.font = `900 52px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('إسعاف فقط', 256, 102); }), roughness: 0.9}), -87, 0.1, 10.4, S).rotation.z = Math.PI;
   for (let x = -106; x <= -67; x += 2.4) if (Math.abs(x + 87) > 6 && Math.abs(x + 102.5) > 4) { cyl(0.09, 0.1, 0.85, std('#ced4da', 0.4, 0.4), x, 0.47, 8.95); cyl(0.095, 0.095, 0.06, std('#fcc419'), x, 0.8, 8.95); }
   // ground floor: tiled floor, back + side walls, room dividers, ceiling slab with light panels
   plane(W, D, std('#eef1f3', 0.35), cx, 0.07, cz, S);
@@ -1876,7 +1876,7 @@ STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}
   { const c = grp(-82.9, 0.07, 19.0, -Math.PI / 2); sb(0.6, 1.0, 0.5, std('#e03131', 0.45), 0, 0.55, 0, c); for (let k = 0; k < 4; k++) sb(0.56, 0.02, 0.02, std('#adb5bd'), 0, 0.3 + k * 0.22, 0.26, c); sb(0.4, 0.3, 0.3, std('#fcc419'), 0, 1.2, 0, c); for (const sx of [-0.25, 0.25]) for (const sz of [-0.2, 0.2]) cyl(0.04, 0.04, 0.03, M.caster, sx, 0.04, sz, c, 8).rotation.z = Math.PI / 2; } // crash cart + defibrillator
   wheelchair(-90.6, 16.2, Math.PI * 0.85, 'patient'); person('thobe', 'erv', -89.6, 15.2, Math.PI);
   // ---- operating room (-82..-74): green walls, table with a draped patient, two surgical lights on arms, anaesthesia machine, instrument trolley, scrub sink ----
-  plane(7.8, 11.8, M.floorOR, -78, 0.075, 19, S); plane(7.8, rh, M.wallOR, -78, rh / 2, 24.86, S, 0).rotation.y = Math.PI;
+  plane(7.8, 11.8, M.floorOR, -78, 0.11, 19, S); plane(7.8, rh, M.wallOR, -78, rh / 2, 24.75, S, 0).rotation.y = Math.PI;
   { const t = grp(-78, 0.07, 19.5); sb(0.45, 0.75, 0.6, M.frame, 0, 0.38, 0, t); sb(0.7, 0.1, 2.1, M.dark, 0, 0.82, 0, t); sb(0.62, 0.06, 2.0, std('#1c3d5a', 0.8), 0, 0.89, 0, t); for (const sx of [-1, 1]) sb(0.6, 0.04, 0.16, M.dark, sx * 0.62, 0.86, -0.4, t);
     const p = PEOPLE('patient', 'orp'); p.g.rotation.x = -Math.PI / 2; p.g.position.set(0, 1.02, 0.85); animatePerson(p, 0, false); t.add(p.g); sb(0.9, 0.05, 1.5, std('#2f8f7a', 0.9), 0, 1.12, 0.25, t); sb(0.9, 0.6, 0.05, std('#2f8f7a', 0.9), 0, 1.35, -0.55, t); }
   for (const [dx, dz] of [[-0.6, -0.2], [0.6, 0.5]]) { const L = grp(-78, 0, 19.5); sb(0.3, 0.2, 0.3, M.frame, 0, rh - 0.1, 0, L); const a1 = sb(Math.hypot(dx, dz) + 0.1, 0.08, 0.08, M.frame, dx / 2, rh - 0.3, dz / 2, L); a1.rotation.y = -Math.atan2(dz, dx); sb(0.06, 0.95, 0.06, M.frame, dx, rh - 0.75, dz, L);
@@ -1900,7 +1900,7 @@ STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}
   for (let k = 0; k < 8; k++) cyl(0.012, 0.012, 0.1, std(k % 2 ? '#c92a2a' : '#7048e8'), -70.2 + k * 0.05, 1.04, 23.0, S, 6);
   // glass front: clear for the clinic and emergency, frosted band for privacy at X-ray, theatre and blood bank
   { const g = new THREE.Mesh(new THREE.PlaneGeometry(W, rh), new THREE.MeshStandardMaterial({color: '#a5d8ff', transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide})); g.position.set(cx, rh / 2, z0 - 0.05); S.add(g); }
-  for (const [a0, a1] of [[-99, -92], [-82, -74], [-74, -67]]) plane(a1 - a0, 1.5, M.frost, (a0 + a1) / 2, 1.0, z0 - 0.07, S, 0).rotation.y = Math.PI;
+  for (const [a0, a1] of [[-99, -92], [-82, -74], [-74, -67]]) plane(a1 - a0, 1.5, M.frost, (a0 + a1) / 2, 1.0, z0 + 0.08, S, 0).rotation.y = Math.PI;
   for (let i = 0; i <= 13; i++) sb(0.12, rh, 0.14, std('#b8bec6', 0.3, 0.7), x0 + i * 3, rh / 2, z0 - 0.08);
   sb(W, 0.12, 0.16, std('#b8bec6', 0.3, 0.7), cx, 2.75, z0 - 0.08);
   sign(5.4, 0.78, '#2f9e44', 'العيادات', -102.5, rh + 0.55, z0 - 0.18, '✚ ');
@@ -1930,8 +1930,8 @@ STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}
     g.fillStyle = 'rgba(0,0,0,0.08)'; for (let y = 184; y < 248; y += 8) g.fillRect(8, y, 240, 2); }, true);
   const xe0 = x0 + 2.4, xe1 = x1 - 2.4, cwW = xe1 - xe0; cw.repeat.set(cwW / 1.5, 1);
   const cwM = new THREE.MeshStandardMaterial({map: cw, roughness: 0.15, metalness: 0.35});
-  for (const fl of [1, 2]) { sb(W, rh, D, std('#e9dcc7', 0.9), cx, rh * fl + rh / 2, cz); plane(cwW, rh - 0.5, cwM, (xe0 + xe1) / 2, rh * fl + rh / 2 + 0.25, z0 - 0.02, S, 0).rotation.y = Math.PI;
-    sb(cwW, 0.5, 0.35, std('#f4f5f7', 0.5), (xe0 + xe1) / 2, rh * fl + 0.25, z0 - 0.15); plane(W, rh, facM, cx, rh * fl + rh / 2, z1 + 0.02, S, 0); }
+  for (const fl of [1, 2]) { sb(W - 0.3, rh, D - 0.3, std('#e9dcc7', 0.9), cx, rh * fl + rh / 2, cz); plane(cwW, rh - 0.5, cwM, (xe0 + xe1) / 2, rh * fl + rh / 2 + 0.25, z0 - 0.15, S, 0).rotation.y = Math.PI;
+    sb(cwW, 0.5, 0.35, std('#f4f5f7', 0.5), (xe0 + xe1) / 2, rh * fl + 0.25, z0 - 0.3); plane(W - 4.8, rh, facM, cx, rh * fl + rh / 2, z1 + 0.05, S, 0); }
   { const n = Math.floor(cwW / 1.5) + 1, fin = instanced(new THREE.BoxGeometry(0.1, rh * 2, 0.5), std('#eef0f2', 0.4, 0.5), n); for (let i = 0; i < n; i++) setI(fin, i, [xe0 + i * 1.5, rh * 2, z0 - 0.28]); S.add(fin); }
   const stone = new THREE.MeshStandardMaterial({roughness: 0.85, map: canvasTex(256, 512, (g) => { g.fillStyle = '#e2d6bf'; g.fillRect(0, 0, 256, 512); g.fillStyle = 'rgba(120,100,70,0.18)'; for (let y = 0; y < 512; y += 64) g.fillRect(0, y, 256, 3); for (let y = 0; y < 512; y += 64) for (let x = (y / 64) % 2 ? 64 : 0; x < 256; x += 128) g.fillRect(x, y, 3, 64);
     g.fillStyle = '#2f4f6b'; for (const y of [60, 300]) g.fillRect(110, y, 36, 150); g.fillStyle = 'rgba(255,255,255,0.25)'; for (const y of [60, 300]) g.fillRect(110, y, 12, 150); })});
