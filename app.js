@@ -491,16 +491,14 @@ const shopFront = (g, W, BW_, frame = '#2a2d34') => {
 SHOPS.forEach((sh) => {
   const g = new THREE.Group(); g.position.set(sh.x, 0, -8); city.add(g);
   shopFront(g, 15.6, 18);
-  const aw = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.06, 1.9), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#fff' : sh.bg; c.fillRect(i * 32, 0, 32, 64); } })}));
-  aw.position.set(0, 3.3, 0.9); aw.rotation.x = 0.42; g.add(aw);
   const owners = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o));
   const title = owners.length ? (/^(مطعم|مغسلة|بقالة|سوبر|غسال)/.test(owners[0].n) ? owners[0].n : `${sh.word} ${owners[0].n}`) : sh.word;
-  box(9.4, 2.5, 0.16, '#ffffff', 0, 4.75, 0.25, g);
   const oh = owners.length ? owners[0].h : '';
-  plane(9.2, 2.3, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, sh.bg, oh ? [
+  // cladding, lightbox sign, awning, glass stickers and sidewalk things are added by dressShop further down
+  sh.g = g; sh.signMat = new THREE.MeshBasicMaterial({map: textBoard(1024, 256, sh.bg, oh ? [
     {text: title, y: 96, color: '#fff', font: `900 ${title.length > 12 ? 84 : 104}px ${FONT}`},
     {text: oh, y: 200, color: '#ffe066', font: `800 ${oh.length > 16 ? 50 : 60}px Arial, sans-serif`, dir: 'ltr'},
-  ] : [{text: title, y: 132, color: '#fff', font: `900 ${title.length > 10 ? 110 : 150}px ${FONT}`}])}), 0, 4.75, 0.34, g, 0);
+  ] : [{text: title, y: 132, color: '#fff', font: `900 ${title.length > 10 ? 110 : 150}px ${FONT}`}], '#f1f3f5')});
 });
 // repair workshop (محلات ثانية: the entry that starts with «ورشة») with a tow truck (سطحة) in front
 const WS = {x: 38, bg: '#e8590c'};
@@ -1967,7 +1965,149 @@ const UFURN = {
     uKeeper('ghutra', sd + 'k', W / 2 - 1.4, -2.0, g);
   },
 };
-UFURN['🧺'] = UFURN['🏪']; UFURN['🛒'] = UFURN['🏪'];
+UFURN['🧺'] = (g, W, D, col, sd) => { // laundry: washers with dryers stacked on top along the back wall, a rail of ironed thobes in bags, ironing table, counter
+  uB(W, 0.02, D, '#e7f1fb', 0, 0.02, -D / 2, g);
+  const n = Math.min(10, Math.floor((W - 1.2) / 0.78)), door = (x, y) => { const r = uC(0.23, 0.23, 0.03, '#343a40', x, y, -D + 0.74, g, 20); r.rotation.x = Math.PI / 2; const q = uC(0.18, 0.18, 0.035, ulit('#a5d8ff'), x, y, -D + 0.75, g, 20); q.rotation.x = Math.PI / 2; };
+  for (let i = 0; i < n; i++) { const x = -W / 2 + 0.7 + i * 0.78;
+    uB(0.72, 0.88, 0.66, '#f8f9fa', x, 0.45, -D + 0.4, g); door(x, 0.47); uB(0.5, 0.06, 0.02, '#ced4da', x, 0.82, -D + 0.74, g);
+    uB(0.72, 0.8, 0.66, '#eef1f4', x, 1.3, -D + 0.4, g); door(x, 1.3); }
+  const hang = []; for (let z = -1.8; z > -D + 2.2; z -= 0.2) hang.push(z);
+  uB(0.04, 0.04, D - 3.6, '#adb5bd', W / 2 - 0.55, 2.15, -(1.8 + D - 2.2) / 2, g);
+  for (const z of [-1.7, -D + 2.3]) uB(0.04, 2.15, 0.04, '#adb5bd', W / 2 - 0.55, 1.08, z, g);
+  const hm = instanced(new THREE.BoxGeometry(0.08, 1.4, 0.52), new THREE.MeshLambertMaterial({color: '#f4f7fb'}), hang.length);
+  hang.forEach((z, i) => setI(hm, i, [W / 2 - 0.55, 1.38, z], (random(sd + 'th' + i) - 0.5) * 0.15)); g.add(hm);
+  const ib = new THREE.Group(); ib.position.set(-W / 2 + 1.4, 0, -2.6); g.add(ib); uB(1.5, 0.05, 0.45, '#74c0fc', 0, 0.9, 0, ib); for (const sx of [-0.55, 0.55]) uB(0.04, 0.9, 0.04, '#495057', sx, 0.45, 0, ib); uB(0.25, 0.12, 0.14, '#e9ecef', 0.3, 0.98, 0, ib);
+  uB(2.0, 1.0, 0.6, col, W / 4, 0.5, -1.5, g); uB(2.1, 0.05, 0.7, '#f8f9fa', W / 4, 1.02, -1.5, g); for (let k = 0; k < 3; k++) uB(0.45, 0.25, 0.35, ['#e7f5ff', '#fff', '#d0ebff'][k], W / 4 - 0.6 + k * 0.5, 1.17, -1.5, g); // folded clothes waiting
+  uKeeper('taqiyah', sd + 'k', W / 4, -2.1, g);
+};
+UFURN['🛒'] = UFURN['🏪'];
+// ---- real-street shopfronts for the shops under houses: aluminium cladding in the shop's colour around the glass, a granite
+// plinth, a rolled-up shutter box, a lightbox sign with spotlights, a split AC on the wall, stickers on the glass, and on the
+// sidewalk the things that tell what kind of shop it is ----
+const darker = (c, f) => '#' + new THREE.Color(c).multiplyScalar(f).getHexString();
+const cladTex = (c0) => canvasTex(128, 128, (c) => { c.fillStyle = c0; c.fillRect(0, 0, 128, 128); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 62, 128, 3); c.fillRect(62, 0, 3, 128); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(0, 0, 128, 12); }, true);
+const stripeTex = (col) => canvasTex(256, 64, (c) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#fff' : col; c.fillRect(k * 32, 0, 32, 64); } c.fillStyle = 'rgba(0,0,0,0.08)'; c.fillRect(0, 0, 256, 6); });
+const valanceMat = (col) => new THREE.MeshLambertMaterial({side: THREE.DoubleSide, alphaTest: 0.5, map: canvasTex(512, 48, (c) => { for (let k = 0; k < 16; k++) { c.fillStyle = k % 2 ? '#fff' : col; c.fillRect(k * 32, 0, 32, 26); c.beginPath(); c.arc(k * 32 + 16, 26, 16, 0, Math.PI); c.fill(); } })});
+// writing on the glass (white vinyl letters, or frosted film for shops that keep the inside private)
+const stickerMat = (lines, frost) => new THREE.MeshBasicMaterial({transparent: true, depthWrite: false, map: canvasTex(512, 256, (c) => {
+  if (frost) { c.fillStyle = 'rgba(236,240,244,0.88)'; c.fillRect(0, 0, 512, 256); }
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
+  for (const [t, y, sz, color] of lines) { c.font = `900 ${sz}px ${FONT}`; c.lineWidth = 6; c.strokeStyle = frost ? 'rgba(255,255,255,0)' : 'rgba(0,0,0,0.35)'; c.strokeText(t, 256, y); c.fillStyle = color; c.fillText(t, 256, y); }
+})});
+const OPEN_MAT = new THREE.MeshBasicMaterial({map: canvasTex(256, 100, (c) => { c.fillStyle = '#121214'; c.fillRect(0, 0, 256, 100); c.strokeStyle = '#ff6b6b'; c.lineWidth = 6; c.strokeRect(8, 8, 240, 84); c.shadowColor = '#ff2d2d'; c.shadowBlur = 16; c.fillStyle = '#ffe3e3'; c.font = `900 54px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('مفتوح', 128, 52); })});
+const GLASS_WORDS = {
+  '🍽️': [['برجر • شاورما • بروستد', 90, 50, '#fff'], ['توصيل سريع 🛵', 180, 46, '#ffd43b']],
+  '🛒': [['خضار • فواكه • مواد غذائية', 90, 46, '#fff'], ['مفتوح ٢٤ ساعة', 180, 50, '#ffd43b']],
+  '🧺': [['غسيل • كوي • تنظيف جاف', 90, 48, '#fff'], ['استلام خلال ٢٤ ساعة', 180, 44, '#a5d8ff']],
+  '🌸': [['عطور • دهن عود • بخور', 90, 50, '#ffe8a3'], ['عطور شرقية وفرنسية', 180, 42, '#fff']],
+  '👗': [['تخفيضات ٣٠٪', 90, 64, '#fff'], ['وصل حديثاً', 180, 48, '#ffd43b']],
+  '💇': [['صالون نسائي', 100, 64, '#a61e4d'], ['للسيدات فقط', 185, 46, '#495057']],
+  '📐': [['تصميم • إشراف • رخص بناء', 120, 44, '#1864ab']],
+  '🏪': [['أهلاً وسهلاً', 128, 60, '#fff']],
+};
+const FROST = new Set(['💇', '📐']);
+const AB_MAT = new THREE.MeshBasicMaterial({map: canvasTex(256, 256, (c) => { c.fillStyle = '#23262b'; c.fillRect(0, 0, 256, 256); c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
+  c.fillStyle = '#ffd43b'; c.font = `900 46px ${FONT}`; c.fillText('عرض اليوم', 128, 44); c.fillStyle = '#fff'; c.font = `800 36px ${FONT}`; c.fillText('برجر ١٨', 128, 112); c.fillText('شاورما ٩', 128, 164); c.fillStyle = '#ff8787'; c.fillText('بروستد ٢٢', 128, 216); })});
+const fruitGeo = new THREE.SphereGeometry(0.075, 8, 6);
+const pot = (p, x, z) => { uC(0.24, 0.18, 0.45, '#8d7b6a', x, 0.23, z, p, 12); const f = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), ulit('#2f9e44')); f.position.set(x, 0.78, z); f.scale.set(1, 1.25, 1); p.add(f); };
+// a delivery scooter parked on its side stand (front = +z): tyres with rims and hubs, a raked fork, handlebar with grips,
+// levers and mirrors, headlight + indicators, leg shield, floorboard, seat, engine + chrome exhaust, rear rack with the
+// restaurant's insulated delivery box, tail light and number plate
+const CHROME = new THREE.MeshPhongMaterial({color: '#d9dde2', shininess: 140, specular: '#ffffff'});
+const BIKE_BOX = {};
+const bikeBoxMat = (col) => BIKE_BOX[col] || (BIKE_BOX[col] = new THREE.MeshLambertMaterial({map: canvasTex(256, 224, (c) => { c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, 256, 224); c.fillStyle = col; c.fillRect(0, 0, 256, 54); c.fillRect(0, 190, 256, 34);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = col; c.font = `900 64px ${FONT}`; c.fillText('توصيل', 128, 112); c.fillStyle = '#495057'; c.font = `700 30px ${FONT}`; c.fillText('🛵 طلبك يوصلك حار', 128, 160); })}));
+const deliveryBike = (p, col, sd) => {
+  const k = new THREE.Group(); k.rotation.z = 0.09; p.add(k); // leans on the side stand
+  const axX = (m) => { m.rotation.z = Math.PI / 2; return m; };
+  for (const [wz, front] of [[0.62, true], [-0.58, false]]) {
+    const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.075, 10, 24), ulit('#18181b')); tyre.position.set(0, 0.31, wz); tyre.rotation.y = Math.PI / 2; k.add(tyre);
+    axX(uC(0.18, 0.18, 0.07, '#2b2d33', 0, 0.31, wz, k, 20)); axX(uC(0.16, 0.16, 0.075, CHROME, 0, 0.31, wz, k, 20)); axX(uC(0.05, 0.05, 0.16, '#3a3d44', 0, 0.31, wz, k, 10));
+    for (let i = 0; i < 5; i++) { const sp = uB(0.02, 0.3, 0.03, '#2b2d33', 0, 0.31, wz, k); sp.rotation.x = (i / 5) * Math.PI; }
+    if (front) { const disc = axX(uC(0.11, 0.11, 0.01, CHROME, 0.06, 0.31, wz, k, 16)); disc.position.x = 0.065; }
+  }
+  // front: fork legs, mudguard, cowl with headlight, indicators, handlebar
+  for (const fx of [-0.075, 0.075]) { const f = uC(0.025, 0.03, 0.68, CHROME, fx, 0.64, 0.56, k, 8); f.rotation.x = -0.24; }
+  const mg = uB(0.13, 0.035, 0.42, col, 0, 0.6, 0.62, k); mg.rotation.x = 0.12;
+  uB(0.3, 0.32, 0.22, col, 0, 1.0, 0.47, k);
+  const hl = uC(0.075, 0.08, 0.05, new THREE.MeshBasicMaterial({color: '#fffbe6'}), 0, 1.02, 0.585, k, 16); hl.rotation.x = Math.PI / 2;
+  for (const ix of [-0.17, 0.17]) uB(0.05, 0.035, 0.05, new THREE.MeshBasicMaterial({color: '#ffa94d'}), ix, 0.95, 0.57, k);
+  axX(uC(0.017, 0.017, 0.64, '#2b2d33', 0, 1.18, 0.42, k, 8));
+  for (const sx of [-1, 1]) { axX(uC(0.026, 0.026, 0.12, '#111', sx * 0.3, 1.18, 0.42, k, 8)); const lv = uB(0.14, 0.012, 0.025, '#adb5bd', sx * 0.24, 1.17, 0.47, k); lv.rotation.y = sx * 0.25;
+    const st = uC(0.008, 0.008, 0.2, '#2b2d33', sx * 0.22, 1.28, 0.42, k, 6); st.rotation.z = -sx * 0.3; const mr = uC(0.055, 0.055, 0.015, '#1b1b1f', sx * 0.26, 1.39, 0.42, k, 12); mr.rotation.x = Math.PI / 2; mr.scale.set(1.3, 1, 1); }
+  // middle: leg shield, floorboard, frame, seat
+  const ls = uB(0.4, 0.56, 0.05, col, 0, 0.7, 0.36, k); ls.rotation.x = -0.2;
+  uB(0.3, 0.05, 0.46, '#2b2d33', 0, 0.37, 0.08, k);
+  const fr = uB(0.06, 0.06, 0.5, '#2b2d33', 0, 0.52, 0.32, k); fr.rotation.x = -0.8;
+  uB(0.34, 0.3, 0.7, col, 0, 0.6, -0.32, k); uB(0.3, 0.08, 0.66, '#3a3d44', 0, 0.43, -0.32, k);
+  const seat = uB(0.3, 0.11, 0.62, '#151517', 0, 0.8, -0.27, k); seat.scale.set(1, 1, 1); uB(0.32, 0.02, 0.6, '#2b2d33', 0, 0.75, -0.27, k);
+  // engine, swing arm, exhaust, side stand
+  uB(0.22, 0.22, 0.42, '#6c7077', 0.04, 0.36, -0.38, k); uB(0.05, 0.08, 0.6, '#2b2d33', -0.13, 0.33, -0.33, k);
+  const ex = uC(0.045, 0.055, 0.55, CHROME, 0.17, 0.32, -0.45, k, 10); ex.rotation.x = Math.PI / 2 - 0.12; const tip = uC(0.04, 0.04, 0.06, '#111', 0.17, 0.35, -0.73, k, 10); tip.rotation.x = Math.PI / 2 - 0.12;
+  const ss = uC(0.012, 0.012, 0.36, '#2b2d33', -0.16, 0.16, -0.05, k, 6); ss.rotation.z = -0.5;
+  // back: rack, delivery box, tail light, plate
+  uB(0.36, 0.025, 0.36, '#2b2d33', 0, 0.86, -0.62, k);
+  const bx = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.44), [bikeBoxMat(col), bikeBoxMat(col), ulit(col), ulit('#e9ecef'), bikeBoxMat(col), bikeBoxMat(col)]);
+  bx.position.set(0, 1.09, -0.62); k.add(bx); uB(0.48, 0.03, 0.46, col, 0, 1.31, -0.62, k);
+  uB(0.16, 0.06, 0.03, new THREE.MeshBasicMaterial({color: '#ff3b3b'}), 0, 0.7, -0.68, k);
+  for (const ix of [-0.12, 0.12]) uB(0.04, 0.03, 0.04, new THREE.MeshBasicMaterial({color: '#ffa94d'}), ix, 0.7, -0.68, k);
+  uB(0.2, 0.11, 0.01, ulit('#f8f9fa'), 0, 0.58, -0.7, k); uB(0.2, 0.025, 0.012, ulit('#1c7ed6'), 0, 0.62, -0.705, k);
+};
+const dressShop = (g, b, s, zf, W, col, icon, sd, signMat) => {
+  const hw = W / 2, door = 1.3, pw = hw - door - 0.14, pcx = (hw + door) / 2;
+  const at = (lx, lz) => { const p = new THREE.Group(); p.position.set(lx, sidewalkY(b.x + s * lx, zf + s * lz), lz); g.add(p); return p; };
+  // cladding + plinth + shutter box
+  const clad = toon({map: cladTex(icon === '🌸' ? '#211c18' : darker(col, 0.72))});
+  const fas = new THREE.Mesh(new THREE.BoxGeometry(W + 0.9, 0.62, 0.28), clad); fas.position.set(0, 3.2, 0.15); g.add(fas);
+  for (const sx of [-1, 1]) { const pr = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.9, 0.28), clad); pr.position.set(sx * (hw + 0.22), 1.45, 0.15); g.add(pr); }
+  box(W + 0.95, 0.24, 0.34, '#4a4d55', 0, 0.12, 0.16, g);
+  if (icon === '🌸') for (const y of [2.9, 3.5]) box(W + 0.96, 0.05, 0.3, '#d4af37', 0, y, 0.16, g);
+  box(W - 0.1, 0.28, 0.3, '#b7bcc3', 0, 2.75, 0.28, g);
+  for (const sx of [-1, 1]) box(0.07, 2.55, 0.08, '#9aa0a8', sx * (hw - 0.07), 1.3, 0.2, g);
+  // lightbox sign with two spotlights on arms
+  const sw = Math.min(W, 10.4);
+  box(sw + 0.34, 2.56, 0.36, '#d5d9de', 0, 4.6, 0.2, g);
+  plane(sw, 2.3, signMat, 0, 4.6, 0.385, g, 0);
+  for (const sx of [-0.32, 0.32]) { box(0.06, 0.06, 0.75, '#2b2d33', sx * sw, 5.98, 0.6, g); const h = uC(0.08, 0.11, 0.22, '#2b2d33', sx * sw, 5.92, 0.98, g, 10); h.rotation.x = 0.8; }
+  // split AC on the wall beside the sign, its pipe going up to the flat above
+  if (b.w / 2 - sw / 2 > 1.5) { const ax = (sw / 2 + 0.85) * (random(sd + 'ac') < 0.5 ? -1 : 1);
+    box(0.86, 0.6, 0.32, '#eef0f2', ax, 4.15, 0.18, g); const f = uC(0.21, 0.21, 0.02, '#5c6066', ax - 0.1, 4.15, 0.35, g, 16); f.rotation.x = Math.PI / 2;
+    box(0.05, 1.1, 0.05, '#f1f3f5', ax + 0.32, 5.0, 0.06, g); }
+  // awning: shops that sell food keep the sun off their door
+  if (['🍽️', '🛒', '🏪'].includes(icon)) {
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.05, 1.6), toon({map: stripeTex(col)})); aw.position.set(0, 2.66, 1.2); aw.rotation.x = 0.35; g.add(aw);
+    uP(W + 0.2, 0.32, valanceMat(col), 0, 2.22, 1.96, g);
+    for (const sx of [-1, 1]) { const arm = box(0.04, 0.04, 1.6, '#495057', sx * (hw + 0.08), 2.6, 1.2, g); arm.rotation.x = 0.35; }
+  }
+  // the glass: words on the left pane, a lit «مفتوح» sign on the right one
+  const words = GLASS_WORDS[icon] ?? GLASS_WORDS['🏪'], frost = FROST.has(icon);
+  if (frost) for (const sx of [-1, 1]) uP(pw, 1.5, stickerMat(sx < 0 ? words : [], true), sx * pcx, 0.95, 0.115, g);
+  else uP(pw, pw / 2, stickerMat(words, false), -pcx, 1.25, 0.115, g);
+  uP(0.72, 0.28, OPEN_MAT, pcx, 2.15, 0.115, g);
+  // on the sidewalk / in the window
+  if (icon === '🍽️') {
+    const ab = at(hw - 0.8, 1.6); for (const sz of [-1, 1]) { const l = uB(0.6, 0.95, 0.03, '#2b2b31', 0, 0.47, sz * 0.13, ab); l.rotation.x = sz * 0.28; }
+    uP(0.52, 0.52, AB_MAT, 0, 0.55, 0.15, ab, 0, -0.28);
+    for (const tx of [-hw + 1.0, -hw + 2.7]) { if (tx > -door - 0.6) continue; const t = at(tx, 1.7); uB(0.7, 0.04, 0.7, '#f1f3f5', 0, 0.74, 0, t); uB(0.06, 0.72, 0.06, '#495057', 0, 0.37, 0, t); uChair(t, -0.6, 0, Math.PI / 2, col); uChair(t, 0.6, 0, -Math.PI / 2, col); }
+    const mb = at(door + 0.6, 2.5); mb.rotation.y = Math.PI / 2; deliveryBike(mb, col, sd);
+    pot(at(-door - 0.45, 0.55), 0, 0); pot(at(door + 0.45, 0.55), 0, 0);
+  } else if (icon === '🛒' || icon === '🏪') {
+    const st = at(-hw + 1.3, 1.1), fr = []; // fruit and veg crates on a tiered stand
+    for (let r = 0; r < 3; r++) { uB(1.9, 0.06, 0.42, '#8b6b45', 0, 0.35 + r * 0.28, -0.3 + r * 0.32 - 0.32, st); for (let c2 = 0; c2 < 4; c2++) { uB(0.44, 0.16, 0.38, '#b08655', -0.69 + c2 * 0.46, 0.46 + r * 0.28, -0.62 + r * 0.32, st); for (let k = 0; k < 6; k++) fr.push([-0.82 + c2 * 0.46 + (k % 3) * 0.13, 0.57 + r * 0.28, -0.69 + r * 0.32 + Math.floor(k / 3) * 0.14, (r * 4 + c2) % 6]); } }
+    for (const sx of [-0.92, 0.92]) uB(0.05, 0.95, 1.1, '#6b4f30', sx, 0.47, -0.3, st);
+    const fm = instanced(fruitGeo, new THREE.MeshLambertMaterial({color: '#fff'}), fr.length); const FC = ['#e03131', '#f76707', '#fab005', '#2f9e44', '#ae3ec9', '#94d82d'];
+    fr.forEach(([x, y, z, k], i) => { setI(fm, i, [x, y, z]); fm.setColorAt(i, new THREE.Color(FC[k])); }); st.add(fm);
+    const wp = at(hw - 0.75, 1.3); for (let y = 0; y < 3; y++) for (let k = 0; k < 2; k++) uB(0.5, 0.3, 0.34, ulit('#74c0fc'), 0, 0.16 + y * 0.31, -0.18 + k * 0.36, wp);
+    const fz = at(hw - 1.85, 1.2); uB(1.1, 0.85, 0.65, '#f8f9fa', 0, 0.43, 0, fz); uB(1.0, 0.04, 0.55, new THREE.MeshPhongMaterial({color: '#d0ebff', shininess: 120}), 0, 0.87, 0, fz); uB(1.1, 0.18, 0.02, ulit('#1c7ed6'), 0, 0.65, 0.33, fz);
+  } else if (icon === '🌸') {
+    for (const sx of [-1, 1]) { const u = at(sx * (door + 0.45), 0.6); uC(0.16, 0.24, 0.5, '#b08d3c', 0, 0.25, 0, u, 12); uC(0.26, 0.16, 0.3, '#d4af37', 0, 0.65, 0, u, 12); uC(0.05, 0.12, 0.25, '#d4af37', 0, 0.92, 0, u, 8); }
+  } else if (icon === '👗') { // mannequins in the window
+    for (const [mx, c2] of [[-pcx - 0.5, '#111'], [-pcx + 0.6, '#d6336c'], [pcx - 0.3, '#1864ab']]) { const m = at(mx, -0.7); m.position.y = 0;
+      uC(0.18, 0.18, 0.04, '#adb5bd', 0, 0.02, 0, m); uC(0.02, 0.02, 0.5, '#adb5bd', 0, 0.27, 0, m, 6); uC(0.16, 0.36, 1.05, c2, 0, 1.0, 0, m, 14); uC(0.16, 0.13, 0.32, c2, 0, 1.68, 0, m, 12);
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), ulit('#f1f3f5')); hd.position.set(0, 2.0, 0); m.add(hd); }
+  } else { pot(at(-door - 0.45, 0.55), 0, 0); pot(at(door + 0.45, 0.55), 0, 0); }
+};
+SHOPS.forEach((sh) => dressShop(sh.g, {x: sh.x, w: 18}, 1, -8, 15.6, sh.bg, {'بقالات': '🛒', 'مغاسل': '🧺', 'مطاعم': '🍽️'}[sh.key], 'm' + sh.x, sh.signMat));
 const underRoom = (g, W, D, col, icon, sd, wall) => {
   uP(W, D, ulit('#f8f9fa'), 0, FH - 0.03, -D / 2, g, 0, Math.PI / 2);
   uP(W, FH, ulit(wall), 0, FH / 2, -D, g);
@@ -1987,14 +2127,11 @@ const SIGN_SUB = {'@زينالعابدينعلاءالياسري': 'زين ال�
     const RW = b.w - 0.5, RD = Math.min(b.d - 0.6, 11);
     underRoom(g, RW, RD, col, icon, 'u' + b.x + b.z, UWALL[icon] ?? '#f8f9fa');
     shopFront(g, W, b.w, '#2a2d34');
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.06, 1.5), toon({map: canvasTex(256, 64, (c) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#fff' : col; c.fillRect(k * 32, 0, 32, 64); } })}));
-    aw.position.set(0, 3.05, 0.8); aw.rotation.x = 0.42; g.add(aw);
-    const t = `${icon} ${o.n}`, sw = Math.min(W, 10.4);
-    box(sw + 0.2, 2.35, 0.14, '#111', 0, 4.55, 0.12, g);
-    plane(sw, 2.2, new THREE.MeshBasicMaterial({map: textBoard(1024, 220, col, [
-      {text: t, y: 76, color: '#fff', font: `900 ${t.length > 14 ? 66 : 80}px ${FONT}`},
-      SIGN_SUB[o.h] ? {text: SIGN_SUB[o.h], y: 164, color: '#ffe066', font: `800 56px ${FONT}`} : {text: o.h, y: 164, color: '#ffe066', font: `800 ${o.h.length > 16 ? 50 : 58}px Arial, sans-serif`, dir: 'ltr'},
-    ])}), 0, 4.55, 0.21, g, 0);
+    const t = `${icon} ${o.n}`;
+    dressShop(g, b, s, zf, W, col, icon, 'u' + b.x + b.z, new THREE.MeshBasicMaterial({map: textBoard(1024, 230, col, [
+      {text: t, y: 80, color: '#fff', font: `900 ${t.length > 14 ? 66 : 80}px ${FONT}`},
+      SIGN_SUB[o.h] ? {text: SIGN_SUB[o.h], y: 170, color: '#ffe066', font: `800 56px ${FONT}`} : {text: o.h, y: 170, color: '#ffe066', font: `800 ${o.h.length > 16 ? 50 : 58}px Arial, sans-serif`, dir: 'ltr'},
+    ], '#f1f3f5')}));
     underShops.push({n: o.n, h: o.h, owner: SIGN_SUB[o.h] ? {...o, h: '', n: SIGN_SUB[o.h]} : o, kind: 'محل', icon, note: 'محل تحت بيت', x: b.x, b: {x: b.x, z: zf + s * 0.6, w: 8, d: 3, f: 1}, front: s * 15.5, up: 5.5, ty: 3, ringDz: s * 3.4});
   });
 }
