@@ -108,7 +108,8 @@ const buildGeo = (blds) => {
     const g = walls[b.v], uw = Math.max(1, Math.round(b.w / BW)), ud = Math.max(1, Math.round(b.d / BW));
     if (b.open) { g.p.push(x0, FH, z1, x1, FH, z1, x1, h, z1, x0, FH, z1, x1, h, z1, x0, h, z1); for (let i = 0; i < 6; i++) g.n.push(0, 0, 1); g.u.push(0, 1, uw, 1, uw, b.f, 0, 1, uw, b.f, 0, b.f); } // ground floor left open (a shop)
     else quad(g, [x0, 0, z1], [x1, 0, z1], [x1, h, z1], [x0, h, z1], [0, 0, 1], uw, b.f);
-    quad(g, [x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], uw, b.f);
+    if (b.openBack) quad(g, [x1, FH, z0], [x0, FH, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], uw, b.f - 1); // ground floor open (a shop facing -z)
+    else quad(g, [x1, 0, z0], [x0, 0, z0], [x0, h, z0], [x1, h, z0], [0, 0, -1], uw, b.f);
     quad(g, [x1, 0, z1], [x1, 0, z0], [x1, h, z0], [x1, h, z1], [1, 0, 0], ud, b.f);
     quad(g, [x0, 0, z0], [x0, 0, z1], [x0, h, z1], [x0, h, z0], [-1, 0, 0], ud, b.f);
     quad(roof, [x0, h, z1], [x1, h, z1], [x1, h, z0], [x0, h, z0], [0, 1, 0], b.w / 4, b.d / 4);
@@ -362,6 +363,28 @@ STALLS.forEach(([x, z], i) => { if (random('st' + i) > 0.55) return; const c = c
 // buildings
 const blds = layout();
 for (const b of blds) if ((b.z === -16 && [-38, -18, 18, 38].includes(b.x)) || (Math.abs(b.x + 94) < 0.6 && Math.abs(b.z + b.d / 2 + 9) < 0.6)) b.open = true;
+// followers' shops on the ground floor of houses (restaurants after the first, salons, perfumes, clothes, offices…):
+// no separate market (one main market only), a glass front + awning + sign on the street side of a house
+const UNDER_SKIP = (o) => /^(سوق|ورشة|ألعاب|مزرعة|علم)/.test(o.n) || o.n.includes('الإطفاء') || o.n.includes('عمار');
+const UNDER_LOOK = [
+  [/مطعم|تسالي|مشويات|بخاري/, '🍽️', '#c92a2a'], [/عطور|عطر/, '🌸', '#862e9c'], [/صالون|كوافير/, '💇', '#d6336c'],
+  [/ملابس|أزياء|عبايات/, '👗', '#e8590c'], [/مكتب|مهندس|محامي/, '📐', '#1864ab'], [/مغسلة|غسال/, '🧺', '#1c7ed6'],
+  [/بقالة|سوبر|ماركت/, '🛒', '#2f9e44'], [/./, '🏪', '#5f3dc4'],
+];
+const underOwners = [
+  ...['بقالات', 'مغاسل', 'مطاعم'].flatMap((k) => (data.shops[k] ?? []).filter((o) => o !== (k === 'مطاعم' ? (data.shops['مطاعم'] ?? [])[0] : null)).slice(1)),
+  ...(data.shops['محلات ثانية'] ?? []).filter((o) => !UNDER_SKIP(o)),
+];
+// street-facing houses: every building's street side is at cell centre ± 19; main street (z -9) first, then nearest the centre.
+// Their ground floor is left open (b.open faces +z, b.openBack faces -z) and a real shop is built inside further down.
+const UNDER = [];
+{
+  const face = (b) => { const cz = (Math.floor(b.z / CELL) + 0.5) * CELL; return b.z > cz ? 1 : -1; };
+  const taken = (b) => b.open || b.z === -16 || (b.x > 60 && b.x < 100 && b.z > -45 && b.z < 30);
+  const spots = blds.filter((b) => !taken(b) && b.w > 11)
+    .sort((a, b) => (Math.abs(a.z + a.d / 2 + 9) < 0.6 ? 0 : 1) - (Math.abs(b.z + b.d / 2 + 9) < 0.6 ? 0 : 1) || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  underOwners.forEach((o, i) => { const b = spots[i]; if (!b) return; const s = face(b); if (s > 0) b.open = true; else b.openBack = true; UNDER.push({o, b, s}); });
+}
 const CAND = [...blds].filter((b) => b.w > 9 && b.d > 7).sort((a, b) => Math.hypot(a.x, a.z + 14) - Math.hypot(b.x, b.z + 14));
 const bAt = (x, z) => CAND.find((b) => Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01);
 const liveB = liveData.houses.map((r) => bAt(r.x, r.z)).filter(Boolean);
@@ -401,7 +424,7 @@ for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) >
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
 palms.push([FAHAD[0], FAHAD[1], 1.5]);
 // palms that stood inside a shop building (hidden before, visible now that the shops are open)
-for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => b.open && Math.abs(palms[i][0] - b.x) < b.w / 2 + 0.6 && Math.abs(palms[i][1] - b.z) < b.d / 2 + 0.6)) palms.splice(i, 1);
+for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => (b.open || b.openBack) && Math.abs(palms[i][0] - b.x) < b.w / 2 + 0.6 && Math.abs(palms[i][1] - b.z) < b.d / 2 + 0.6)) palms.splice(i, 1);
 // keep the civil-defence apron clear (the engines drive straight out to the main street)
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] < 96 && palms[i][1] > 5 && palms[i][1] < 14) palms.splice(i, 1);
 {
@@ -1755,41 +1778,120 @@ if (gameOwner) {
   ], CY)}), 0, 4.3, 0.21, g, 0);
 }
 
-// followers' shops on the ground floor of houses (restaurants after the first, salons, perfumes, clothes, offices…):
-// no separate market (one main market only), a glass front + awning + sign on the street side of a house
-const UNDER_SKIP = (o) => /^(سوق|ورشة|ألعاب|مزرعة|علم)/.test(o.n) || o.n.includes('الإطفاء') || o.n.includes('عمار');
-const UNDER_LOOK = [
-  [/مطعم|تسالي|مشويات|بخاري/, '🍽️', '#c92a2a'], [/عطور|عطر/, '🌸', '#862e9c'], [/صالون|كوافير/, '💇', '#d6336c'],
-  [/ملابس|أزياء|عبايات/, '👗', '#e8590c'], [/مكتب|مهندس|محامي/, '📐', '#1864ab'], [/مغسلة|غسال/, '🧺', '#1c7ed6'],
-  [/بقالة|سوبر|ماركت/, '🛒', '#2f9e44'], [/./, '🏪', '#5f3dc4'],
-];
-const underOwners = [
-  ...['بقالات', 'مغاسل', 'مطاعم'].flatMap((k) => (data.shops[k] ?? []).filter((o) => !MK_USED.has(o)).slice(1)),
-  ...(data.shops['محلات ثانية'] ?? []).filter((o) => !UNDER_SKIP(o)),
-];
+// ---- real rooms for the shops under houses: the ground floor is open, a lit room with furniture per kind of shop ----
+const UL = {}; const ulit = (c) => (UL[c] || (UL[c] = new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.12})));
+const uB = (w, h, d, c, x, y, z, p, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? ulit(c) : c); m.position.set(x, y, z); m.rotation.y = ry; p.add(m); return m; };
+const uC = (rt, rb, h, c, x, y, z, p, seg = 14) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), typeof c === 'string' ? ulit(c) : c); m.position.set(x, y, z); p.add(m); return m; };
+const uP = (w, h, mat, x, y, z, p, ry = 0, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); p.add(m); return m; };
+const uTex = (w, h, draw) => new THREE.MeshBasicMaterial({map: canvasTex(w, h, draw)});
+const uKeeper = (kind, seed, x, z, g, ry = 0) => { const p = PEOPLE(kind, seed); p.g.position.set(x, 0.03, z); p.g.rotation.y = ry; animatePerson(p, 0, false); g.add(p.g); return p; };
+const uChair = (g, x, z, ry, c) => { const k = new THREE.Group(); k.position.set(x, 0, z); k.rotation.y = ry; g.add(k);
+  uB(0.45, 0.06, 0.45, c, 0, 0.46, 0, k); uB(0.45, 0.5, 0.06, c, 0, 0.72, -0.2, k); for (const [a, b2] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) uB(0.04, 0.46, 0.04, '#3a3a3a', a, 0.23, b2, k); };
+const uShelves = (g, w, h, d, x, z, ry, wood, fill, rows = 4) => { const k = new THREE.Group(); k.position.set(x, 0, z); k.rotation.y = ry; g.add(k);
+  uB(w, h, 0.05, wood, 0, h / 2, -d / 2, k); for (const sx of [-w / 2, w / 2]) uB(0.05, h, d, wood, sx, h / 2, 0, k);
+  for (let r = 0; r <= rows; r++) uB(w, 0.04, d, wood, 0, 0.12 + r * (h - 0.2) / rows, 0, k);
+  if (fill) for (let r = 0; r < rows; r++) fill(k, 0.14 + r * (h - 0.2) / rows, (h - 0.2) / rows, r); return k; };
+// a food menu board with pictures and prices (no brands)
+const menuMat = (col, items) => uTex(512, 192, (c) => { c.fillStyle = '#1b1b1f'; c.fillRect(0, 0, 512, 192); c.fillStyle = col; c.fillRect(0, 0, 512, 30);
+  c.fillStyle = '#fff'; c.font = `900 22px ${FONT}`; c.textAlign = 'center'; c.fillText('المنيو', 256, 22);
+  items.forEach(([emo, name, pr], i) => { const x = 64 + i * 128; c.fillStyle = '#2b2b31'; c.fillRect(x - 56, 40, 112, 140); c.font = `54px ${FONT}`; c.fillText(emo, x, 104);
+    c.fillStyle = '#fff'; c.font = `800 20px ${FONT}`; c.fillText(name, x, 142); c.fillStyle = '#ffd43b'; c.font = `800 18px ${FONT}`; c.fillText(pr + ' ريال', x, 168); c.fillStyle = '#fff'; }); });
+const UFURN = {
+  '🍽️': (g, W, D, col, sd) => { // restaurant: menu board, counter + till, drinks fridge, tables with chairs, a cook at the grill
+    uB(W, 0.02, D, '#e9e2d4', 0, 0.02, -D / 2, g);
+    uB(W * 0.55, 1.05, 0.7, '#7a5537', -W * 0.12, 0.53, -D + 1.7, g); uB(W * 0.55 + 0.1, 0.06, 0.82, '#f1f3f5', -W * 0.12, 1.08, -D + 1.7, g);
+    uB(0.42, 0.3, 0.06, '#111', -W * 0.3, 1.33, -D + 1.6, g); uB(0.35, 0.22, 0.03, ulit('#4dabf7'), -W * 0.3, 1.34, -D + 1.565, g);
+    uP(W * 0.6, 1.2, menuMat(col, [['🍔', 'برجر', 18], ['🌯', 'شاورما', 9], ['🍗', 'بروستد', 22], ['🍕', 'بيتزا', 25]]), -W * 0.12, 2.35, -D + 0.04, g);
+    uB(1.4, 0.9, 0.7, '#adb5bd', W * 0.25, 0.45, -D + 0.5, g); uB(1.2, 0.04, 0.55, '#e8590c', W * 0.25, 0.92, -D + 0.5, g); uB(1.6, 0.5, 0.9, '#ced4da', W * 0.25, 2.6, -D + 0.5, g); uB(0.35, 0.4, 0.35, '#ced4da', W * 0.25, 3.0, -D + 0.5, g); // grill under a hood
+    uKeeper('taqiyah', sd + 'k', -W * 0.12, -D + 0.9, g); 
+    const fr = uB(1.0, 2.1, 0.7, '#dee2e6', W / 2 - 0.7, 1.05, -D + 1.6, g); uP(0.8, 1.7, uTex(64, 128, (c) => { c.fillStyle = '#d0ebff'; c.fillRect(0, 0, 64, 128); for (let r = 0; r < 5; r++) for (let k = 0; k < 4; k++) { c.fillStyle = ['#e03131', '#2f9e44', '#f76707', '#1c7ed6'][(r + k) % 4]; c.fillRect(4 + k * 15, 8 + r * 24, 10, 18); } }), W / 2 - 0.7, 1.1, -D + 1.96 + 0.01, g);
+    const tz = [-1.8, -3.9], tx = [-W * 0.28, W * 0.1];
+    for (const z of tz) for (const x of tx) { if (-z > D - 2.4) continue; uC(0.55, 0.55, 0.05, '#f8f9fa', x, 0.76, z, g, 20); uC(0.06, 0.06, 0.74, '#495057', x, 0.38, z, g);
+      for (const [dx, dz, ry] of [[0.8, 0, -Math.PI / 2], [-0.8, 0, Math.PI / 2]]) uChair(g, x + dx, z + dz, ry, col); }
+  },
+  '🌸': (g, W, D, col, sd) => { // perfumes: dark wood walls lined with lit bottles, a glass display in the middle, incense burner on the counter
+    uB(W, 0.02, D, '#3b2a20', 0, 0.02, -D / 2, g);
+    const bottles = [];
+    const fill = (k, y, h, r) => { for (let i = 0; i < 9; i++) bottles.push([k, -1.15 + i * 0.29, y, r, i]); };
+    const sh = [uShelves(g, 2.7, 2.6, 0.45, -W / 2 + 0.3, -D / 2, Math.PI / 2, '#5c3b24', fill), uShelves(g, 2.7, 2.6, 0.45, W / 2 - 0.3, -D / 2, -Math.PI / 2, '#5c3b24', fill), uShelves(g, 2.7, 2.6, 0.45, 0, -D + 0.3, 0, '#5c3b24', fill)];
+    const cols = ['#d4a017', '#c2255c', '#7048e8', '#e8590c', '#a61e4d', '#f1c40f', '#1c7ed6'];
+    for (const [k, x, y, r, i] of bottles) { const c = cols[(i + r * 3) % cols.length]; uC(0.07, 0.09, 0.26, new THREE.MeshPhongMaterial({color: c, emissive: c, emissiveIntensity: 0.25, shininess: 90}), x, y + 0.13, 0.05, k, 8); uC(0.03, 0.03, 0.06, '#d4af37', x, y + 0.29, 0.05, k, 6); }
+    uB(2.0, 0.9, 1.0, '#5c3b24', 0, 0.45, -D / 2 + 0.6, g); uB(2.0, 0.5, 1.0, new THREE.MeshPhongMaterial({color: '#e7f5ff', transparent: true, opacity: 0.3}), 0, 1.15, -D / 2 + 0.6, g);
+    for (let i = 0; i < 5; i++) uC(0.09, 0.11, 0.3, new THREE.MeshPhongMaterial({color: cols[i], emissive: cols[i], emissiveIntensity: 0.3}), -0.7 + i * 0.35, 1.05, -D / 2 + 0.6, g, 8);
+    uB(2.4, 1.0, 0.6, '#2b1d14', 0, 0.5, -D + 1.4, g); uB(2.5, 0.05, 0.7, '#d4af37', 0, 1.02, -D + 1.4, g);
+    uC(0.12, 0.16, 0.28, '#d4af37', 0.8, 1.18, -D + 1.4, g, 8); // مبخرة
+    uKeeper('shemagh', sd + 'k', -0.3, -D + 0.85, g);
+  },
+  '💇': (g, W, D, col) => { // salon: styling chairs facing big mirrors on the back wall, wash basins, reception desk, waiting sofa, product shelf
+    uB(W, 0.02, D, '#f8f0f2', 0, 0.02, -D / 2, g);
+    const n = Math.min(4, Math.floor((W - 2) / 2.2)), mir = new THREE.MeshPhongMaterial({color: '#dbe4ee', shininess: 140, specular: '#ffffff'});
+    for (let i = 0; i < n; i++) { const x = -((n - 1) * 2.2) / 2 + i * 2.2;
+      uB(1.3, 1.5, 0.06, col, x, 1.7, -D + 0.05, g); uP(1.15, 1.35, mir, x, 1.7, -D + 0.09, g);
+      for (let k = 0; k < 6; k++) uB(0.08, 0.08, 0.08, ulit('#fff9db'), x - 0.6 + k * 0.24, 2.48, -D + 0.1, g); // mirror bulbs
+      uB(1.3, 0.06, 0.45, '#fff', x, 0.95, -D + 0.3, g); uC(0.05, 0.05, 0.2, '#ae3ec9', x - 0.4, 1.08, -D + 0.3, g, 8); uC(0.04, 0.04, 0.14, '#fab005', x - 0.25, 1.05, -D + 0.3, g, 8); uB(0.25, 0.08, 0.15, '#222', x + 0.35, 1.02, -D + 0.3, g); // products + dryer
+      const ch = new THREE.Group(); ch.position.set(x, 0, -D + 1.3); g.add(ch); uC(0.25, 0.3, 0.4, '#222', 0, 0.2, 0, ch); uB(0.6, 0.12, 0.6, '#1b1b1f', 0, 0.55, 0, ch); uB(0.6, 0.75, 0.1, '#1b1b1f', 0, 0.95, 0.27, ch); for (const sx of [-0.3, 0.3]) uB(0.07, 0.07, 0.5, '#1b1b1f', sx, 0.78, 0, ch); }
+    uB(1.4, 0.9, 0.6, '#f1f3f5', -W / 2 + 1.1, 0.45, -D / 2, g, Math.PI / 2); uC(0.26, 0.2, 0.12, '#fff', -W / 2 + 1.1, 0.95, -D / 2, g); // wash basin
+    uB(0.6, 1.0, 0.9, '#222', -W / 2 + 1.9, 0.5, -D / 2, g);
+    uB(1.8, 1.05, 0.6, col, W / 4, 0.53, -1.5, g); uB(1.9, 0.05, 0.7, '#fff', W / 4, 1.07, -1.5, g); uB(0.35, 0.25, 0.04, '#111', W / 4 + 0.4, 1.25, -1.6, g); // reception
+    uB(2.0, 0.42, 0.75, '#f8f9fa', -W / 4, 0.25, -1.4, g); uB(2.0, 0.55, 0.15, '#f8f9fa', -W / 4, 0.7, -1.75, g); for (const sx of [-0.8, 0.8]) uB(0.4, 0.2, 0.35, col, -W / 4 + sx, 0.55, -1.4, g); // sofa + cushions
+    uShelves(g, 1.6, 1.8, 0.35, W / 2 - 0.25, -D / 2, -Math.PI / 2, '#fff', (k, y, h, r) => { for (let i = 0; i < 6; i++) uC(0.05, 0.05, 0.18, ['#d6336c', '#ae3ec9', '#fab005'][(i + r) % 3], -0.6 + i * 0.24, y + 0.09, 0, k, 8); }, 3);
+    uC(0.25, 0.2, 0.5, '#e9ecef', W / 2 - 0.6, 0.25, -1.2, g); for (let k = 0; k < 5; k++) uC(0.02, 0.02, 0.8, '#2f9e44', W / 2 - 0.6 + (k - 2) * 0.06, 0.85, -1.2, g, 5); // plant
+  },
+  '👗': (g, W, D, col, sd) => { // clothes: two rails of hanging clothes, wall shelves of folded clothes, fitting room, mirror, counter
+    uB(W, 0.02, D, '#efe7dc', 0, 0.02, -D / 2, g);
+    const hang = []; const cols = ['#111', '#1c1c2b', '#7048e8', '#e8590c', '#2f9e44', '#c92a2a', '#f8f9fa', '#1864ab', '#d6336c'];
+    for (const x of [-W * 0.22, W * 0.12]) { for (const z of [-1.4, -D + 2.6]) { if (z > -1.2) continue; uC(0.02, 0.02, 1.5, '#adb5bd', x, 0.75, z - 0.0, g, 6); }
+      uB(0.04, 0.04, D - 3.8, '#adb5bd', x, 1.5, -(1.4 + D - 2.6) / 2, g);
+      for (let z = -1.6; z > -D + 2.8; z -= 0.22) hang.push([x, z]); }
+    const hm = instanced(new THREE.BoxGeometry(0.5, 1.0, 0.06), new THREE.MeshLambertMaterial({color: '#fff'}), hang.length);
+    hang.forEach(([x, z], i) => { setI(hm, i, [x, 0.95, z], Math.PI / 2 + (random(sd + i) - 0.5) * 0.2); hm.setColorAt(i, new THREE.Color(cols[Math.floor(random(sd + 'c' + i) * cols.length)])); }); g.add(hm);
+    uShelves(g, 3.0, 2.4, 0.5, W / 2 - 0.3, -D / 2 - 0.5, -Math.PI / 2, '#fff', (k, y, h, r) => { for (let i = 0; i < 5; i++) for (let j = 0; j < 2; j++) uB(0.45, 0.09, 0.4, cols[(i + r + j) % cols.length], -1.2 + i * 0.6, y + 0.05 + j * 0.1, 0, k); });
+    uB(1.4, 2.3, 0.05, '#adb5bd', -W / 2 + 0.8, 1.15, -D + 1.6, g); uB(1.4, 2.0, 0.04, ulit(col), -W / 2 + 0.8, 1.15, -D + 0.3 + 1.3, g); // fitting room curtain
+    uP(0.7, 1.8, new THREE.MeshPhongMaterial({color: '#dbe4ee', shininess: 140, specular: '#fff'}), -W / 2 + 0.03, 1.2, -2.4, g, Math.PI / 2);
+    uB(1.8, 1.0, 0.6, '#f1f3f5', W * 0.15, 0.5, -D + 1.0, g); uKeeper('suit', sd + 'k', W * 0.15, -D + 0.5, g);
+  },
+  '📐': (g, W, D, col, sd) => { // engineering office: desks with screens, a drafting table with a plan, blueprints on the wall, binders, meeting table
+    uB(W, 0.02, D, '#c9ced6', 0, 0.02, -D / 2, g);
+    const bp = uTex(256, 160, (c) => { c.fillStyle = '#1864ab'; c.fillRect(0, 0, 256, 160); c.strokeStyle = '#e7f5ff'; c.lineWidth = 2; c.strokeRect(20, 20, 140, 110); c.strokeRect(20, 20, 70, 55); c.strokeRect(90, 75, 70, 55); c.beginPath(); c.arc(90, 75, 30, 0, Math.PI / 2); c.stroke(); for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(180, 30 + i * 18); c.lineTo(240, 30 + i * 18); c.stroke(); } });
+    uP(1.6, 1.0, bp, -W / 4, 2.0, -D + 0.04, g); uP(1.6, 1.0, bp, W / 5, 2.0, -D + 0.04, g);
+    for (const [x, z] of [[-W / 4, -D + 1.4], [W / 5, -D + 1.4]]) { uB(1.6, 0.05, 0.8, '#f1f3f5', x, 0.76, z, g); for (const sx of [-0.75, 0.75]) uB(0.05, 0.74, 0.75, '#495057', x + sx, 0.38, z, g);
+      uB(0.7, 0.42, 0.04, '#111', x, 1.05, z - 0.25, g); uB(0.62, 0.34, 0.01, ulit('#74c0fc'), x, 1.05, z - 0.225, g); uB(0.08, 0.2, 0.08, '#333', x, 0.86, z - 0.27, g); uChair(g, x, z + 0.7, Math.PI, '#212529'); }
+    const dt = new THREE.Group(); dt.position.set(-W / 2 + 1.2, 0, -2.4); g.add(dt); uB(0.06, 0.9, 0.06, '#495057', 0, 0.45, 0, dt); const top = uB(1.3, 0.04, 0.9, '#f8f9fa', 0, 1.0, 0, dt); top.rotation.x = -0.35;
+    const pl = uP(1.1, 0.7, bp, 0, 1.03, 0, dt, 0, -Math.PI / 2 - 0.35);
+    uShelves(g, 1.8, 2.0, 0.35, W / 2 - 0.25, -2.6, -Math.PI / 2, '#adb5bd', (k, y, h, r) => { for (let i = 0; i < 12; i++) uB(0.1, h * 0.75, 0.3, ['#1864ab', '#2b8a3e', '#c92a2a', '#495057'][(i + r) % 4], -0.8 + i * 0.145, y + h * 0.38, 0, k); }, 4);
+    uC(0.6, 0.6, 0.05, '#e9ecef', 0.4, 0.74, -2.2, g, 24); uC(0.06, 0.06, 0.72, '#495057', 0.4, 0.37, -2.2, g); for (let i = 0; i < 3; i++) uC(0.04, 0.04, 0.6, '#f8f9fa', 0.3 + i * 0.1, 0.8, -2.2, g, 6).rotation.z = Math.PI / 2;
+    uKeeper('suit', sd + 'k', -W / 4, -D + 2.0, g, Math.PI);
+  },
+  '🏪': (g, W, D, col, sd) => { // a general shop: back wall full of goods, two gondola rows facing the door, drinks fridges, counter with a till
+    uB(W, 0.02, D, '#e9ecef', 0, 0.02, -D / 2, g);
+    const goodsFill = (k, y, h, r) => { for (let i = 0; i < 10; i++) { const hh = h * (0.4 + random(sd + r + 'h' + i + k.position.x) * 0.4); uB(0.2, hh, 0.28, ['#e03131', '#f59f00', '#2f9e44', '#1c7ed6', '#ae3ec9', '#fab005', '#f76707', '#12b886'][Math.floor(random(sd + r + 'c' + i + k.position.z) * 8)], -0.99 + i * 0.22, y + hh / 2, 0, k); } };
+    for (let x = -W / 2 + 1.4; x < W / 2 - 2.6; x += 2.5) uShelves(g, 2.4, 2.3, 0.45, x, -D + 0.3, 0, '#ced4da', goodsFill, 5);
+    for (const z of [-D / 2 - 0.8, -D / 2 + 1.4]) for (const x of [-W / 4, W / 8]) { uShelves(g, 2.4, 1.5, 0.4, x, z, 0, '#adb5bd', goodsFill, 3); }
+    for (const dx of [0, 1.1]) { uB(1.0, 2.1, 0.7, '#dee2e6', W / 2 - 0.7 - dx, 1.05, -D + 0.45, g); uP(0.85, 1.75, uTex(64, 128, (c) => { c.fillStyle = '#d0ebff'; c.fillRect(0, 0, 64, 128); for (let r = 0; r < 5; r++) for (let k = 0; k < 4; k++) { c.fillStyle = ['#e03131', '#2f9e44', '#f76707', '#1c7ed6'][(r + k + dx) % 4]; c.fillRect(4 + k * 15, 8 + r * 24, 10, 18); } }), W / 2 - 0.7 - dx, 1.1, -D + 0.81, g); }
+    uB(1.8, 1.0, 0.6, '#7a5537', W / 2 - 1.4, 0.5, -1.4, g); uB(1.9, 0.05, 0.7, '#f1f3f5', W / 2 - 1.4, 1.02, -1.4, g); uB(0.4, 0.28, 0.06, '#111', W / 2 - 1.0, 1.2, -1.45, g);
+    uKeeper('ghutra', sd + 'k', W / 2 - 1.4, -2.0, g);
+  },
+};
+UFURN['🧺'] = UFURN['🏪']; UFURN['🛒'] = UFURN['🏪'];
+const underRoom = (g, W, D, col, icon, sd, wall) => {
+  uP(W, D, ulit('#f8f9fa'), 0, FH - 0.03, -D / 2, g, 0, Math.PI / 2);
+  uP(W, FH, ulit(wall), 0, FH / 2, -D, g);
+  uP(D, FH, ulit(wall), -W / 2, FH / 2, -D / 2, g, Math.PI / 2); uP(D, FH, ulit(wall), W / 2, FH / 2, -D / 2, g, -Math.PI / 2);
+  for (let k = 0; k < 3; k++) for (const lx of [-W / 4, W / 4]) uB(1.4, 0.04, 0.35, new THREE.MeshBasicMaterial({color: '#fffbe6'}), lx, FH - 0.06, -1.2 - k * (D - 2) / 2.4, g);
+  (UFURN[icon] ?? UFURN['🏪'])(g, W, D, col, sd);
+};
+const UWALL = {'🍽️': '#fff1e6', '🌸': '#4a3326', '💇': '#ffe3ec', '👗': '#fff8f0', '📐': '#eef2f6', '🏪': '#f8f9fa'};
 const underShops = [];
 // handles that read better as words under the shop name (Arabic YouTube handles have no spaces)
 const SIGN_SUB = {'@زينالعابدينعلاءالياسري': 'زين العابدين علاء الياسري'};
 {
-  // street-facing houses: every building's street side is at cell centre ± 19; main street (z -9) first, then nearest the centre
-  const face = (b) => { const cz = (Math.floor(b.z / CELL) + 0.5) * CELL; return b.z > cz ? 1 : -1; };
-  const taken = (b) => b.open || b.z === -16 || (b.x > 60 && b.x < 100 && b.z > -45 && b.z < 30);
-  const spots = blds.filter((b) => !taken(b) && b.w > 11)
-    .sort((a, b) => (Math.abs(a.z + a.d / 2 + 9) < 0.6 ? 0 : 1) - (Math.abs(b.z + b.d / 2 + 9) < 0.6 ? 0 : 1) || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
-  underOwners.forEach((o, i) => {
-    const b = spots[i]; if (!b) return;
-    const s = face(b), zf = b.z + s * b.d / 2, W = Math.min(b.w - 1.6, 12.5);
+  UNDER.forEach(({o, b, s}) => {
+    const zf = b.z + s * b.d / 2, W = Math.min(b.w - 1.6, 12.5);
     const [, icon, col] = UNDER_LOOK.find(([re]) => re.test(o.n));
     const g = new THREE.Group(); g.position.set(b.x, 0, zf + s * 0.02); g.rotation.y = s > 0 ? 0 : Math.PI; city.add(g);
-    // a lit room seen through the glass: back wall, counter, shelves/tables in the shop's colour
-    plane(W - 0.2, 2.75, new THREE.MeshBasicMaterial({map: canvasTex(512, 128, (c) => {
-      c.fillStyle = '#fff4dc'; c.fillRect(0, 0, 512, 128); c.fillStyle = col; c.globalAlpha = 0.25; c.fillRect(0, 0, 512, 22);
-      c.globalAlpha = 1; c.fillStyle = '#c9b89a'; c.fillRect(0, 104, 512, 24);
-      for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? col : '#868e96'; c.fillRect(20 + k * 82, 40, 60, 6); c.fillRect(20 + k * 82, 70, 60, 6); }
-      c.font = `64px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 256, 62);
-      c.fillStyle = '#6b4a2a'; c.fillRect(300, 84, 150, 22);
-    })}), 0, 1.45, 0.03, g, 0);
-    shopFront(g, W, W, '#2a2d34');
+    const RW = b.w - 0.5, RD = Math.min(b.d - 0.6, 11);
+    underRoom(g, RW, RD, col, icon, 'u' + b.x + b.z, UWALL[icon] ?? '#f8f9fa');
+    shopFront(g, W, b.w, '#2a2d34');
     const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.06, 1.5), toon({map: canvasTex(256, 64, (c) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#fff' : col; c.fillRect(k * 32, 0, 32, 64); } })}));
     aw.position.set(0, 3.05, 0.8); aw.rotation.x = 0.42; g.add(aw);
     const t = `${icon} ${o.n}`, sw = Math.min(W, 10.4);
