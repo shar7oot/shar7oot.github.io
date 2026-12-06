@@ -89,7 +89,8 @@ const textBoard = (w, h, bg, lines, border = '#fff') => canvasTex(w, h, (g) => {
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
   g.strokeStyle = border; g.lineWidth = Math.max(8, h * 0.05); g.strokeRect(g.lineWidth, g.lineWidth, w - 2 * g.lineWidth, h - 2 * g.lineWidth);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const L of lines) { g.font = L.font; g.direction = L.dir ?? 'rtl'; g.fillStyle = L.color; g.fillText(L.text, w / 2, L.y); }
+  // an Arabic @handle written left-to-right comes out scrambled: write it right-to-left (the @ then sits on its right)
+  for (const L of lines) { const arH = L.dir === 'ltr' && /[؀-ۿ]/.test(L.text); g.font = arH ? L.font.replace(/Arial, sans-serif/, FONT) : L.font; g.direction = arH ? 'rtl' : L.dir ?? 'rtl'; g.fillStyle = L.color; g.fillText(L.text, w / 2, L.y); }
 });
 const roofNameTex = (n, h, vip = false) => textBoard(512, 256, vip ? '#ffe38a' : '#e4ddd0', [
   ...(vip ? [{text: '⭐ ⭐ ⭐', y: 34, color: '#c77c00', font: `900 30px ${FONT}`}] : []),
@@ -470,7 +471,11 @@ SHOPS.forEach((sh) => {
   const owners = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o));
   const title = owners.length ? (/^(مطعم|مغسلة|بقالة|سوبر|غسال)/.test(owners[0].n) ? owners[0].n : `${sh.word} ${owners[0].n}`) : sh.word;
   box(9.4, 2.5, 0.16, '#ffffff', 0, 4.75, 0.25, g);
-  plane(9.2, 2.3, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, sh.bg, [{text: title, y: 132, color: '#fff', font: `900 ${title.length > 10 ? 110 : 150}px ${FONT}`}])}), 0, 4.75, 0.34, g, 0);
+  const oh = owners.length ? owners[0].h : '';
+  plane(9.2, 2.3, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, sh.bg, oh ? [
+    {text: title, y: 96, color: '#fff', font: `900 ${title.length > 12 ? 84 : 104}px ${FONT}`},
+    {text: oh, y: 200, color: '#ffe066', font: `800 ${oh.length > 16 ? 50 : 60}px Arial, sans-serif`, dir: 'ltr'},
+  ] : [{text: title, y: 132, color: '#fff', font: `900 ${title.length > 10 ? 110 : 150}px ${FONT}`}])}), 0, 4.75, 0.34, g, 0);
 });
 // repair workshop (محلات ثانية: the entry that starts with «ورشة») with a tow truck (سطحة) in front
 const WS = {x: 38, bg: '#e8590c'};
@@ -1571,7 +1576,7 @@ const pick = (r) => {
   const b = r.b, h = b.f * FH;
   const R = Math.max(b.w, b.d) * 0.75;
   ring.position.set(b.x, r.up ? 0.3 : h + 0.4, b.z + (r.ringDz ?? (r.up ? 4 : 0))); ring.scale.setScalar(R); ring.visible = !r.noRing;
-  const sub = (txt, ar) => { tagH.textContent = txt; tagH.style.direction = ar ? 'rtl' : 'ltr'; tagH.style.fontFamily = ar ? FONT : ''; };
+  const sub = (txt, ar) => { ar = ar || /[؀-ۿ]/.test(txt); tagH.textContent = txt; tagH.style.direction = ar ? 'rtl' : 'ltr'; tagH.style.fontFamily = ar ? FONT : ''; };
   if (r.kind === 'فاضي') { tagN.textContent = '🏗️ بيت فاضي'; sub('علّق باسمك على آخر مقطع ويصير لك!', true); }
   else if (r.kind === 'شارع') { tagN.textContent = `🛣️ ${r.n}`; r.h ? sub(r.h, false) : sub(r.note, true); }
   else if (r.kind === 'معلم') { tagN.textContent = `${r.icon} ${r.n}`; sub(r.note, true); }
@@ -1745,8 +1750,8 @@ if (gameOwner) {
   const t = gameOwner.n;
   box(10.6, 2.0, 0.14, '#111', 0, 4.3, 0.12, g);
   plane(10.4, 1.85, new THREE.MeshBasicMaterial({map: textBoard(1024, 182, NEON, [
-    {text: '🎮 ' + t, y: 78, color: '#fff', font: `900 ${t.length > 12 ? 74 : 88}px ${FONT}`},
-    {text: gameOwner.h, y: 154, color: '#66d9e8', font: `700 40px Arial, sans-serif`, dir: 'ltr'},
+    {text: '🎮 ' + t, y: 70, color: '#fff', font: `900 ${t.length > 12 ? 70 : 82}px ${FONT}`},
+    {text: gameOwner.h, y: 146, color: '#ffe066', font: `800 52px Arial, sans-serif`, dir: 'ltr'},
   ], CY)}), 0, 4.3, 0.21, g, 0);
 }
 
@@ -1788,11 +1793,11 @@ const SIGN_SUB = {'@زينالعابدينعلاءالياسري': 'زين ال�
     const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.06, 1.5), toon({map: canvasTex(256, 64, (c) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#fff' : col; c.fillRect(k * 32, 0, 32, 64); } })}));
     aw.position.set(0, 3.05, 0.8); aw.rotation.x = 0.42; g.add(aw);
     const t = `${icon} ${o.n}`, sw = Math.min(W, 10.4);
-    box(sw + 0.2, 1.75, 0.14, '#111', 0, 4.25, 0.12, g);
-    plane(sw, 1.6, new THREE.MeshBasicMaterial({map: textBoard(1024, 160, col, [
-      {text: t, y: 66, color: '#fff', font: `900 ${t.length > 14 ? 64 : 78}px ${FONT}`},
-      SIGN_SUB[o.h] ? {text: SIGN_SUB[o.h], y: 132, color: '#fff3bf', font: `800 40px ${FONT}`} : {text: o.h, y: 132, color: '#fff3bf', font: `700 36px Arial, sans-serif`, dir: 'ltr'},
-    ])}), 0, 4.25, 0.21, g, 0);
+    box(sw + 0.2, 2.35, 0.14, '#111', 0, 4.55, 0.12, g);
+    plane(sw, 2.2, new THREE.MeshBasicMaterial({map: textBoard(1024, 220, col, [
+      {text: t, y: 76, color: '#fff', font: `900 ${t.length > 14 ? 66 : 80}px ${FONT}`},
+      SIGN_SUB[o.h] ? {text: SIGN_SUB[o.h], y: 164, color: '#ffe066', font: `800 56px ${FONT}`} : {text: o.h, y: 164, color: '#ffe066', font: `800 ${o.h.length > 16 ? 50 : 58}px Arial, sans-serif`, dir: 'ltr'},
+    ])}), 0, 4.55, 0.21, g, 0);
     underShops.push({n: o.n, h: o.h, owner: SIGN_SUB[o.h] ? {...o, h: '', n: SIGN_SUB[o.h]} : o, kind: 'محل', icon, note: 'محل تحت بيت', x: b.x, b: {x: b.x, z: zf + s * 0.6, w: 8, d: 3, f: 1}, front: s * 15.5, up: 5.5, ty: 3, ringDz: s * 3.4});
   });
 }
@@ -2310,10 +2315,10 @@ const streets = [{n: streetName, h: '', kind: 'شارع', note: 'أول شارع
 const shopIcon = {'بقالات': '🛒', 'مغاسل': '🧺', 'مطاعم': '🍽️'};
 const shopItems = SHOPS.map((sh) => {
   const owner = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o))[0];
-  return {n: owner ? (/^(مطعم|مغسلة|بقالة|سوبر|غسال)/.test(owner.n) ? owner.n : `${sh.word} ${owner.n}`) : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
+  return {n: owner ? (/^(مطعم|مغسلة|بقالة|سوبر|غسال)/.test(owner.n) ? owner.n : `${sh.word} ${owner.n}`) : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 8, d: 3, f: 1.45}, front: 21, up: 5.5, ty: 3, ringDz: 3.4};
 });
-if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 16, d: 3, f: 1.5}, front: 24, up: 13});
-if (gameOwner) shopItems.push({n: gameOwner.n, h: gameOwner.h, owner: gameOwner, kind: 'محل', icon: '🎮', x: GAME.x, b: {x: GAME.x, z: GAME.z - 0.6, w: 16, d: 3, f: 1}, front: 15.5, up: 5.5, ty: 3, noRing: true});
+if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 8, d: 3, f: 1.5}, front: 24, up: 13, ringDz: 3.4});
+if (gameOwner) shopItems.push({n: gameOwner.n, h: gameOwner.h, owner: gameOwner, kind: 'محل', icon: '🎮', x: GAME.x, b: {x: GAME.x, z: GAME.z - 0.6, w: 8, d: 3, f: 1}, front: 15.5, up: 5.5, ty: 3, ringDz: 3.4});
 if (farmOwner) shopItems.push({n: farmOwner.n, h: farmOwner.h, owner: farmOwner, kind: 'محل', icon: '🐔', x: FARM.x, b: {x: FARM.x, z: FARM.z, w: 46, d: 40, f: 1}, front: -62, up: 34, ty: 1});
 const landmarks = [
   {n: 'دوّار العلم', h: '', kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت في نص المدينة', b: {x: 0, z: 0, w: 12, d: 12, f: 1}, front: 30, up: 10, ringDz: 0, ty: 7},
