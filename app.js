@@ -468,7 +468,7 @@ SHOPS.forEach((sh) => {
   const aw = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.06, 1.9), toon({map: canvasTex(256, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#fff' : sh.bg; c.fillRect(i * 32, 0, 32, 64); } })}));
   aw.position.set(0, 3.3, 0.9); aw.rotation.x = 0.42; g.add(aw);
   const owners = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o));
-  const title = owners.length ? `${sh.word} ${owners[0].n}` : sh.word;
+  const title = owners.length ? (/^(مطعم|مغسلة|بقالة|سوبر|غسال)/.test(owners[0].n) ? owners[0].n : `${sh.word} ${owners[0].n}`) : sh.word;
   box(9.4, 2.5, 0.16, '#ffffff', 0, 4.75, 0.25, g);
   plane(9.2, 2.3, new THREE.MeshBasicMaterial({map: textBoard(1024, 256, sh.bg, [{text: title, y: 132, color: '#fff', font: `900 ${title.length > 10 ? 110 : 150}px ${FONT}`}])}), 0, 4.75, 0.34, g, 0);
 });
@@ -1750,6 +1750,79 @@ if (gameOwner) {
   ], CY)}), 0, 4.3, 0.21, g, 0);
 }
 
+// followers' shops on the ground floor of houses (restaurants after the first, salons, perfumes, clothes, offices…):
+// no separate market (one main market only), a glass front + awning + sign on the street side of a house
+const UNDER_SKIP = (o) => /^(سوق|ورشة|ألعاب|مزرعة|علم)/.test(o.n) || o.n.includes('الإطفاء') || o.n.includes('عمار');
+const UNDER_LOOK = [
+  [/مطعم|تسالي|مشويات|بخاري/, '🍽️', '#c92a2a'], [/عطور|عطر/, '🌸', '#862e9c'], [/صالون|كوافير/, '💇', '#d6336c'],
+  [/ملابس|أزياء|عبايات/, '👗', '#e8590c'], [/مكتب|مهندس|محامي/, '📐', '#1864ab'], [/مغسلة|غسال/, '🧺', '#1c7ed6'],
+  [/بقالة|سوبر|ماركت/, '🛒', '#2f9e44'], [/./, '🏪', '#5f3dc4'],
+];
+const underOwners = [
+  ...['بقالات', 'مغاسل', 'مطاعم'].flatMap((k) => (data.shops[k] ?? []).filter((o) => !MK_USED.has(o)).slice(1)),
+  ...(data.shops['محلات ثانية'] ?? []).filter((o) => !UNDER_SKIP(o)),
+];
+const underShops = [];
+{
+  // street-facing houses: every building's street side is at cell centre ± 19; main street (z -9) first, then nearest the centre
+  const face = (b) => { const cz = (Math.floor(b.z / CELL) + 0.5) * CELL; return b.z > cz ? 1 : -1; };
+  const taken = (b) => b.open || b.z === -16 || (b.x > 60 && b.x < 100 && b.z > -45 && b.z < 30);
+  const spots = blds.filter((b) => !taken(b) && b.w > 11)
+    .sort((a, b) => (Math.abs(a.z + a.d / 2 + 9) < 0.6 ? 0 : 1) - (Math.abs(b.z + b.d / 2 + 9) < 0.6 ? 0 : 1) || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  underOwners.forEach((o, i) => {
+    const b = spots[i]; if (!b) return;
+    const s = face(b), zf = b.z + s * b.d / 2, W = Math.min(b.w - 1.6, 12.5);
+    const [, icon, col] = UNDER_LOOK.find(([re]) => re.test(o.n));
+    const g = new THREE.Group(); g.position.set(b.x, 0, zf + s * 0.02); g.rotation.y = s > 0 ? 0 : Math.PI; city.add(g);
+    // a lit room seen through the glass: back wall, counter, shelves/tables in the shop's colour
+    plane(W - 0.2, 2.75, new THREE.MeshBasicMaterial({map: canvasTex(512, 128, (c) => {
+      c.fillStyle = '#fff4dc'; c.fillRect(0, 0, 512, 128); c.fillStyle = col; c.globalAlpha = 0.25; c.fillRect(0, 0, 512, 22);
+      c.globalAlpha = 1; c.fillStyle = '#c9b89a'; c.fillRect(0, 104, 512, 24);
+      for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? col : '#868e96'; c.fillRect(20 + k * 82, 40, 60, 6); c.fillRect(20 + k * 82, 70, 60, 6); }
+      c.font = `64px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 256, 62);
+      c.fillStyle = '#6b4a2a'; c.fillRect(300, 84, 150, 22);
+    })}), 0, 1.45, 0.03, g, 0);
+    shopFront(g, W, W, '#2a2d34');
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.06, 1.5), toon({map: canvasTex(256, 64, (c) => { for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#fff' : col; c.fillRect(k * 32, 0, 32, 64); } })}));
+    aw.position.set(0, 3.05, 0.8); aw.rotation.x = 0.42; g.add(aw);
+    const t = `${icon} ${o.n}`, sw = Math.min(W, 10.4);
+    box(sw + 0.2, 1.75, 0.14, '#111', 0, 4.25, 0.12, g);
+    plane(sw, 1.6, new THREE.MeshBasicMaterial({map: textBoard(1024, 160, col, [
+      {text: t, y: 66, color: '#fff', font: `900 ${t.length > 14 ? 64 : 78}px ${FONT}`},
+      {text: o.h, y: 132, color: '#fff3bf', font: `700 36px Arial, sans-serif`, dir: 'ltr'},
+    ])}), 0, 4.25, 0.21, g, 0);
+    underShops.push({n: o.n, h: o.h, owner: o, kind: 'محل', icon, note: 'محل تحت بيت', x: b.x, b: {x: b.x, z: zf + s * 0.6, w: 16, d: 3, f: 1}, front: s * 15.5, up: 5.5, ty: 3, noRing: true});
+  });
+}
+// علم فاطمة: a second flag pole with the city flag (same waving cloth as the roundabout) by the main street
+const flagOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('علم'));
+const FLAG2 = {x: -24, z: 8.6};
+if (flagOwner) {
+  const g = new THREE.Group(); g.position.set(FLAG2.x, 0, FLAG2.z); city.add(g);
+  box(1.6, 0.5, 1.6, '#e9dcc0', 0, 0.25, 0, g);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 9, 10), tm('#ced4da')); pole.position.y = 4.9; pole.castShadow = true; g.add(pole);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), tm('#f5c343')); knob.position.y = 9.5; g.add(knob);
+  const tex = canvasTex(768, 512, (c) => { c.fillStyle = '#fbb040'; c.fillRect(0, 0, 768, 512); });
+  const img = new Image(); img.onload = () => { tex.image.getContext('2d').drawImage(img, 128, 0, 512, 512); tex.needsUpdate = true; }; img.src = './img/flag.jpg';
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({map: tex, side: THREE.DoubleSide})); flag.scale.set(0.6, 0.6, 0.6); flag.position.set(0.09, 7.9, 0); g.add(flag);
+  box(2.4, 1.1, 0.1, '#ffffff', 0, 1.6, 0.85, g);
+  plane(2.3, 1.0, new THREE.MeshBasicMaterial({map: textBoard(512, 224, '#c92a2a', [
+    {text: '🚩 ' + flagOwner.n, y: 92, color: '#fff', font: `900 76px ${FONT}`},
+    {text: flagOwner.h, y: 172, color: '#ffe066', font: `700 40px Arial, sans-serif`, dir: 'ltr'},
+  ])}), 0, 1.6, 0.91, g, 0);
+  const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), tm('#495057')); p2.position.set(0, 0.8, 0.85); g.add(p2);
+}
+// more named streets (data.streetsFull after the first): a blue sign at the corner of the next cross street
+const STREET_SIGNS = [[-49.4, -14], [62.6, 14], [-62.6, 14], [49.4, -14]];
+const moreStreets = (data.streetsFull ?? []).slice(1).map((r, i) => {
+  const [x, z] = STREET_SIGNS[i % STREET_SIGNS.length], nm = `شارع ${r.n}`;
+  const g = new THREE.Group(); g.position.set(x, 0, z); city.add(g);
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.6, 8), tm('#495057')); p.position.y = 1.8; g.add(p);
+  box(2.5, 0.85, 0.08, '#ffffff', 0, 3.6, 0, g);
+  plane(2.4, 0.75, new THREE.MeshBasicMaterial({map: textBoard(512, 160, '#1c5fb8', [{text: nm, y: 84, color: '#fff', font: `900 ${nm.length > 10 ? 60 : 78}px ${FONT}`}])}), 0, 3.6, 0.06, g, 0);
+  return {n: nm, h: r.h, kind: 'شارع', note: 'شارع باسم متابع', b: {x, z, w: 3, d: 3, f: 1.15}, front: 13};
+});
+
 // ---------- shop interiors on the main street (lights on, open for business) ----------
 {
   const lit = (c) => new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.12});
@@ -2229,7 +2302,7 @@ const streets = [{n: streetName, h: '', kind: 'شارع', note: 'أول شارع
 const shopIcon = {'بقالات': '🛒', 'مغاسل': '🧺', 'مطاعم': '🍽️'};
 const shopItems = SHOPS.map((sh) => {
   const owner = (data.shops[sh.key] ?? []).filter((o) => !MK_USED.has(o))[0];
-  return {n: owner ? `${sh.word} ${owner.n}` : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
+  return {n: owner ? (/^(مطعم|مغسلة|بقالة|سوبر|غسال)/.test(owner.n) ? owner.n : `${sh.word} ${owner.n}`) : sh.word, h: owner?.h ?? '', owner, kind: 'محل', icon: shopIcon[sh.key], x: sh.x, b: {x: sh.x, z: -8.6, w: 16, d: 3, f: 1.45}, front: 21};
 });
 if (wsOwner) shopItems.push({n: wsOwner.n, h: wsOwner.h, owner: wsOwner, kind: 'محل', icon: '🔧', x: WS.x, b: {x: WS.x, z: -8.6, w: 16, d: 3, f: 1.5}, front: 24, up: 13});
 if (gameOwner) shopItems.push({n: gameOwner.n, h: gameOwner.h, owner: gameOwner, kind: 'محل', icon: '🎮', x: GAME.x, b: {x: GAME.x, z: GAME.z - 0.6, w: 16, d: 3, f: 1}, front: 15.5, up: 5.5, ty: 3, noRing: true});
@@ -2243,6 +2316,8 @@ const mktShops = MSHOPS.map((d, i) => ({n: MK_OWN[i] ? `${mkTitle(i, d.word)} ($
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
 landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
 landmarks.push(SHAR.item);
+if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
+shopItems.push(...underShops); streets.push(...moreStreets);
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
