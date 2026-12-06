@@ -1573,7 +1573,7 @@ const pick = (r) => {
   ring.position.set(b.x, r.up ? 0.3 : h + 0.4, b.z + (r.ringDz ?? (r.up ? 4 : 0))); ring.scale.setScalar(R); ring.visible = !r.noRing;
   const sub = (txt, ar) => { tagH.textContent = txt; tagH.style.direction = ar ? 'rtl' : 'ltr'; tagH.style.fontFamily = ar ? FONT : ''; };
   if (r.kind === 'فاضي') { tagN.textContent = '🏗️ بيت فاضي'; sub('علّق باسمك على آخر مقطع ويصير لك!', true); }
-  else if (r.kind === 'شارع') { tagN.textContent = `🛣️ ${r.n}`; sub(r.note, true); }
+  else if (r.kind === 'شارع') { tagN.textContent = `🛣️ ${r.n}`; r.h ? sub(r.h, false) : sub(r.note, true); }
   else if (r.kind === 'معلم') { tagN.textContent = `${r.icon} ${r.n}`; sub(r.note, true); }
   else if (r.kind === 'محل') { tagN.textContent = `${r.icon} ${r.n}`; r.owner ? sub(r.owner.h || r.owner.n, !r.owner.h) : sub('اللوحة فاضية، علّق باسمك عشان نكتبه عليها!', true); }
   else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `${r.vip ? '⭐' : '🏠'} بيت ${r.n}`; sub(r.h || '', false); }
@@ -1800,14 +1800,14 @@ const FLAG2 = {x: -24, z: 8.6};
 if (flagOwner) {
   const g = new THREE.Group(); g.position.set(FLAG2.x, 0, FLAG2.z); city.add(g);
   box(1.6, 0.5, 1.6, '#e9dcc0', 0, 0.25, 0, g);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 9, 10), tm('#ced4da')); pole.position.y = 4.9; pole.castShadow = true; g.add(pole);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), tm('#f5c343')); knob.position.y = 9.5; g.add(knob);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.8, 10), tm('#ced4da')); pole.position.y = 3.3; pole.castShadow = true; g.add(pole);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), tm('#f5c343')); knob.position.y = 6.25; g.add(knob);
   // her own flag: her name + @handle on the cloth (no شرحوت logo)
   const tex = textBoard(768, 512, '#c92a2a', [
     {text: flagOwner.n.replace(/^علم\s*/, ''), y: 220, color: '#fff', font: `900 190px ${FONT}`},
     {text: flagOwner.h, y: 390, color: '#ffe066', font: `700 80px Arial, sans-serif`, dir: 'ltr'},
   ], '#ffe066');
-  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({map: tex, side: THREE.DoubleSide})); flag.scale.set(0.6, 0.6, 0.6); flag.position.set(0.09, 7.9, 0); g.add(flag);
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({map: tex, side: THREE.DoubleSide})); flag.scale.set(0.4, 0.4, 0.4); flag.position.set(0.08, 5.3, 0); g.add(flag);
   box(2.4, 1.1, 0.1, '#ffffff', 0, 1.6, 0.85, g);
   plane(2.3, 1.0, new THREE.MeshBasicMaterial({map: textBoard(512, 224, '#c92a2a', [
     {text: '🚩 ' + flagOwner.n, y: 92, color: '#fff', font: `900 76px ${FONT}`},
@@ -1821,9 +1821,12 @@ const moreStreets = (data.streetsFull ?? []).slice(1).map((r, i) => {
   const [x, z] = STREET_SIGNS[i % STREET_SIGNS.length], nm = `شارع ${r.n}`;
   const g = new THREE.Group(); g.position.set(x, 0, z); city.add(g);
   const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.6, 8), tm('#495057')); p.position.y = 1.8; g.add(p);
-  box(2.5, 0.85, 0.08, '#ffffff', 0, 3.6, 0, g);
-  plane(2.4, 0.75, new THREE.MeshBasicMaterial({map: textBoard(512, 160, '#1c5fb8', [{text: nm, y: 84, color: '#fff', font: `900 ${nm.length > 10 ? 60 : 78}px ${FONT}`}])}), 0, 3.6, 0.06, g, 0);
-  return {n: nm, h: r.h, kind: 'شارع', note: 'شارع باسم متابع', b: {x, z, w: 3, d: 3, f: 1.15}, front: 13};
+  box(2.5, 1.15, 0.08, '#ffffff', 0, 3.75, 0, g);
+  plane(2.4, 1.05, new THREE.MeshBasicMaterial({map: textBoard(512, 224, '#1c5fb8', [
+    {text: nm, y: 84, color: '#fff', font: `900 ${nm.length > 10 ? 60 : 78}px ${FONT}`},
+    {text: r.h, y: 168, color: '#ffe066', font: `700 ${r.h.length > 12 ? 38 : 46}px Arial, sans-serif`, dir: 'ltr'},
+  ])}), 0, 3.75, 0.06, g, 0);
+  return {n: nm, h: r.h, kind: 'شارع', note: 'شارع باسم متابع', b: {x, z, w: 3, d: 3, f: 1.15}, front: 13, noRing: true};
 });
 
 // ---------- shop interiors on the main street (lights on, open for business) ----------
