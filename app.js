@@ -295,7 +295,7 @@ const dayLine = () => { document.getElementById('day').textContent = `وصلنا
 dayLine();
 
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, logarithmicDepthBuffer: true}) // log depth: no far-away flicker between signs/stickers and the walls behind them;
 const PHONE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 renderer.setPixelRatio(Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -2332,7 +2332,7 @@ const dressShop = (g, b, s, zf, W, col, icon, sd, signMat) => {
   // lightbox sign with two spotlights on arms
   const sw = Math.min(W, 10.4);
   box(sw + 0.34, 2.56, 0.36, '#d5d9de', 0, 4.6, 0.2, g);
-  plane(sw, 2.3, signMat, 0, 4.6, 0.385, g, 0);
+  plane(sw, 2.3, signMat, 0, 4.6, 0.42, g, 0);
   for (const sx of [-0.32, 0.32]) { box(0.06, 0.06, 0.75, '#2b2d33', sx * sw, 5.98, 0.6, g); const h = uC(0.08, 0.11, 0.22, '#2b2d33', sx * sw, 5.92, 0.98, g, 10); h.rotation.x = 0.8; }
   // split AC on the wall beside the sign, its pipe going up to the flat above
   if (b.w / 2 - sw / 2 > 1.5) { const ax = (sw / 2 + 0.85) * (random(sd + 'ac') < 0.5 ? -1 : 1);
@@ -2346,9 +2346,9 @@ const dressShop = (g, b, s, zf, W, col, icon, sd, signMat) => {
   }
   // the glass: words on the left pane, a lit «مفتوح» sign on the right one
   const words = GLASS_WORDS[icon] ?? GLASS_WORDS['🏪'], frost = FROST.has(icon);
-  if (frost) for (const sx of [-1, 1]) uP(pw, 1.5, stickerMat(sx < 0 ? words : [], true), sx * pcx, 0.95, 0.115, g);
-  else uP(pw, pw / 2, stickerMat(words, false), -pcx, 1.25, 0.115, g);
-  uP(0.72, 0.28, OPEN_MAT, pcx, 2.15, 0.115, g);
+  if (frost) for (const sx of [-1, 1]) uP(pw, 1.5, stickerMat(sx < 0 ? words : [], true), sx * pcx, 0.95, 0.14, g);
+  else uP(pw, pw / 2, stickerMat(words, false), -pcx, 1.25, 0.14, g);
+  uP(0.72, 0.28, OPEN_MAT, pcx, 2.15, 0.14, g);
   // on the sidewalk / in the window
   if (icon === '🍽️') {
     const ab = at(hw - 0.8, 1.6); for (const sz of [-1, 1]) { const l = uB(0.6, 0.95, 0.03, '#2b2b31', 0, 0.47, sz * 0.13, ab); l.rotation.x = sz * 0.28; }
