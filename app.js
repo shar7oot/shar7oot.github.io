@@ -1889,6 +1889,101 @@ const menuMat = (col, items) => uTex(512, 192, (c) => { c.fillStyle = '#1b1b1f';
   c.fillStyle = '#fff'; c.font = `900 22px ${FONT}`; c.textAlign = 'center'; c.fillText('المنيو', 256, 22);
   items.forEach(([emo, name, pr], i) => { const x = 64 + i * 128; c.fillStyle = '#2b2b31'; c.fillRect(x - 56, 40, 112, 140); c.font = `54px ${FONT}`; c.fillText(emo, x, 104);
     c.fillStyle = '#fff'; c.font = `800 20px ${FONT}`; c.fillText(name, x, 142); c.fillStyle = '#ffd43b'; c.font = `800 18px ${FONT}`; c.fillText(pr + ' ريال', x, 168); c.fillStyle = '#fff'; }); });
+// ---- perfume shop stock: instanced so a shop full of bottles stays cheap ----
+const PF = (() => {
+  const G = (geo, f) => { f(geo); return geo; };
+  const geo = {
+    sq: G(new THREE.BoxGeometry(0.13, 0.16, 0.07), (g) => g.translate(0, 0.08, 0)),
+    rd: G(new THREE.SphereGeometry(0.085, 14, 10), (g) => { g.scale(1, 1, 0.6); g.translate(0, 0.085, 0); }),
+    cy: G(new THREE.CylinderGeometry(0.045, 0.045, 0.21, 16), (g) => g.translate(0, 0.105, 0)),
+    ov: G(new THREE.CylinderGeometry(0.095, 0.095, 0.055, 20), (g) => { g.rotateX(Math.PI / 2); g.translate(0, 0.1, 0); }),
+    ou: G(new THREE.CylinderGeometry(0.052, 0.07, 0.15, 6), (g) => g.translate(0, 0.075, 0)),
+    collar: G(new THREE.CylinderGeometry(0.02, 0.023, 0.022, 12), (g) => g.translate(0, 0.011, 0)),
+    act: G(new THREE.CylinderGeometry(0.017, 0.017, 0.034, 12), (g) => g.translate(0, 0.017, 0)),
+    noz: G(new THREE.CylinderGeometry(0.005, 0.005, 0.012, 6), (g) => { g.rotateX(Math.PI / 2); g.translate(0, 0.022, 0.018); }),
+    cap: G(new THREE.ConeGeometry(0.03, 0.12, 6), (g) => g.translate(0, 0.06, 0)),
+    capBall: G(new THREE.SphereGeometry(0.024, 10, 8), (g) => g.translate(0, 0.13, 0)),
+    pack: G(new THREE.BoxGeometry(0.12, 0.2, 0.07), (g) => g.translate(0, 0.1, 0)),
+    bk: G(new THREE.BoxGeometry(0.3, 0.075, 0.2), (g) => g.translate(0, 0.0375, 0)),
+    edBody: G(new THREE.SphereGeometry(0.075, 16, 12), (g) => { g.scale(1, 1.55, 1); g.translate(0, 0.15, 0); }),
+    edBase: G(new THREE.CylinderGeometry(0.07, 0.08, 0.045, 18), (g) => g.translate(0, 0.0225, 0)),
+    mist: G(new THREE.SphereGeometry(0.05, 10, 8), (g) => { g.scale(1, 1.8, 1); g.translate(0, 0.33, 0); }),
+    jar: G(new THREE.CylinderGeometry(0.045, 0.06, 0.11, 14), (g) => g.translate(0, 0.055, 0)),
+    reed: G(new THREE.CylinderGeometry(0.0035, 0.0035, 0.32, 4), (g) => g.translate(0, 0.16, 0)),
+  };
+  const TOP = {sq: 0.16, rd: 0.17, cy: 0.21, ov: 0.195, ou: 0.15};
+  const bkTex = (base) => canvasTex(128, 96, (c) => { c.fillStyle = base; c.fillRect(0, 0, 128, 96); c.strokeStyle = '#d4af37'; c.lineWidth = 5; c.strokeRect(5, 5, 118, 86); c.lineWidth = 2; c.strokeRect(13, 13, 102, 70);
+    c.fillStyle = '#d4af37'; for (const [x, y] of [[13, 13], [115, 13], [13, 83], [115, 83]]) { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); }
+    c.beginPath(); c.arc(64, 48, 18, 0, 7); c.lineWidth = 3; c.stroke(); for (let k = 0; k < 8; k++) { c.beginPath(); c.arc(64 + Math.cos(k * 0.785) * 18, 48 + Math.sin(k * 0.785) * 18, 5, 0, 7); c.fill(); }
+    c.font = `900 18px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('بخور', 64, 49); });
+  const mats = {
+    glass: new THREE.MeshPhongMaterial({color: '#ffffff', shininess: 160, specular: '#ffffff', transparent: true, opacity: 0.86}),
+    gold: new THREE.MeshPhongMaterial({color: '#d4af37', shininess: 110, specular: '#fff3c4'}),
+    silver: new THREE.MeshPhongMaterial({color: '#c9ced6', shininess: 140, specular: '#ffffff'}),
+    black: new THREE.MeshPhongMaterial({color: '#16161a', shininess: 80}),
+    pack: new THREE.MeshLambertMaterial({color: '#ffffff'}),
+    bk: ['#7a1f2b', '#1f4d3a', '#1d2b5c', '#3a2414'].map((c) => new THREE.MeshLambertMaterial({map: bkTex(c)})),
+    white: new THREE.MeshPhongMaterial({color: '#ffffff', shininess: 60}),
+    mist: new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0.22, depthWrite: false}),
+    amber: new THREE.MeshPhongMaterial({color: '#c77c2a', shininess: 140, specular: '#ffffff', transparent: true, opacity: 0.8}),
+    wood: new THREE.MeshLambertMaterial({color: '#4a2f1c'}),
+  };
+  return {geo, TOP, mats};
+})();
+const BOTTLE_COLS = ['#d4a017', '#9c1c3a', '#5f3dc4', '#e8590c', '#212529', '#e9c46a', '#1971c2', '#f783ac', '#2b8a3e', '#c0eb75', '#ffffff'];
+const perfumeStock = (g, W, D, sd) => {
+  const L = {}; const put = (key, mat, p, ry = 0, s = [1, 1, 1], c = null, rx = 0, rz = 0) => { (L[key + '|' + (mat.uuid)] ??= {key, mat, list: []}).list.push([p, ry, s, c, rx, rz]); };
+  const V3 = new THREE.Vector3();
+  const shelves = [];
+  const fillRec = (k, y, h, r) => shelves.push([k, y, r]);
+  shelves.length = 0;
+  // the walls are lined with shelf units: along the back wall and down both side walls (the front stays open)
+  const S = [], nb = Math.max(1, Math.floor((W - 0.6) / 2.8)), ns = Math.max(1, Math.floor((D - 2.2) / 2.8));
+  for (let i = 0; i < nb; i++) S.push(uShelves(g, 2.7, 2.6, 0.45, -(nb - 1) * 1.4 + i * 2.8, -D + 0.3, 0, '#5c3b24', fillRec, 5));
+  for (let i = 0; i < ns; i++) for (const sx of [-1, 1]) S.push(uShelves(g, 2.7, 2.6, 0.45, sx * (W / 2 - 0.3), -D + 2.0 + i * 2.8, -sx * Math.PI / 2, '#5c3b24', fillRec, 5));
+  S.forEach((k) => k.updateMatrix());
+  // warm LED strip under every shelf board, a lit back panel behind the bottles
+  const LED = new THREE.MeshBasicMaterial({color: '#ffe8b0'}), PANEL = new THREE.MeshBasicMaterial({color: '#6b4426'});
+  for (const k of S) { for (let r = 1; r <= 5; r++) uB(2.6, 0.015, 0.025, LED, 0, 0.1 + r * 0.48, 0.18, k); uP(2.6, 2.4, PANEL, 0, 1.3, -0.2, k); }
+  const P = (k, x, y, z) => V3.set(x, y, z).applyMatrix4(k.matrix).toArray();
+  const SHAPES = ['sq', 'rd', 'cy', 'ov', 'ou'];
+  // one bottle: body (coloured glass) + its spray head (collar, actuator, nozzle) or, for oud oils, a tall gold cap
+  const bottle = (p, ry, shape, c, sc = 1) => {
+    put(shape, PF.mats.glass, p, ry, [sc, sc, sc], c);
+    const top = [p[0], p[1] + PF.TOP[shape] * sc, p[2]];
+    if (shape === 'ou') { put('cap', PF.mats.gold, top, ry, [sc, sc, sc]); put('capBall', PF.mats.gold, top, ry, [sc, sc, sc]); return; }
+    const metal = (shape.length + c.length) % 2 ? PF.mats.gold : PF.mats.silver;
+    put('collar', metal, top, ry, [sc, sc, sc]);
+    const a = [top[0], top[1] + 0.022 * sc, top[2]];
+    put('act', shape === 'cy' ? PF.mats.black : metal, a, ry, [sc, sc, sc]); put('noz', PF.mats.black, a, ry, [sc, sc, sc]);
+  };
+  const eDiff = (p, ry, c) => { put('edBase', PF.mats.wood, p, ry); put('edBody', PF.mats.white, p, ry, [1, 1, 1], c); put('mist', PF.mats.mist, p, ry); };
+  const reedD = (p, ry, sdk) => { put('jar', PF.mats.amber, p, ry); for (let i = 0; i < 7; i++) put('reed', PF.mats.wood, [p[0], p[1] + 0.05, p[2]], ry, [1, 1, 1], null, Math.cos(i * 0.9 + sdk) * 0.28, Math.sin(i * 0.9 + sdk) * 0.28); };
+  const bkStack = (p, ry, n, j) => { for (let h = 0; h < n; h++) put('bk', PF.mats.bk[(j + h) % 4], [p[0], p[1] + h * 0.076, p[2]], ry + (random(sd + 'bk' + j + h) - 0.5) * 0.12); };
+  shelves.forEach(([k, y, r], si) => {
+    const ry = k.rotation.y;
+    if (r === 0) { for (let i = 0; i < 8; i++) bkStack(P(k, -1.1 + i * 0.314, y, -0.02), ry, 2 + Math.floor(random(sd + 'bs' + si + i) * 3), i + si); return; }
+    if (r === 4) { for (let i = 0; i < 7; i++) { const p = P(k, -1.05 + i * 0.35, y, 0); if (i % 2) reedD(p, ry, i + si); else eDiff(p, ry, ['#ffffff', '#e9dcc9', '#2b2b2b'][(i / 2 + si) % 3]); } return; }
+    for (let i = 0; i < 8; i++) { const x = -1.1 + i * 0.314, shape = SHAPES[(i + r * 2 + si) % 5], c = BOTTLE_COLS[Math.floor(random(sd + 'pc' + si + i) * BOTTLE_COLS.length)];
+      put('pack', PF.mats.pack, P(k, x, y, -0.12), ry, [1, 1, 1], darker(c, 0.75)); bottle(P(k, x, y, 0.07), ry, shape, c); }
+  });
+  // centre glass case: big testers on top, diffusers and incense on the glass shelf inside
+  const cz = -D / 2 + 0.6;
+  uB(2.0, 0.9, 1.0, '#5c3b24', 0, 0.45, cz, g); uB(2.0, 0.5, 1.0, new THREE.MeshPhongMaterial({color: '#e7f5ff', transparent: true, opacity: 0.25, shininess: 140}), 0, 1.15, cz, g);
+  for (let i = 0; i < 5; i++) bottle([-0.72 + i * 0.36, 1.4, cz - 0.15], 0, SHAPES[i], BOTTLE_COLS[(i * 3) % BOTTLE_COLS.length], 1.4);
+  eDiff([-0.6, 1.4, cz + 0.25], 0, '#e9dcc9'); reedD([0, 1.4, cz + 0.25], 0, 1); eDiff([0.6, 1.4, cz + 0.25], 0, '#ffffff');
+  for (let i = 0; i < 4; i++) bkStack([-0.6 + i * 0.4, 0.92, cz], 0, 2, i);
+  // on the counter: an open incense box with oud chips, a reed diffuser
+  const oz = -D + 1.4;
+  put('bk', PF.mats.bk[0], [-0.7, 1.045, oz], 0.2); uB(0.26, 0.02, 0.17, '#5a3a22', -0.7, 1.11, oz, g);
+  for (let i = 0; i < 10; i++) uB(0.05, 0.02, 0.03, '#3b2414', -0.8 + (i % 5) * 0.05, 1.125, oz - 0.05 + Math.floor(i / 5) * 0.08, g).rotation.y = random(sd + 'ch' + i) * 3;
+  const lid = uB(0.3, 0.2, 0.02, PF.mats.bk[0], -0.7, 1.15, oz - 0.12, g); lid.rotation.x = -0.35;
+  reedD([0.3, 1.045, oz], 0, 3);
+  for (const it of Object.values(L)) { const m = instanced(PF.geo[it.key], it.mat, it.list.length);
+    it.list.forEach(([p, ry, s, c, rx, rz], i) => { setI(m, i, p, ry, s, rx, rz); if (c) m.setColorAt(i, new THREE.Color(c)); });
+    if (it.list.some((x) => !x[3]) && m.instanceColor) it.list.forEach((x, i) => { if (!x[3]) m.setColorAt(i, new THREE.Color('#ffffff')); });
+    g.add(m); }
+};
 const UFURN = {
   '🍽️': (g, W, D, col, sd) => { // restaurant: menu board, counter + till, drinks fridge, tables with chairs, a cook at the grill
     uB(W, 0.02, D, '#e9e2d4', 0, 0.02, -D / 2, g);
@@ -1902,15 +1997,9 @@ const UFURN = {
     for (const z of tz) for (const x of tx) { if (-z > D - 2.4) continue; uC(0.55, 0.55, 0.05, '#f8f9fa', x, 0.76, z, g, 20); uC(0.06, 0.06, 0.74, '#495057', x, 0.38, z, g);
       for (const [dx, dz, ry] of [[0.8, 0, -Math.PI / 2], [-0.8, 0, Math.PI / 2]]) uChair(g, x + dx, z + dz, ry, col); }
   },
-  '🌸': (g, W, D, col, sd) => { // perfumes: dark wood walls lined with lit bottles, a glass display in the middle, incense burner on the counter
+  '🌸': (g, W, D, col, sd) => { // perfumes: dark wood shelves of real-looking bottles (square, round, tall, flat, oud) with spray heads and their boxes, incense boxes, diffusers
     uB(W, 0.02, D, '#3b2a20', 0, 0.02, -D / 2, g);
-    const bottles = [];
-    const fill = (k, y, h, r) => { for (let i = 0; i < 9; i++) bottles.push([k, -1.15 + i * 0.29, y, r, i]); };
-    const sh = [uShelves(g, 2.7, 2.6, 0.45, -W / 2 + 0.3, -D / 2, Math.PI / 2, '#5c3b24', fill), uShelves(g, 2.7, 2.6, 0.45, W / 2 - 0.3, -D / 2, -Math.PI / 2, '#5c3b24', fill), uShelves(g, 2.7, 2.6, 0.45, 0, -D + 0.3, 0, '#5c3b24', fill)];
-    const cols = ['#d4a017', '#c2255c', '#7048e8', '#e8590c', '#a61e4d', '#f1c40f', '#1c7ed6'];
-    for (const [k, x, y, r, i] of bottles) { const c = cols[(i + r * 3) % cols.length]; uC(0.07, 0.09, 0.26, new THREE.MeshPhongMaterial({color: c, emissive: c, emissiveIntensity: 0.25, shininess: 90}), x, y + 0.13, 0.05, k, 8); uC(0.03, 0.03, 0.06, '#d4af37', x, y + 0.29, 0.05, k, 6); }
-    uB(2.0, 0.9, 1.0, '#5c3b24', 0, 0.45, -D / 2 + 0.6, g); uB(2.0, 0.5, 1.0, new THREE.MeshPhongMaterial({color: '#e7f5ff', transparent: true, opacity: 0.3}), 0, 1.15, -D / 2 + 0.6, g);
-    for (let i = 0; i < 5; i++) uC(0.09, 0.11, 0.3, new THREE.MeshPhongMaterial({color: cols[i], emissive: cols[i], emissiveIntensity: 0.3}), -0.7 + i * 0.35, 1.05, -D / 2 + 0.6, g, 8);
+    perfumeStock(g, W, D, sd);
     uB(2.4, 1.0, 0.6, '#2b1d14', 0, 0.5, -D + 1.4, g); uB(2.5, 0.05, 0.7, '#d4af37', 0, 1.02, -D + 1.4, g);
     uC(0.12, 0.16, 0.28, '#d4af37', 0.8, 1.18, -D + 1.4, g, 8); // مبخرة
     uKeeper('shemagh', sd + 'k', -0.3, -D + 0.85, g);
