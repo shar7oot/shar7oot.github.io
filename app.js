@@ -1763,6 +1763,8 @@ const underOwners = [
   ...(data.shops['محلات ثانية'] ?? []).filter((o) => !UNDER_SKIP(o)),
 ];
 const underShops = [];
+// handles that read better as words under the shop name (Arabic YouTube handles have no spaces)
+const SIGN_SUB = {'@زينالعابدينعلاءالياسري': 'زين العابدين علاء الياسري'};
 {
   // street-facing houses: every building's street side is at cell centre ± 19; main street (z -9) first, then nearest the centre
   const face = (b) => { const cz = (Math.floor(b.z / CELL) + 0.5) * CELL; return b.z > cz ? 1 : -1; };
@@ -1789,9 +1791,9 @@ const underShops = [];
     box(sw + 0.2, 1.75, 0.14, '#111', 0, 4.25, 0.12, g);
     plane(sw, 1.6, new THREE.MeshBasicMaterial({map: textBoard(1024, 160, col, [
       {text: t, y: 66, color: '#fff', font: `900 ${t.length > 14 ? 64 : 78}px ${FONT}`},
-      {text: o.h, y: 132, color: '#fff3bf', font: `700 36px Arial, sans-serif`, dir: 'ltr'},
+      SIGN_SUB[o.h] ? {text: SIGN_SUB[o.h], y: 132, color: '#fff3bf', font: `800 40px ${FONT}`} : {text: o.h, y: 132, color: '#fff3bf', font: `700 36px Arial, sans-serif`, dir: 'ltr'},
     ])}), 0, 4.25, 0.21, g, 0);
-    underShops.push({n: o.n, h: o.h, owner: o, kind: 'محل', icon, note: 'محل تحت بيت', x: b.x, b: {x: b.x, z: zf + s * 0.6, w: 16, d: 3, f: 1}, front: s * 15.5, up: 5.5, ty: 3, noRing: true});
+    underShops.push({n: o.n, h: o.h, owner: SIGN_SUB[o.h] ? {...o, h: '', n: SIGN_SUB[o.h]} : o, kind: 'محل', icon, note: 'محل تحت بيت', x: b.x, b: {x: b.x, z: zf + s * 0.6, w: 8, d: 3, f: 1}, front: s * 15.5, up: 5.5, ty: 3, ringDz: s * 3.4});
   });
 }
 // علم فاطمة: a second flag pole with the city flag (same waving cloth as the roundabout) by the main street
