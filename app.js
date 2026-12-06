@@ -365,7 +365,7 @@ const blds = layout();
 for (const b of blds) if ((b.z === -16 && [-38, -18, 18, 38].includes(b.x)) || (Math.abs(b.x + 94) < 0.6 && Math.abs(b.z + b.d / 2 + 9) < 0.6)) b.open = true;
 // followers' shops on the ground floor of houses (restaurants after the first, salons, perfumes, clothes, offices…):
 // no separate market (one main market only), a glass front + awning + sign on the street side of a house
-const UNDER_SKIP = (o) => /^(سوق|ورشة|ألعاب|مزرعة|علم)/.test(o.n) || o.n.includes('الإطفاء') || o.n.includes('عمار');
+const UNDER_SKIP = (o) => /^(سوق|ورشة|ألعاب|مزرعة|علم)/.test(o.n) || o.n.includes('الإطفاء') || o.n.includes('عمار') || o.n.includes('مستشفى');
 const UNDER_LOOK = [
   [/مطعم|تسالي|مشويات|بخاري/, '🍽️', '#c92a2a'], [/عطور|عطر/, '🌸', '#862e9c'], [/صالون|كوافير/, '💇', '#d6336c'],
   [/ملابس|أزياء|عبايات/, '👗', '#e8590c'], [/مكتب|مهندس|محامي/, '📐', '#1864ab'], [/مغسلة|غسال/, '🧺', '#1c7ed6'],
@@ -427,6 +427,8 @@ palms.push([FAHAD[0], FAHAD[1], 1.5]);
 for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => (b.open || b.openBack) && Math.abs(palms[i][0] - b.x) < b.w / 2 + 0.6 && Math.abs(palms[i][1] - b.z) < b.d / 2 + 0.6)) palms.splice(i, 1);
 // keep the civil-defence apron clear (the engines drive straight out to the main street)
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] < 96 && palms[i][1] > 5 && palms[i][1] < 14) palms.splice(i, 1);
+// keep مستشفى عمرو's plot clear (Day 11)
+for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > -107 && palms[i][0] < -62.5 && palms[i][1] > 9.5 && palms[i][1] < 28.5) palms.splice(i, 1);
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
@@ -1740,6 +1742,99 @@ const fireTrucks = []; // [red lens material, blue lens material] per truck, fla
     box(2.6, 2.6, 0.12, '#ffffff', 0, 3.9, 0.05, A);
     plane(2.45, 2.45, new THREE.MeshBasicMaterial({map: textBoard(512, 512, '#2b8a3e', [{text: '⬇ ⬆', y: 200, color: '#fff', font: `900 150px Arial`, dir: 'ltr'}, {text: 'نقطة تجمّع', y: 420, color: '#fff', font: `900 78px ${FONT}`}])}), 0, 3.9, 0.12, A, 0); }
 }
+// ---------- مستشفى عمرو (Day 11): on the empty frontage west of the cross street, same place as the episode ----------
+// x -106..-67, z 13..25, three floors (11.4 m): glass ground floor showing the clinic, X-ray, emergency, operating room and
+// blood bank; pharmacy + lab signs on the 2nd floor, helipad with a medical helicopter on the roof; ER canopy with an
+// ambulance on the bay; backup generator on the east side. Named after @a_mr715 who asked for a hospital.
+const HOSP = {x0: -106, x1: -67, z0: 13, z1: 25, rh: 3.8};
+const hospOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.includes('مستشفى')) ?? {n: 'مستشفى عمرو', h: '@a_mr715'};
+STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}, {x: -64.6, z: 20.5, w: 2.4, d: 5.2}, {x: -87, z: 10.4, w: 6.2, d: 2.4});
+{
+  const S = new THREE.Group(); city.add(S);
+  const {x0, x1, z0, z1, rh} = HOSP, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0, TOPH = rh * 3;
+  const std = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: m});
+  const STEEL = std('#c9ced4', 0.3, 0.8), WHITE = std('#f4f2ee', 0.85);
+  const sb = (w, h, d, mat, x, y, z, parent = S) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  const sign = (w, h, bg, text, x, y, z, icon = '', sub = '') => { sb(w + 0.14, h + 0.1, 0.1, WHITE, x, y, z + 0.06);
+    plane(w, h, new THREE.MeshBasicMaterial({map: textBoard(Math.round(256 * w / h), 256, bg, [{text: icon + text, y: sub ? 100 : 132, color: '#fff', font: `900 ${sub ? 120 : 150}px ${FONT}`}, ...(sub ? [{text: sub, y: 206, color: '#ffe066', font: '700 58px Arial, sans-serif', dir: 'ltr'}] : [])])}), x, y, z - 0.01, S, 0).rotation.y = Math.PI; };
+  // forecourt paving
+  plane(W + 7, 4.4, tm('#d8d3c8'), cx + 1.5, 0.06, 10.9, S);
+  // ground floor: tiled floor, back + side walls, room dividers, ceiling slab
+  plane(W, D, std('#eef1f3', 0.35), cx, 0.07, cz, S);
+  sb(W, rh, 0.25, WHITE, cx, rh / 2, z1); for (const x of [x0, x1]) sb(0.25, rh, D, WHITE, x, rh / 2, cz);
+  for (const x of [-99, -92, -82, -74]) sb(0.18, rh, D, WHITE, x, rh / 2, cz);
+  sb(W + 0.2, 0.3, D + 0.2, std('#e9ecef', 0.8), cx, rh + 0.15, cz);
+  // room furniture (seen through the glass)
+  sb(0.8, 0.8, 1.9, std('#4c6ef5', 0.6), -104.6, 0.4, 20.5); sb(1.6, 0.06, 0.8, std('#a47148'), -100.6, 0.76, 22.6);             // clinic: couch + desk
+  sb(1.0, 0.12, 2.4, std('#dee2e6', 0.4), -95.5, 0.75, 19.2); sb(0.55, 0.45, 0.5, std('#f1f3f5', 0.4), -95.5, 2.5, 19.6);         // X-ray table + tube
+  { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 12), STEEL); c.position.set(-96.8, 1.6, 21.6); S.add(c); }
+  for (const x of [-90, -87, -84]) { sb(0.95, 0.12, 2.05, STEEL, x, 0.55, 22.2); sb(0.9, 0.14, 1.98, std('#f1f3f5', 0.85), x, 0.68, 22.2); sb(0.04, 2.9, 2.0, std('#74c0fc', 0.9), x + 1.5, 1.8, 22.6); } // ER beds + curtains
+  sb(2.6, 1.1, 0.7, std('#e9ecef'), -84.5, 0.55, 15.6);                                                                              // triage desk
+  sb(0.75, 0.12, 2.2, std('#1c7ed6', 0.6), -78, 1.05, 19.5); sb(0.6, 1.0, 0.9, STEEL, -78, 0.5, 19.5);                               // operating table
+  for (const dx of [-0.7, 0.7]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 0.18, 20), std('#f1f3f5', 0.3, 0.3)); l.position.set(-78 + dx, 2.75, 19.5); S.add(l);
+    const g = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({color: '#ffffff'})); g.rotation.x = Math.PI / 2; g.position.set(-78 + dx, 2.65, 19.5); S.add(g); }
+  sb(1.3, 1.8, 1.0, STEEL, -80.6, 0.9, 23.6);                                                                                         // autoclave
+  for (const x of [-72.6, -71.0]) { sb(1.4, 2.1, 0.9, std('#f8f9fa', 0.4), x, 1.05, 24.35); for (let k = 0; k < 4; k++) sb(1.1, 0.24, 0.05, std('#c92a2a', 0.25), x, 0.58 + k * 0.42, 23.88); } // blood fridges
+  sb(0.8, 0.12, 1.3, std('#364fc7', 0.6), -69.4, 0.5, 19.2);                                                                          // donation chair
+  // glass front with mullions + a sign over each room
+  { const g = new THREE.Mesh(new THREE.PlaneGeometry(W, rh), new THREE.MeshStandardMaterial({color: '#a5d8ff', transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.3, depthWrite: false, side: THREE.DoubleSide})); g.position.set(cx, rh / 2, z0 - 0.05); S.add(g); }
+  for (let i = 0; i <= 13; i++) sb(0.12, rh, 0.12, std('#ced4da', 0.3, 0.7), x0 + i * 3, rh / 2, z0 - 0.08);
+  sign(5.4, 0.78, '#2f9e44', 'عيادة', -102.5, rh + 0.55, z0 - 0.18, '✚ ');
+  sign(5.4, 0.78, '#1c7ed6', 'الأشعة', -95.5, rh + 0.55, z0 - 0.18, '☢ ');
+  sign(5.8, 0.78, '#087f5b', 'غرفة العمليات', -78, rh + 0.55, z0 - 0.18);
+  sign(5.4, 0.78, '#c92a2a', 'بنك الدم', -70.5, rh + 0.55, z0 - 0.18);
+  // floors 2-3: cladding with blue windows
+  const fac = canvasTex(512, 256, (g) => { g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 4; i++) { const x = 14 + i * 126, gr = g.createLinearGradient(0, 40, 0, 200); gr.addColorStop(0, '#6ea8d6'); gr.addColorStop(1, '#2f5f8a'); g.fillStyle = '#c9cdd2'; g.fillRect(x - 4, 36, 106, 168); g.fillStyle = gr; g.fillRect(x, 40, 98, 160); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(x, 40); g.lineTo(x + 40, 40); g.lineTo(x, 110); g.closePath(); g.fill(); g.fillStyle = '#c9cdd2'; g.fillRect(x + 47, 40, 4, 160); }
+    g.fillStyle = '#d8d4cb'; g.fillRect(0, 228, 512, 28); }, true);
+  fac.repeat.set(8, 1);
+  const facM = new THREE.MeshStandardMaterial({map: fac, roughness: 0.6});
+  for (const fl of [1, 2]) { sb(W, rh, D, std('#e9dcc7', 0.9), cx, rh * fl + rh / 2, cz); plane(W, rh, facM, cx, rh * fl + rh / 2, z0 - 0.02, S, 0).rotation.y = Math.PI; }
+  sb(W + 0.3, 0.8, 0.25, std('#e03131', 0.5), cx, TOPH + 0.4, z0 + 0.1); sb(W + 0.3, 0.8, 0.25, WHITE, cx, TOPH + 0.4, z1 - 0.1);
+  for (const x of [x0, x1]) sb(0.25, 0.8, D, WHITE, x, TOPH + 0.4, cz);
+  sign(5.4, 0.72, '#2f9e44', 'صيدلية', -94.5, rh + 3.25, z0 - 0.25, '✚ ');
+  sign(5.4, 0.72, '#1864ab', 'مختبر', -79, rh + 3.25, z0 - 0.25, '🧪 ');
+  // the name board on the roof edge + red crescent
+  sign(16, 2.2, '#c92a2a', hospOwner.n.replace(/^ال(?=مستشفى)/, ''), cx - 6, TOPH + 1.7, z0 - 0.2, '', hospOwner.h);
+  { const cres = canvasTex(256, 256, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#e03131'; g.beginPath(); g.arc(128, 128, 96, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(164, 120, 79, 0, 7); g.fill(); });
+    const c = new THREE.Mesh(new THREE.CircleGeometry(1.25, 32), new THREE.MeshBasicMaterial({map: cres})); c.rotation.y = Math.PI; c.position.set(cx + 4, TOPH + 1.8, z0 - 0.3); S.add(c); }
+  // helipad + helicopter on the roof
+  { const pad = canvasTex(512, 512, (g) => { g.fillStyle = '#495057'; g.fillRect(0, 0, 512, 512); g.strokeStyle = '#ffd43b'; g.lineWidth = 18; g.beginPath(); g.arc(256, 256, 220, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.font = '900 300px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 256, 270); });
+    const p = new THREE.Mesh(new THREE.CircleGeometry(5, 40), new THREE.MeshStandardMaterial({map: pad, roughness: 0.8})); p.rotation.x = -Math.PI / 2; p.position.set(-90, TOPH + 0.32, 19); S.add(p);
+    const H = new THREE.Group(); H.position.set(-90, TOPH + 0.32, 19); H.rotation.y = -0.6; S.add(H);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), std('#f8f9fa', 0.35, 0.1)); body.scale.set(2, 1, 1); body.position.y = 1.3; body.castShadow = true; H.add(body);
+    const cab = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), std('#2b3a48', 0.1, 0.4)); cab.scale.set(1, 0.65, 0.85); cab.position.set(0.8, 1.45, 0); H.add(cab);
+    sb(3.8, 0.25, 2.02, std('#e03131'), 0, 1.0, 0, H); sb(3.6, 0.32, 0.32, std('#f8f9fa', 0.35), -3.2, 1.55, 0, H); sb(0.7, 1.2, 0.12, std('#e03131'), -4.9, 2.1, 0, H);
+    for (const z of [0.85, -0.85]) sb(3.2, 0.1, 0.1, STEEL, 0, 0.08, z, H);
+    for (let i = 0; i < 4; i++) { const b = sb(9, 0.05, 0.3, std('#343a40'), 0, 2.65, 0, H); b.rotation.y = i * Math.PI / 4; } }
+  // ER canopy with the red sign
+  sb(11, 0.3, 5.2, std('#f1f3f5', 0.6), -87, 3.75, 10.5);
+  for (const x of [-91.6, -82.4]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 3.6, 12), std('#ced4da', 0.4, 0.3)); c.position.set(x, 1.8, 8.4); c.castShadow = true; S.add(c); }
+  sb(11, 0.5, 0.1, std('#e03131'), -87, 3.75, 7.92);
+  plane(7.8, 0.48, new THREE.MeshBasicMaterial({map: textBoard(1600, 100, '#e03131', [{text: 'طوارئ  EMERGENCY', y: 54, color: '#fff', font: `900 70px ${FONT}`}], '#e03131')}), -87, 3.75, 7.86, S, 0).rotation.y = Math.PI;
+  // ambulance on the bay (front +x)
+  { const A = new THREE.Group(); A.position.set(-87, 0.05, 10.4); S.add(A);
+    const side = canvasTex(1024, 384, (g) => { g.fillStyle = '#fbfbfb'; g.fillRect(0, 0, 1024, 384); g.fillStyle = '#e03131'; g.fillRect(0, 210, 1024, 46); g.fillStyle = '#2f9e44'; g.fillRect(0, 256, 1024, 14);
+      g.fillStyle = '#e03131'; g.beginPath(); g.arc(820, 110, 70, 0, 7); g.fill(); g.fillStyle = '#fbfbfb'; g.beginPath(); g.arc(847, 104, 57, 0, 7); g.fill();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = '#c92a2a'; g.font = `900 104px ${FONT}`; g.fillText('إسعاف', 420, 105);
+      g.fillStyle = '#fff'; g.font = '900 40px Arial'; g.direction = 'ltr'; g.fillText('AMBULANCE · 997', 512, 234); });
+    const sideM = new THREE.MeshStandardMaterial({map: side, roughness: 0.4}), white = std('#fbfbfb', 0.35, 0.05), glass = std('#2b3a48', 0.1, 0.4);
+    sb(6.1, 0.4, 2.0, std('#24272c', 0.8), 0, 0.62, 0, A); sb(4.1, 2.15, 2.3, white, -1.05, 1.85, 0, A);
+    for (const s of [1, -1]) { const p = plane(4.08, 2.12, sideM, -1.05, 1.85, s * 1.152, A, 0); if (s < 0) p.rotation.y = Math.PI; }
+    sb(1.9, 1.5, 2.15, white, 1.95, 1.4, 0, A); const ws = sb(0.05, 0.62, 1.9, glass, 2.66, 1.75, 0, A); ws.rotation.z = -0.55;
+    for (const z of [1.08, -1.08]) sb(1.0, 0.6, 0.04, glass, 1.8, 1.72, z, A);
+    const chev = canvasTex(256, 256, (g) => { g.fillStyle = '#ffd43b'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#e03131'; for (let i = -4; i < 8; i++) { g.beginPath(); g.moveTo(i * 64, 256); g.lineTo(i * 64 + 32, 256); g.lineTo(i * 64 + 160, 0); g.lineTo(i * 64 + 128, 0); g.closePath(); g.fill(); } });
+    plane(2.2, 0.9, new THREE.MeshStandardMaterial({map: chev}), -3.12, 1.4, 0, A, 0).rotation.y = -Math.PI / 2;
+    const rl = new THREE.MeshBasicMaterial({color: '#ff2b2b'}), bl = new THREE.MeshBasicMaterial({color: '#2f6bff'});
+    for (const [z, m] of [[0.55, rl], [-0.55, bl]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.7), m); l.position.set(1.75, 2.32, z); l.userData.noBake = true; A.add(l); }
+    fireTrucks.push([rl, bl]);
+    for (const x of [2.0, -2.0]) for (const z of [1.02, -1.02]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.32, 18), std('#1b1d21', 0.9)); w.rotation.x = Math.PI / 2; w.position.set(x, 0.48, z); A.add(w); } }
+  // backup generator
+  { const G = new THREE.Group(); G.position.set(-64.6, 0, 20.5); S.add(G);
+    sb(2.4, 0.5, 5.2, std('#495057', 0.6, 0.3), 0, 0.25, 0, G); sb(2.2, 1.9, 4.8, std('#f2c230', 0.45, 0.25), 0, 1.45, 0, G);
+    for (const z of [-1.6, -0.8, 0, 0.8, 1.6]) sb(0.02, 1.0, 0.5, std('#343a40'), 1.11, 1.55, z, G);
+    const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.2, 12), std('#868e96', 0.4, 0.7)); ex.position.set(-0.6, 2.9, -1.6); G.add(ex); }
+}
 // four civil-defence men on a loop: along the sidewalk, into the open bay 2 beside the engine (to the gear at the back),
 // out again on the other side of the lane, back along the sidewalk. They stop a moment at the back and at the far end.
 const CD_PATH = [[92, 8.0], [77.6, 8.0], [77.6, 23.4], [76.9, 23.4], [76.9, 8.8], [92, 8.8]];
@@ -2431,6 +2526,7 @@ const mktShops = MSHOPS.map((d, i) => ({n: MK_OWN[i] ? `${mkTitle(i, d.word)} ($
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
 landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
 landmarks.push(SHAR.item);
+landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
 shopItems.push(...underShops); streets.push(...moreStreets);
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
