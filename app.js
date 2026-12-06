@@ -295,7 +295,7 @@ const dayLine = () => { document.getElementById('day').textContent = `وصلنا
 dayLine();
 
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({canvas, antialias: true, logarithmicDepthBuffer: true}) // log depth: no far-away flicker between signs/stickers and the walls behind them;
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
 const PHONE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 renderer.setPixelRatio(Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -3393,6 +3393,9 @@ renderer.setAnimationLoop(() => {
   const ph = Math.floor((t * 0.5) % 3); lights.forEach(([m, c], k) => m.material.color.set(2 - ph === k ? c : '#3b3f45'));
   if (ring.visible) { ring.rotation.z = t * 1.5; ring.material.opacity = 1; ring.position.y = (picked.up ? 0.3 : picked.b.f * FH + 0.4) + Math.sin(t * 4) * 0.15; }
   BAKE.tick(t); followSun();
+  { // near plane follows the zoom: far out it moves forward so the depth buffer keeps its precision on the city (no flicker on phones)
+    const dn = walk ? 0.3 : Math.min(30, Math.max(0.5, camera.position.distanceTo(controls.target) * 0.06));
+    if (Math.abs(camera.near - dn) > 0.02) { camera.near = dn; camera.updateProjectionMatrix(); } }
   renderer.render(scene, camera);
   placeMktTag(); placeFarmTag();
   if (picked) {
