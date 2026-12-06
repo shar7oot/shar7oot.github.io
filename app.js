@@ -3345,8 +3345,11 @@ const BAKE = (() => {
     for (const [g, k] of gone) if (k === used.get(g)) g.dispose(); // GPU copy no longer needed (the CPU copy stays for tap-picking)
   };
   const FAR = PHONE ? 45 : 90, MIN = PHONE ? 70 : 140, W = new THREE.Vector3();
-  const cull = () => { for (const m of movers) { m.o.getWorldPosition(W); const far = W.distanceTo(camera.position) > Math.max(MIN, m.r * FAR);
-    if (far && m.o.visible) { m.o.visible = false; m.hid = true; } else if (!far && m.hid) { m.o.visible = true; m.hid = false; } } };
+  // distance = from the point you look at + the zoom, so it stays the same while the camera spins round (no popping in and
+  // out = no blinking); a 15% band between hiding and showing again stops anything sitting on the limit from flipping
+  const cull = () => { const zoom = walk ? 0 : camera.position.distanceTo(controls.target);
+    for (const m of movers) { m.o.getWorldPosition(W); const d = walk ? W.distanceTo(camera.position) : W.distanceTo(controls.target) * 0.7 + zoom, lim = Math.max(MIN, m.r * FAR) * 1.25;
+      if (m.hid) { if (d < lim) { m.o.visible = true; m.hid = false; } else m.o.visible = false; } else if (m.o.visible && d > lim * 1.15) { m.o.visible = false; m.hid = true; } } };
   return {tick: (t) => { if (done) { cull(); return; } if (t0 < 0) { t0 = t; begin(); return; } check(); frames++; if (t - t0 > 2.5 && frames > 20) { done = true; bake(); } }};
 })();
 // phones: the sun's shadow only covers the area around what you are looking at (fewer shadow draws, sharper shadows)
