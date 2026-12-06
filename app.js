@@ -429,6 +429,8 @@ for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => (b.open || b.op
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] < 96 && palms[i][1] > 5 && palms[i][1] < 14) palms.splice(i, 1);
 // keep مستشفى عمرو's plot clear (Day 11)
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > -107 && palms[i][0] < -62.5 && palms[i][1] > 9.5 && palms[i][1] < 28.5) palms.splice(i, 1);
+// keep مدرسة شرحوت's plot clear (Day 12)
+for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > -50.5 && palms[i][0] < -16.5 && palms[i][1] > 9.2 && palms[i][1] < 28.5) palms.splice(i, 1);
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
@@ -573,6 +575,12 @@ const lights = []; // (the centre traffic light was replaced by the roundabout)
 // roundabout in the centre with the city flag (شرحوت's profile picture)
 const RB = 4.6;
 let flagGeo = null;
+let schoolTick = null; // the futsal match in the school yard (set by the school block)
+// the back of a cloth shows its texture mirrored; give it its own mesh with a flipped copy so the writing reads right from both sides
+const backTex = (t) => { const b = t.clone(); b.wrapS = THREE.RepeatWrapping; b.repeat.x = -1; b.offset.x = 1; b.needsUpdate = true; return b; };
+const twoSided = (geo, Mat, opts, tex) => { const g = new THREE.Group();
+  const f = new THREE.Mesh(geo, new Mat({...opts, map: tex ?? null, side: THREE.FrontSide})), k = new THREE.Mesh(geo, new Mat({...opts, map: tex ? backTex(tex) : null, side: THREE.BackSide}));
+  f.castShadow = true; g.add(f, k); g.userData.set = (t) => { f.material.map = t; k.material.map = backTex(t); f.material.needsUpdate = k.material.needsUpdate = true; }; return g; };
 {
   const g = new THREE.Group(); city.add(g);
   const cyl = (r, h, c, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48), c.isMaterial ? c : tm(c)); m.position.y = y; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
@@ -584,9 +592,9 @@ let flagGeo = null;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 13, 10), tm('#ced4da')); pole.position.y = 7.4; pole.castShadow = true; g.add(pole);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), tm('#f5c343')); knob.position.y = 14; g.add(knob);
   const tex = canvasTex(768, 512, (c) => { c.fillStyle = '#fbb040'; c.fillRect(0, 0, 768, 512); });
-  const img = new Image(); img.onload = () => { const c = tex.image.getContext('2d'); c.drawImage(img, 128, 0, 512, 512); tex.needsUpdate = true; }; img.src = './img/flag.jpg';
+  const img = new Image(); let flag; img.onload = () => { const c = tex.image.getContext('2d'); c.drawImage(img, 128, 0, 512, 512); tex.needsUpdate = true; flag.userData.set(tex); }; img.src = './img/flag.jpg';
   flagGeo = new THREE.PlaneGeometry(6, 4, 32, 16); flagGeo.translate(3, 0, 0); flagGeo.userData.x = Float32Array.from(flagGeo.attributes.position.array);
-  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({map: tex, side: THREE.DoubleSide})); flag.position.set(0.12, 11.6, 0); flag.castShadow = true; g.add(flag);
+  flag = twoSided(flagGeo, THREE.MeshLambertMaterial, {}, tex); flag.position.set(0.12, 11.6, 0); g.add(flag);
 }
 // big welcome sign: stands on the sand behind the city, facing it (seen above the rooftops)
 {
@@ -755,9 +763,10 @@ const PEOPLE = (() => {
   const hand = (parent, skin, y) => { const h = new THREE.Group(); h.position.y = y; parent.add(h); part(G.sph, skin, [0, -0.05, 0.005], [0.038, 0.07, 0.022], [0, 0, 0], h); part(G.sph, skin, [0.03, -0.03, 0.015], [0.014, 0.03, 0.014], [0, 0, 0.5], h); return h; };
   return (kind, seed) => {
     const g = new THREE.Group(), r = (k) => random('pp' + seed + k);
-    const kid = kind === 'boy' || kind === 'girl';
+    const sport = kind.startsWith('sport'); // school football kit: sport1 = green team, sport2 = blue team
+    const kid = kind === 'boy' || kind === 'girl' || sport;
     const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
-    const robe = kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
+    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' ? tm('#1971c2') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
     const legs = [], arms = [];
     const body = new THREE.Group(); g.add(body);
     // body
@@ -798,6 +807,20 @@ const PEOPLE = (() => {
       for (const sd2 of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(sd2 * 0.09, 0.84, 0); g.add(hip);
         part(G.limb, pants, [0, -0.4, 0], [kind === 'patient' ? 0.05 : 0.074, 0.8, kind === 'patient' ? 0.05 : 0.074], [0, 0, 0], hip);
         part(G.box, shoe, [0, -0.81, 0.04], [0.095, 0.07, 0.24], [0, 0, 0], hip); legs.push(hip); }
+    } else if (sport) { // jersey with a white collar + back number, shorts, white socks, trainers
+      const JER = tm(kind === 'sport1' ? '#2b8a3e' : '#1971c2'), SH = tm(kind === 'sport1' ? '#f8f9fa' : '#0b2e59'), SOCK = tm('#f8f9fa');
+      part(G.jacket, robe, [0, 0, 0], [1, 1, 0.72], [0, 0, 0], body);
+      part(G.limb, JER, [0, 0.83, 0], [0.205, 0.08, 0.15], [0, 0, 0], body); // hem tucked over the shorts
+      part(G.ring, M.white, [0, 1.44, 0.01], [0.085, 0.085, 0.07], [Math.PI / 2, 0, 0], body); // collar
+      for (const [px, w] of [[-0.045, 0.05], [0.045, 0.05]]) part(G.box, M.white, [px, 1.15, -0.152], [w, 0.16, 0.006], [0, 0, 0], body); // back number
+      part(G.box, M.white, [0.07, 1.3, 0.152], [0.05, 0.05, 0.006], [0, 0, 0], body); // badge
+      part(G.limb, SH, [0, 0.72, 0], [0.19, 0.2, 0.14], [0, 0, 0], body); // shorts
+      for (const sd2 of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(sd2 * 0.085, 0.8, 0); g.add(hip);
+        part(G.limb, SH, [0, -0.08, 0], [0.085, 0.18, 0.085], [0, 0, 0], hip); // shorts leg
+        part(G.limb, skin, [0, -0.3, 0], [0.058, 0.3, 0.058], [0, 0, 0], hip); // knee
+        part(G.limb, SOCK, [0, -0.6, 0], [0.056, 0.32, 0.056], [0, 0, 0], hip); part(G.limb, JER, [0, -0.46, 0], [0.058, 0.04, 0.058], [0, 0, 0], hip); // socks with a team band
+        part(G.box, tm('#212529'), [0, -0.77, 0.04], [0.095, 0.07, 0.23], [0, 0, 0], hip); part(G.box, M.white, [0, -0.8, 0.04], [0.098, 0.02, 0.232], [0, 0, 0], hip); // trainers with white soles
+        legs.push(hip); }
     } else if (kind === 'girl') {
       part(G.dress, robe, [0, 0, 0], [1, 1, 0.78], [0, 0, 0], body);
       part(G.box, M.white, [0, 1.36, 0.08], [0.09, 0.03, 0.02], [0, 0, 0], body); // collar
@@ -816,8 +839,8 @@ const PEOPLE = (() => {
       part(G.sph, sleeve, [-s * 0.012, -0.01, 0], [0.05, 0.048, 0.052], [0, 0, 0], sh);
       part(G.limb, sleeve, [0, -0.15, 0], [0.05, 0.3, 0.05], [0, 0, 0], sh);
       const el = new THREE.Group(); el.position.y = -0.3; el.rotation.x = -0.18; sh.add(el);
-      part(G.limb, ['nurse', 'surgeon', 'patient'].includes(kind) ? skin : sleeve, [0, -0.13, 0], [0.045, 0.27, 0.045], [0, 0, 0], el); // scrubs + gowns: short sleeves
-      if (['nurse', 'surgeon', 'patient'].includes(kind)) part(G.limb, sleeve, [0, 0.0, 0], [0.051, 0.06, 0.051], [0, 0, 0], el);
+      part(G.limb, ['nurse', 'surgeon', 'patient'].includes(kind) || sport ? skin : sleeve, [0, -0.13, 0], [0.045, 0.27, 0.045], [0, 0, 0], el); // scrubs + gowns: short sleeves
+      if (['nurse', 'surgeon', 'patient'].includes(kind) || sport) part(G.limb, sleeve, [0, 0.0, 0], [0.051, 0.06, 0.051], [0, 0, 0], el);
       if (kind === 'thobe' || kind === 'shemagh' || kind === 'ghutra' || kind === 'taqiyah' || kind === 'boy') part(G.limb, M.white, [0, -0.255, 0], [0.047, 0.03, 0.047], [0, 0, 0], el); // cuff
       if (kind === 'cd') part(G.limb, tm('#d8f5a2'), [0, -0.18, 0], [0.05, 0.035, 0.05], [0, 0, 0], el);
       hand(el, kind === 'surgeon' ? tm('#74c0fc') : skin, -0.27).scale.x = s; // surgeons: blue gloves
@@ -2009,6 +2032,264 @@ STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}
     sb(0.04, 1.4, 0.9, std('#d4a017', 0.5), -1.11, 1.3, 1.5, G); plane(0.5, 0.5, tex(128, 128, (c) => { c.fillStyle = '#fcc419'; c.beginPath(); c.moveTo(64, 6); c.lineTo(122, 120); c.lineTo(6, 120); c.closePath(); c.fill(); c.fillStyle = '#111'; c.font = '900 70px Arial'; c.textAlign = 'center'; c.fillText('⚡', 64, 105); }), 1.13, 2.0, -0.6, G, 0).rotation.y = Math.PI / 2;
     cyl(0.14, 0.14, 1.2, std('#868e96', 0.4, 0.7), -0.6, 2.9, -1.6, G); cyl(0.17, 0.14, 0.15, std('#343a40'), -0.6, 3.5, -1.6, G); }
 }
+// ---------- مدرسة شرحوت (Day 12): the frontage east of the hospital, same layout as the episode ----------
+// two floors: 1st/2nd/3rd grade classrooms + school clinic downstairs (open fronts on a covered corridor), library,
+// science lab and computer lab upstairs; canteen wing with a service window, paved yard with a futsal court, flagpole
+// + assembly podium, fence with a sliding gate, guard booth and CCTV; a yellow school bus with its STOP arm at the gate.
+const SCH = {x0: -49, x1: -24.5, fz: 19, bz: 27, cz: 17.2, rh: 3.6};
+STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5, d: 7.1}, {x: -23.5, z: 10.9, w: 2.1, d: 1.8}, {x: -34, z: 4.6, w: 9.8, d: 2.6});
+{
+  const S = new THREE.Group(); city.add(S);
+  const {fz, bz, cz, rh} = SCH, Y0 = 0.07, Y1 = Y0 + rh + 0.25;
+  const std = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({color: c, roughness: r, metalness: m});
+  const sb = (w, h, d, mat, x, y, z, parent = S) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  const cyl = (rt, rb, h, mat, x, y, z, parent = S, seg = 14) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+  const grp = (x, y, z, ry = 0, parent = S) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; parent.add(g); return g; };
+  const vplane = (w, h, mat, x, y, z, ry, parent = S) => { const m = plane(w, h, mat, x, y, z, parent, 0); m.rotation.y = ry; return m; };
+  const board = (w, h, bg, lines) => new THREE.MeshBasicMaterial({map: textBoard(w, h, bg, lines)});
+  const person = (kind, seed, x, y, z, ry, opt = {}) => { const p = PEOPLE(kind, seed); animatePerson(p, 0, false); p.g.position.set(x, y, z); p.g.rotation.y = ry;
+    if (opt.s) p.g.scale.multiplyScalar(opt.s);
+    if (opt.sit) { p.legs.forEach((l) => { l.rotation.x = -1.45; }); p.g.position.y = y - p.g.scale.y * 0.75 + 0.02; }
+    if (opt.arms) { p.arms[0].rotation.x = opt.arms[0]; p.arms[1].rotation.x = opt.arms[1]; }
+    S.add(p.g); return p; };
+  const M = {
+    ext: std('#e6d6b8', 0.92), trim: std('#2b8a3e', 0.6), paint: std('#f6f3ea', 0.9), dado: std('#cfe3d2', 0.85), slab: std('#ece8de', 0.85),
+    alu: std('#dee2e6', 0.3, 0.7), steel: std('#c9ced4', 0.3, 0.8), lam: std('#e3c79f', 0.45), wood: std('#c08a52', 0.6), dark: std('#212529', 0.4),
+    glass: new THREE.MeshStandardMaterial({color: '#a5d8ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.3, depthWrite: false}),
+    floor: new THREE.MeshStandardMaterial({roughness: 0.45, map: canvasTex(256, 256, (c) => { c.fillStyle = '#e8e3d6'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#cfc6b3'; c.lineWidth = 3; for (let i = 0; i <= 6; i++) { c.beginPath(); c.moveTo(i * 42.7, 0); c.lineTo(i * 42.7, 256); c.stroke(); c.beginPath(); c.moveTo(0, i * 42.7); c.lineTo(256, i * 42.7); c.stroke(); } }, true)}),
+    light: new THREE.MeshBasicMaterial({color: '#fffbea'}),
+  };
+  M.floor.map.repeat.set(3, 4);
+  // walls with real window openings (holes: [cx, w, sill, h]) along x at depth z; inDir = which side is the room
+  const wallX = (x0, x1, z, y0, H, holes, inDir, skin = true) => {
+    let cur = x0; const rs = [];
+    [...holes].sort((a, b) => a[0] - b[0]).forEach(([hx, w, y, h]) => { const a = hx - w / 2, b = hx + w / 2; if (a > cur) rs.push([cur, a, 0, H]); if (y > 0) rs.push([a, b, 0, y]); if (y + h < H) rs.push([a, b, y + h, H]); cur = b; });
+    if (x1 > cur) rs.push([cur, x1, 0, H]);
+    const zi = z + inDir * 0.133;
+    for (const [a, b, ya, yb] of rs) { sb(b - a, yb - ya, 0.25, M.ext, (a + b) / 2, y0 + (ya + yb) / 2, z);
+      if (skin) { const lo = Math.min(yb, 1.1), hi = Math.max(ya, 1.1); if (lo > ya) sb(b - a, lo - ya, 0.012, M.dado, (a + b) / 2, y0 + (ya + lo) / 2, zi); if (yb > hi) sb(b - a, yb - hi, 0.012, M.paint, (a + b) / 2, y0 + (hi + yb) / 2, zi); } }
+    for (const [hx, w, y, h] of holes) { const g = grp(hx, y0 + y + h / 2, z);
+      for (const yy of [h / 2 - 0.03, -h / 2 + 0.03]) sb(w, 0.06, 0.15, M.alu, 0, yy, 0, g);
+      for (const xx of [-w / 2 + 0.03, w / 2 - 0.03, 0]) sb(0.05, h, 0.14, M.alu, xx, 0, 0, g);
+      sb(w - 0.08, h - 0.08, 0.02, M.glass, 0, 0, 0, g); sb(w + 0.16, 0.07, 0.14, std('#d8cfbd', 0.8), 0, -h / 2 - 0.04, -inDir * 0.18, g); }
+  };
+  // one room: floor, back wall with two windows, side walls (painted inside, dado), ceiling slab with light panels
+  const room = (x0, x1, y0, west, east, westExt = false, eastExt = false) => {
+    const w = x1 - x0, cx = (x0 + x1) / 2, d = bz - fz, czr = (fz + bz) / 2;
+    plane(w, d, M.floor, cx, y0 + 0.004, czr, S);
+    wallX(x0 - 0.11, x1 + 0.11, bz, y0, rh, [[x0 + w * 0.29, Math.min(2, w * 0.3), 0.85, 1.65], [x0 + w * 0.71, Math.min(2, w * 0.3), 0.85, 1.65]], -1);
+    const side = (x, ext, dir) => { sb(0.22, rh, d, ext ? M.ext : M.paint, x, y0 + rh / 2, czr); for (const s of ext ? [dir] : [dir, -dir]) { sb(0.012, 1.1, d - 0.3, M.dado, x + s * 0.116, y0 + 0.55, czr); sb(0.03, 0.05, d - 0.3, M.trim, x + s * 0.12, y0 + 1.12, czr); } };
+    if (west) side(x0, westExt, 1); if (east) side(x1, eastExt, -1);
+    sb(w + 0.22, 0.25, d + 1.8 + 0.25, M.slab, cx, y0 + rh + 0.125, czr - 0.9);
+    for (const s of [-1, 1]) plane(1.2, 0.6, M.light, cx + s * w * 0.22, y0 + rh - 0.01, czr, S, Math.PI / 2);
+    sb(w + 0.22, 0.27, 0.06, M.trim, cx, y0 + rh + 0.125, cz - 0.02);
+    // split AC + outdoor unit
+    const ac = grp(cx, y0 + 2.95, bz - 0.25, Math.PI); sb(1.0, 0.3, 0.22, std('#f8f9fa', 0.35), 0, 0, 0, ac); sb(0.92, 0.04, 0.05, std('#495057'), 0, -0.12, 0.1, ac); sb(0.1, 0.035, 0.01, new THREE.MeshBasicMaterial({color: '#4dabf7'}), 0.36, 0.04, 0.115, ac);
+    sb(0.8, 0.55, 0.3, std('#f1f3f5', 0.5), cx + 1.2, y0 + 2.2, bz + 0.4); };
+  const sign = (w, mat, x, y, z) => { sb(w + 0.1, 0.52, 0.05, std('#ffffff', 0.5), x, y, z + 0.03); vplane(w, 0.46, mat, x, y, z, Math.PI); };
+  const plaque = (text, bg) => board(1024, 200, bg, [{text, y: 104, color: '#fff', font: `900 110px ${FONT}`}]);
+  // student desk + chair (origin = the seat; the student faces local +z)
+  const seatCols = ['#1c7ed6', '#2f9e44', '#e8590c', '#f08c00'].map((c) => std(c, 0.45)), bagCols = ['#1c7ed6', '#e8590c', '#7048e8', '#c2255c', '#2b8a3e'].map((c) => std(c, 0.6));
+  const desk = (x, y, z, ry, seed) => { const g = grp(x, y, z, ry);
+    sb(0.66, 0.03, 0.46, M.lam, 0, 0.66, 0.5, g); sb(0.6, 0.015, 0.36, M.steel, 0, 0.54, 0.52, g);
+    for (const [a, b] of [[-0.3, 0.3], [0.3, 0.3], [-0.3, 0.7], [0.3, 0.7]]) sb(0.03, 0.64, 0.03, M.steel, a, 0.32, b, g);
+    const sc = seatCols[Math.floor(random('ch' + seed) * 4)]; sb(0.38, 0.035, 0.36, sc, 0, 0.4, 0.02, g); sb(0.36, 0.28, 0.03, sc, 0, 0.66, -0.17, g);
+    for (const [a, b] of [[-0.16, 0.15], [0.16, 0.15], [-0.16, -0.14], [0.16, -0.14]]) sb(0.025, 0.4, 0.025, M.steel, a, 0.2, b, g);
+    sb(0.21, 0.01, 0.29, std('#ffffff', 0.9), 0.02, 0.682, 0.48, g); sb(0.3, 0.34, 0.14, bagCols[Math.floor(random('bg' + seed) * 5)], 0, 0.5, -0.27, g); return g; };
+  const whiteboard = (x, y, z, ry, rows, title, w = 3.0) => { const g = grp(x, y, z, ry); sb(w + 0.1, 1.25, 0.04, M.alu, 0, 0, -0.01, g);
+    vplane(w, 1.15, board(1024, 384, '#fbfbfb', [{text: title, y: 52, color: '#c92a2a', font: `700 44px ${FONT}`}, ...rows.map(([t, c], i) => ({text: t, y: 150 + i * 130, color: c, font: `900 96px ${FONT}`}))]), 0, 0, 0.012, 0, g);
+    sb(w * 0.8, 0.03, 0.1, M.alu, 0, -0.66, 0.06, g); return g; };
+  const teacherDesk = (x, z, ry) => { const g = grp(x, Y0, z, ry); sb(1.3, 0.05, 0.7, M.wood, 0, 0.74, 0, g); sb(0.36, 0.72, 0.66, std('#a9773f', 0.6), -0.5, 0.37, 0, g); sb(0.04, 0.72, 0.66, std('#a9773f', 0.6), 0.6, 0.37, 0, g);
+    sb(0.32, 0.09, 0.24, std('#1864ab', 0.6), 0.25, 0.8, -0.05, g); cyl(0.045, 0.045, 0.13, std('#495057'), -0.4, 0.83, -0.15, g); sb(0.5, 0.08, 0.48, M.dark, 0, 0.48, -0.62, g); sb(0.46, 0.6, 0.07, M.dark, 0, 0.85, -0.84, g); };
+  // ---- ground floor: three classrooms + the school clinic ----
+  const CL = [[-49, -43, 'الصف الأول', '#2b8a3e', [['أ  ب  ت  ث', '#1c3faa'], ['أَرْنَب 🐇', '#2b8a3e']], 'حرف الألف', 0.95],
+    [-43, -37, 'الصف الثاني', '#1c7ed6', [['٢ + ٣ = ٥', '#1c3faa'], ['٤ + ١ = ٥', '#c92a2a']], 'الجمع', 1.1],
+    [-37, -31, 'الصف الثالث', '#e8590c', [['١٢ × ٣ = ٣٦', '#1c3faa'], ['٩ × ٤ = ٣٦', '#2b8a3e']], 'جدول الضرب', 1.25]];
+  const corkTex = canvasTex(512, 320, (c) => { c.fillStyle = '#c79a63'; c.fillRect(0, 0, 512, 320); c.strokeStyle = '#8d6e46'; c.lineWidth = 16; c.strokeRect(0, 0, 512, 320);
+    [[30, 30, 150, 110, '#ffffff', 'نجمة الأسبوع ⭐'], [200, 40, 130, 100, '#ffec99', 'جدول الحصص'], [350, 30, 130, 120, '#d0ebff', 'رسمتي'], [40, 170, 200, 120, '#d3f9d8', 'النظافة من الإيمان'], [270, 180, 200, 110, '#ffe3e3', 'أذكار الصباح']]
+      .forEach(([x, y, w, h, col, s]) => { c.fillStyle = col; c.fillRect(x, y, w, h); c.fillStyle = '#343a40'; c.font = `700 20px ${FONT}`; c.textAlign = 'center'; c.direction = 'rtl'; c.fillText(s, x + w / 2, y + h / 2 + 6); }); });
+  CL.forEach(([x0, x1, name, bg, rows, title, ks], ci) => {
+    room(x0, x1, Y0, true, false, ci === 0, false);
+    whiteboard(x0 + 0.14, Y0 + 1.55, 23, Math.PI / 2, rows, title);
+    teacherDesk(x0 + 1.25, 25.6, Math.PI / 2);
+    vplane(2.2, 1.3, new THREE.MeshStandardMaterial({map: corkTex, roughness: 0.9}), x1 - 0.13, Y0 + 1.75, 23.2, -Math.PI / 2);
+    sign(2.4, plaque(name, bg), (x0 + x1) / 2, Y0 + rh - 0.45, fz - 0.16);
+    for (let c = 0; c < 3; c++) for (let rw = 0; rw < 3; rw++) { const x = x0 + 2.75 + c * 1.3, z = 20.7 + rw * 1.75, i = c * 3 + rw;
+      desk(x, Y0, z, -Math.PI / 2, ci + '_' + i);
+      if (random('sk' + ci + i) < 0.82) person(random('kk' + ci + i) < 0.74 ? 'boy' : 'girl', 'sk' + ci + '_' + i, x, Y0 + 0.4, z, -Math.PI / 2, {sit: true, s: ks, arms: [-0.9, -0.95]}); }
+    person(['shemagh', 'ghutra', 'thobe'][ci], 'stch' + ci, x0 + 0.85, Y0, 21.4, Math.PI / 2 + 0.25, {arms: [-1.4, -0.2]});
+  });
+  // clinic: couch with paper roll, curtain, medicine cabinet with the red crescent, sink, scale; nurse with a pupil
+  { const x0 = -31, x1 = -26.5, cx = (x0 + x1) / 2; room(x0, x1, Y0, true, true);
+    const c = grp(cx - 0.5, Y0, 25.6); sb(1.9, 0.12, 0.7, std('#4dabf7', 0.5), 0, 0.62, 0, c); sb(1.8, 0.01, 0.55, std('#ffffff', 0.9), 0, 0.69, 0, c); sb(0.36, 0.1, 0.5, std('#ffffff', 0.8), -0.78, 0.76, 0, c);
+    for (const [a, b] of [[-0.85, -0.28], [0.85, -0.28], [-0.85, 0.28], [0.85, 0.28]]) sb(0.04, 0.6, 0.04, M.steel, a, 0.3, b, c);
+    sb(2.4, 0.03, 0.03, M.steel, cx - 0.5, Y0 + 3.4, 24.6); sb(0.03, 2.7, 1.4, std('#a5d8ff', 0.9), cx + 0.75, Y0 + 2.0, 25.3);
+    const mc = grp(x1 - 0.3, Y0, 22); sb(0.5, 1.6, 1.2, std('#f8f9fa', 0.4), 0, 1.3, 0, mc); sb(0.01, 1.5, 1.1, M.glass, -0.26, 1.3, 0, mc);
+    for (const y of [0.8, 1.15, 1.5, 1.85]) for (const [i, z] of [-0.35, -0.12, 0.12, 0.35].entries()) sb(0.12, 0.14, 0.1, std(['#ffffff', '#ffe3e3', '#d0ebff', '#d3f9d8'][(i + Math.round(y * 10)) % 4], 0.5), -0.05, y, z, mc);
+    vplane(0.36, 0.36, new THREE.MeshBasicMaterial({map: canvasTex(256, 256, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#e03131'; g.beginPath(); g.arc(128, 128, 92, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(163, 120, 76, 0, 7); g.fill(); })}), -0.27, 2.3, 0, -Math.PI / 2, mc);
+    sb(0.45, 0.06, 0.6, std('#f1f3f5', 0.3), x0 + 0.35, Y0 + 0.82, 23.6); sb(0.4, 0.8, 0.5, std('#dee2e6', 0.5), x0 + 0.35, Y0 + 0.4, 23.6);
+    sign(3.2, plaque('✚ العيادة المدرسية', '#c92a2a'), cx, Y0 + rh - 0.45, fz - 0.16);
+    person('boy', 'clinicboy', cx - 0.2, Y0 + 0.68, 25.3, Math.PI, {sit: true, s: 1.15, arms: [-0.5, -0.5]}); sb(0.1, 0.06, 0.08, std('#f8f9fa', 0.6), cx - 0.27, Y0 + 0.7, 24.95);
+    person('nurse', 'snurse', cx - 0.05, Y0, 24.2, 0, {arms: [-1.2, -1.1]}); }
+  // corridor: tiled floor, canopy slab, columns with green plinths
+  const cX0 = -49.12, cX1 = -24.38, colX = [-49, -43, -37, -31, -26.5, -24.5];
+  plane(cX1 - cX0, fz - cz, std('#d9d2c3', 0.6), (cX0 + cX1) / 2, 0.04, (cz + fz) / 2, S);
+  sb(cX1 - cX0, 0.25, fz - cz, M.slab, (cX0 + cX1) / 2, Y0 + rh + 0.125, (cz + fz) / 2);
+  for (const x of colX) { sb(0.36, rh, 0.36, M.ext, x, Y0 + rh / 2, cz + 0.2); sb(0.4, 0.6, 0.4, M.trim, x, Y0 + 0.3, cz + 0.2); }
+  // ---- upper floor: library, science lab, computer lab ----
+  room(-49, -41, Y1, true, false, true); room(-41, -33, Y1, true, false); room(-33, -26.5, Y1, true, true);
+  { const spines = canvasTex(512, 128, (c) => { c.fillStyle = '#5c3d22'; c.fillRect(0, 0, 512, 128); let x = 0, i = 0; const cs = ['#c92a2a', '#1864ab', '#2b8a3e', '#e67700', '#5f3dc4', '#0b7285', '#a61e4d', '#343a40', '#f1f3f5', '#fab005'];
+      while (x < 512) { const w = 8 + random('sp' + i) * 14, h = 84 + random('sh' + i) * 40; c.fillStyle = cs[Math.floor(random('sc' + i) * cs.length)]; c.fillRect(x, 128 - h, w - 1, h); x += w; i++; } }, true); spines.repeat.set(4, 1);
+    const books = new THREE.MeshStandardMaterial({map: spines, roughness: 0.8});
+    const shelf = (x, z, ry, w = 2.2, h = 2.1) => { const g = grp(x, Y1, z, ry); sb(w, h, 0.03, M.wood, 0, h / 2, -0.15, g); for (const sx of [-w / 2, w / 2]) sb(0.04, h, 0.32, M.wood, sx, h / 2, 0, g);
+      for (let i = 0; i < 5; i++) { const y = 0.06 + i * (h - 0.1) / 4.6; sb(w, 0.03, 0.32, M.wood, 0, y, 0, g); if (i < 4) vplane(w - 0.06, 0.34, books, 0, y + 0.19, 0, 0, g); } };
+    for (const z of [21.2, 24.4]) { shelf(-48.7, z, Math.PI / 2); shelf(-41.3, z, -Math.PI / 2); }
+    for (const [x, ti] of [[-46.4, 0], [-43.6, 1]]) { cyl(0.6, 0.6, 0.04, M.lam, x, Y1 + 0.72, 22.3, S, 24); cyl(0.05, 0.05, 0.7, M.steel, x, Y1 + 0.36, 22.3);
+      for (let j = 0; j < 2; j++) { const a = j * Math.PI + 0.6 + ti * 1.57; person(random('lk' + ti + j) < 0.6 ? 'boy' : 'girl', 'lk' + ti + j, x + Math.cos(a) * 0.85, Y1 + 0.43, 22.3 + Math.sin(a) * 0.85, -a + Math.PI / 2, {sit: true, s: 1.15, arms: [-1.0, -1.0]}); } }
+    const ld = grp(-43.5, Y1, 25.4); sb(1.6, 1.0, 0.6, M.wood, 0, 0.5, 0, ld); sb(1.7, 0.04, 0.7, M.lam, 0, 1.02, 0, ld); person('ghutra', 'libr', -43.5, Y1, 25.95, Math.PI);
+    sign(2.9, plaque('📚 المكتبة', '#5f3dc4'), -45, Y1 + rh - 0.45, fz - 0.16);
+    // science lab: two island benches (black tops, sinks, gooseneck taps), glassware, periodic table, fume hood, skeleton model
+    for (const z of [22, 24.6]) { const g = grp(-37, Y1, z); sb(4.0, 0.86, 0.9, std('#f1f3f5', 0.6), 0, 0.44, 0, g); sb(4.1, 0.05, 1.0, std('#212529', 0.4), 0, 0.9, 0, g); sb(0.4, 0.06, 0.34, M.steel, 1.55, 0.9, 0, g);
+      cyl(0.015, 0.015, 0.4, M.steel, 1.55, 1.12, -0.3, g); for (const [k, col] of ['#40c057', '#4dabf7', '#e64980', '#fab005'].entries()) { cyl(0.05, 0.05, 0.12, M.glass, -1.4 + k * 0.45, 0.99, 0.1, g); cyl(0.046, 0.046, 0.07, new THREE.MeshBasicMaterial({color: col}), -1.4 + k * 0.45, 0.96, 0.1, g); } }
+    vplane(2.6, 1.5, new THREE.MeshBasicMaterial({map: canvasTex(512, 300, (c) => { c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, 512, 300); c.fillStyle = '#212529'; c.font = `700 26px ${FONT}`; c.textAlign = 'center'; c.fillText('الجدول الدوري', 256, 28); const cs = ['#ffc9c9', '#ffe066', '#b2f2bb', '#a5d8ff', '#d0bfff', '#ffd8a8'];
+      for (let y = 0; y < 7; y++) for (let x = 0; x < 18; x++) { if (y === 0 && x > 0 && x < 17) continue; if ((y === 1 || y === 2) && x > 1 && x < 12) continue; c.fillStyle = cs[(x + y * 3) % 6]; c.fillRect(14 + x * 27.4, 46 + y * 34, 25, 31); } })}), -40.87, Y1 + 2.0, 23.2, Math.PI / 2);
+    sb(0.8, 0.9, 1.4, std('#e9ecef', 0.6), -33.55, Y1 + 0.45, 25.6); sb(0.7, 1.2, 1.3, std('#dee2e6', 0.5), -33.5, Y1 + 1.5, 25.6);
+    for (const [i, [dx, z]] of [[-1.4, 21.3], [-0.2, 21.3], [0.9, 21.3], [-0.8, 23.9], [0.6, 23.9]].entries()) person(random('sl' + i) < 0.7 ? 'boy' : 'girl', 'sl' + i, -37 + dx, Y1, z, 0, {s: 1.2, arms: [-1.1, -0.9]});
+    person('shemagh', 'scit', -34.7, Y1, 22.8, -Math.PI / 2, {arms: [-1.1, -0.3]});
+    sign(2.9, plaque('🧪 مختبر العلوم', '#0b7285'), -37, Y1 + rh - 0.45, fz - 0.16);
+    // computer lab: desks along both side walls with monitors, keyboards, towers; pupils typing
+    const scr = (seed) => new THREE.MeshBasicMaterial({map: canvasTex(256, 160, (c) => { c.fillStyle = '#1b2433'; c.fillRect(0, 0, 256, 160); c.fillStyle = '#2f6fd6'; c.fillRect(0, 0, 256, 16); const cs = ['#f59f00', '#4c6ef5', '#be4bdb', '#12b886', '#fa5252']; for (let i = 0; i < 6; i++) { c.fillStyle = cs[Math.floor(random(seed + i) * 5)]; c.fillRect(20 + (i % 2) * 14, 28 + i * 21, 90 + random(seed + 'w' + i) * 100, 16); } })});
+    const screens = [scr('a'), scr('b'), scr('c')];
+    for (const [si, x] of [-32.5, -27].entries()) { sb(0.8, 0.04, 6.4, M.lam, x, Y1 + 0.74, 23);
+      [20.6, 22.2, 23.8, 25.4].forEach((z, i) => { const g = grp(x + (si ? 0.15 : -0.15), Y1 + 0.76, z, si ? -Math.PI / 2 : Math.PI / 2);
+        sb(0.56, 0.36, 0.03, std('#16181d', 0.35), 0, 0.38, -0.05, g); vplane(0.52, 0.32, screens[(i + si) % 3], 0, 0.38, -0.034, 0, g); sb(0.05, 0.26, 0.04, M.dark, 0, 0.16, -0.08, g); sb(0.44, 0.02, 0.15, std('#343a40'), 0, 0.015, 0.22, g); sb(0.18, 0.42, 0.42, M.dark, -0.42, -0.25, -0.05, g);
+        if (i < 3) person(random('ck' + si + i) < 0.7 ? 'boy' : 'girl', 'ck' + si + i, x + (si ? -0.75 : 0.75), Y1 + 0.47, z, si ? Math.PI / 2 : -Math.PI / 2, {sit: true, s: 1.15, arms: [-1.15, -1.15]}); }); }
+    sign(2.9, plaque('💻 معمل الحاسب', '#1864ab'), -29.75, Y1 + rh - 0.45, fz - 0.16); }
+  // upper balcony (parapet + green rail), roof slab, parapet, water tanks, condensers; the stairwell at the east end
+  sb(cX1 - cX0, 0.6, 0.16, M.ext, (cX0 + cX1) / 2, Y1 + 0.3, cz + 0.08); sb(cX1 - cX0, 0.06, 0.08, std('#2b5d3a', 0.5, 0.4), (cX0 + cX1) / 2, Y1 + 1.1, cz + 0.08);
+  for (let x = cX0 + 0.3; x < cX1; x += 0.3) sb(0.03, 0.5, 0.03, std('#2b5d3a', 0.5, 0.4), x, Y1 + 0.85, cz + 0.08);
+  for (const x of colX) sb(0.36, rh, 0.36, M.ext, x, Y1 + rh / 2, cz + 0.2);
+  sb(cX1 - cX0, 0.25, fz - cz, M.slab, (cX0 + cX1) / 2, Y1 + rh + 0.125, (cz + fz) / 2); sb(cX1 - cX0, 0.27, 0.06, M.trim, (cX0 + cX1) / 2, Y1 + rh + 0.125, cz - 0.02);
+  for (const z of [cz, bz + 0.1]) sb(cX1 - cX0, 0.8, 0.15, M.ext, (cX0 + cX1) / 2, Y1 + rh + 0.65, z);
+  for (const x of [cX0, cX1]) sb(0.15, 0.8, bz - cz, M.ext, x, Y1 + rh + 0.65, (cz + bz) / 2);
+  for (const x of [-46, -43.5, -41]) { cyl(0.6, 0.6, 1.5, std('#f8f9fa', 0.4), x, Y1 + rh + 1.0, 25); cyl(0.3, 0.62, 0.2, std('#f8f9fa', 0.4), x, Y1 + rh + 1.85, 25); }
+  for (const x of [-37, -35, -33, -31, -29]) sb(0.8, 0.6, 0.35, std('#f1f3f5', 0.5), x, Y1 + rh + 0.55, 24.8);
+  sb(0.25, Y1 + rh, bz - fz, M.ext, -24.5, (Y1 + rh) / 2, (fz + bz) / 2); sb(2, Y1 + rh, 0.25, M.ext, -25.5, (Y1 + rh) / 2, bz);
+  sb(0.22, rh, bz - fz, M.paint, -26.5, Y1 + rh / 2, (fz + bz) / 2);
+  for (let i = 0; i < 20; i++) sb(1.6, 0.18, 0.34, std('#d8d2c4', 0.7), -25.5, Y0 + 0.09 + i * 0.19, fz + 0.6 + i * 0.32);
+  sb(2.25, 0.25, bz - fz, M.slab, -25.5, Y1 + rh + 0.125, (fz + bz) / 2);
+  // main sign on the roof parapet
+  { const g = grp(-37.4, Y1 + rh + 1.45, cz - 0.12); sb(12.2, 1.5, 0.12, std('#ffffff', 0.5), 0, 0, 0.05, g);
+    vplane(12, 1.4, board(1800, 300, '#2b8a3e', [{text: 'مدرسة شرحوت الابتدائية', y: 128, color: '#fff', font: `900 126px ${FONT}`}, {text: 'مدينة شرحوت', y: 236, color: '#ffe066', font: `700 60px ${FONT}`}]), 0, 0, -0.02, Math.PI, g);
+    for (const x of [-5, 0, 5]) sb(0.12, 0.5, 0.12, M.steel, x, -0.9, 0.12, g); }
+  // ---- canteen wing: service window with a steel counter, menu board, shelves of snacks, drinks fridge ----
+  { const x0 = -24, x1 = -17.6, z0 = 19.6, z1 = 26.6, cx = (x0 + x1) / 2, H = 3.4;
+    plane(x1 - x0, z1 - z0, M.floor, cx, Y0 + 0.004, (z0 + z1) / 2, S);
+    wallX(x0, x1, z0, 0, H, [[cx - 0.6, 2.8, 0.95, 1.25]], 1, false);
+    sb(x1 - x0, H, 0.25, M.ext, cx, H / 2, z1); for (const x of [x0, x1]) sb(0.25, H, z1 - z0, M.ext, x, H / 2, (z0 + z1) / 2);
+    sb(x1 - x0 + 0.6, 0.3, z1 - z0 + 1.2, M.slab, cx, H + 0.15, (z0 + z1) / 2 - 0.5); sb(x1 - x0 + 0.62, 0.32, 0.06, M.trim, cx, H + 0.15, z0 - 1.12);
+    sb(3.0, 0.05, 0.5, M.steel, cx - 0.6, 0.96, z0 - 0.25); sb(3.0, 0.22, 0.2, std('#adb5bd', 0.4, 0.5), cx - 0.6, 2.32, z0 - 0.12);
+    vplane(3.2, 0.6, plaque('🥪 المقصف المدرسي', '#e67700'), cx - 0.6, 2.75, z0 - 0.14, Math.PI);
+    vplane(0.75, 0.95, new THREE.MeshBasicMaterial({map: canvasTex(512, 640, (c) => { c.fillStyle = '#1f3d2b'; c.fillRect(0, 0, 512, 640); c.strokeStyle = '#c9a227'; c.lineWidth = 12; c.strokeRect(8, 8, 496, 624); c.textAlign = 'center'; c.direction = 'rtl'; c.fillStyle = '#ffe066'; c.font = `900 60px ${FONT}`; c.fillText('المقصف', 256, 80);
+      c.font = `700 38px ${FONT}`; [['ساندويتش جبن', '٢'], ['ساندويتش زعتر', '٢'], ['عصير برتقال', '١'], ['حليب', '١'], ['ماء', '١'], ['كيك', '١'], ['تفاح', '١']].forEach(([n, p], i) => { c.textAlign = 'right'; c.fillStyle = '#fff'; c.fillText(n, 470, 160 + i * 66); c.textAlign = 'left'; c.fillStyle = '#ffe066'; c.fillText(p + ' ر', 40, 160 + i * 66); }); })}), x0 + 0.55, 1.55, z0 - 0.14, Math.PI);
+    for (const [i, y] of [0.6, 1.1, 1.6].entries()) { sb(2.6, 0.03, 0.4, M.steel, cx - 0.6, y, z1 - 0.45); for (let j = 0; j < 12; j++) sb(0.13, 0.19, 0.08, std(['#e03131', '#fab005', '#1c7ed6', '#2f9e44', '#f76707'][(j + i * 2) % 5], 0.5), cx - 1.8 + j * 0.22, y + 0.11, z1 - 0.45); }
+    sb(0.75, 1.9, 0.7, std('#f8f9fa', 0.4), x1 - 0.55, 0.95, z1 - 0.6); sb(0.62, 1.6, 0.02, new THREE.MeshBasicMaterial({color: '#e7f5ff'}), x1 - 0.55, 1.0, z1 - 0.96);
+    person('taqiyah', 'cw', cx - 0.6, Y0, z0 + 0.65, Math.PI, {arms: [-1.1, -0.4]});
+    for (let i = 0; i < 4; i++) person(random('cq' + i) < 0.7 ? 'boy' : 'girl', 'cq' + i, cx - 0.8 + (i % 2) * 0.15, 0.05, z0 - 0.75 - i * 0.65, 0, {s: 1.1}); }
+  // ---- yard: interlocking pavers, futsal court, goals, benches, flagpole + podium ----
+  plane(32.6, 7.5, new THREE.MeshStandardMaterial({roughness: 0.9, map: (() => { const t = canvasTex(256, 256, (c) => { c.fillStyle = '#b9b1a3'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { const k = random('pv' + x + '_' + y); c.fillStyle = k < 0.15 ? '#a9502f' : k < 0.3 ? '#9f978a' : '#cfc7b8'; c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } }, true); t.repeat.set(14, 4); return t; })()}), -33.3, 0.035, 13.45, S);
+  plane(15, 5.8, new THREE.MeshStandardMaterial({roughness: 0.95, map: canvasTex(1024, 396, (c) => { for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#2f9e44' : '#37b24d'; c.fillRect(i * 102.4, 0, 102.4, 396); } c.strokeStyle = '#fff'; c.lineWidth = 7; c.strokeRect(20, 20, 984, 356); c.beginPath(); c.moveTo(512, 20); c.lineTo(512, 376); c.stroke(); c.beginPath(); c.arc(512, 198, 60, 0, 7); c.stroke(); c.beginPath(); c.arc(20, 198, 110, -Math.PI / 2, Math.PI / 2); c.stroke(); c.beginPath(); c.arc(1004, 198, 110, Math.PI / 2, Math.PI * 1.5); c.stroke(); })}), -40.1, 0.05, 13.7, S);
+  const netM = new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0.45, wireframe: true, side: THREE.DoubleSide}), postM = std('#ffffff', 0.4);
+  for (const [x, ry] of [[-47.55, 0], [-32.65, Math.PI]]) { const g = grp(x, 0.05, 13.7, ry); for (const z of [-1.5, 1.5]) cyl(0.05, 0.05, 2, postM, 0, 1, z, g); cyl(0.05, 0.05, 3, postM, 0, 2, 0, g).rotation.x = Math.PI / 2; vplane(3, 2, netM, -0.5, 1, 0, Math.PI / 2, g); }
+  for (const x of [-27.8, -33.5]) { const g = grp(x, 0.04, 17.7, Math.PI); for (let i = 0; i < 3; i++) sb(1.6, 0.04, 0.1, M.wood, 0, 0.45, -0.12 + i * 0.12, g); sb(1.6, 0.25, 0.04, M.wood, 0, 0.72, -0.2, g); for (const sx of [-0.7, 0.7]) sb(0.06, 0.45, 0.4, std('#343a40', 0.5, 0.4), sx, 0.22, 0, g); }
+  { const g = grp(-29.4, 0, 15.6); for (let i = 0; i < 3; i++) sb(1.6 - i * 0.45, 0.2, 1.6 - i * 0.45, std(i ? '#d8cfbd' : '#c9bfa9', 0.8), 0, 0.1 + i * 0.2, 0, g);
+    cyl(0.05, 0.08, 8.6, std('#dee2e6', 0.25, 0.85), 0, 4.9, 0, g); const top = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), std('#ffd43b', 0.3, 0.8)); top.position.y = 9.25; g.add(top);
+    const fl = new THREE.MeshStandardMaterial({roughness: 0.9}), flb = new THREE.MeshStandardMaterial({roughness: 0.9, side: THREE.BackSide}); new THREE.TextureLoader().load('./img/flag.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; fl.map = t; flb.map = backTex(t); fl.needsUpdate = flb.needsUpdate = true; });
+    vplane(1.9, 1.25, fl, 1.03, 8.3, 0, 0, g); vplane(1.9, 1.25, flb, 1.03, 8.3, 0, 0, g); }
+  { const g = grp(-30.7, 0, 12.6); sb(1.6, 0.4, 2.4, std('#c9bfa9', 0.8), 0, 0.2, 0, g); sb(1.62, 0.02, 2.42, std('#8b1e2b', 0.95), 0, 0.41, 0, g); cyl(0.015, 0.015, 1.1, M.dark, -0.2, 0.95, 0, g);
+    for (const z of [-1.4, 1.4]) { cyl(0.04, 0.04, 2.4, M.steel, 0.2, 1.2, z, g); sb(0.3, 0.45, 0.3, M.dark, 0.1, 2.5, z, g); } }
+  // pupils at recess: football on the court, a few on the benches
+  // two teams of three in football kit; the ball is passed, dribbled and shot at the goals, and resets to the centre after a goal
+  { const GX = [-47.3, -32.9], CZ = 13.7, Z0 = 11.4, Z1 = 16.0, X0 = -46.8, X1 = -33.4, clampX = (x) => Math.min(X1, Math.max(X0, x)), clampZ = (z) => Math.min(Z1, Math.max(Z0, z));
+    const HOME = [[-44.5, 12.6], [-42.3, 15.0], [-39.6, 12.2], [-35.7, 14.8], [-37.9, 12.4], [-40.6, 15.4]]; // 0-2 green (attack +x), 3-5 blue (attack -x)
+    const kids = HOME.map(([hx, hz], i) => { const tA = i < 3; const p = person(tA ? 'sport1' : 'sport2', 'fb' + i, hx, 0.06, hz, tA ? Math.PI / 2 : -Math.PI / 2, {s: 1.05 + (i % 3) * 0.08}); return {p, hx, hz, x: hx, z: hz, ph: i * 1.3, team: tA ? 0 : 1, by: 0.06}; });
+    const bt = canvasTex(256, 128, (c) => { c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#212529'; for (const [x, y] of [[30, 30], [100, 70], [170, 25], [230, 90], [60, 105], [140, 120], [200, 60]]) { c.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566 - 1.57; c.lineTo(x + Math.cos(a) * 16, y + Math.sin(a) * 16); } c.fill(); } });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshStandardMaterial({map: bt, roughness: 0.5})); ball.castShadow = true; ball.position.set(-40.1, 0.16, CZ); S.add(ball);
+    const B = {mode: 'dribble', holder: 0, k: 0, dur: 1, wait: 1.2, fx: -40.1, fz: CZ, tx: 0, tz: 0, recv: 0, h: 0};
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const startPass = (to) => { const r = kids[to], h = kids[B.holder]; B.mode = 'pass'; B.recv = to; B.fx = ball.position.x; B.fz = ball.position.z;
+      B.tx = clampX(r.x + (r.team ? -0.8 : 0.8)); B.tz = clampZ(r.z + (Math.random() - 0.5)); B.k = 0; B.dur = Math.max(0.5, Math.hypot(B.tx - h.x, B.tz - h.z) / 6); B.h = 0.25; };
+    schoolTick = (t, dt) => {
+      const hk = kids[B.holder];
+      if (B.mode === 'dribble') { // holder runs at the other goal with the ball at his feet
+        const gx = GX[1 - hk.team]; B.wait -= dt;
+        const tx = clampX(hk.x + (gx > hk.x ? 1 : -1) * 2), tz = clampZ(hk.z + Math.sin(t * 1.7 + B.holder) * 0.8);
+        hk.tgx = tx; hk.tgz = tz;
+        const a = hk.p.g.rotation.y; ball.position.x = hk.x + Math.sin(a) * 0.32; ball.position.z = hk.z + Math.cos(a) * 0.32; ball.position.y = 0.16 + Math.abs(Math.sin(t * 9)) * 0.03;
+        if (B.wait <= 0) {
+          if (Math.abs(gx - hk.x) < 3.6 && Math.random() < 0.45) { B.mode = 'shot'; B.fx = ball.position.x; B.fz = ball.position.z; B.tx = gx; B.tz = CZ + (Math.random() - 0.5) * 2; B.k = 0; B.dur = 0.55; B.h = 0.6; }
+          else { const mates = kids.map((_, i) => i).filter((i) => i !== B.holder && (kids[i].team === hk.team || Math.random() < 0.3)); startPass(pick(mates)); }
+        }
+      } else if (B.mode === 'pass' || B.mode === 'shot') {
+        B.k = Math.min(1, B.k + dt / B.dur); const e = B.k;
+        const px = ball.position.x, pz = ball.position.z;
+        ball.position.set(B.fx + (B.tx - B.fx) * e, 0.16 + Math.sin(e * Math.PI) * B.h, B.fz + (B.tz - B.fz) * e);
+        ball.rotation.z -= Math.hypot(ball.position.x - px, ball.position.z - pz) / 0.11;
+        if (B.mode === 'pass') { kids[B.recv].tgx = B.tx; kids[B.recv].tgz = B.tz; }
+        if (B.k >= 1) { if (B.mode === 'pass') { B.mode = 'dribble'; B.holder = B.recv; B.wait = 0.8 + Math.random() * 1.2; } else { B.mode = 'goal'; B.wait = 1.6; } }
+      } else if (B.mode === 'goal') { // ball rests in the net, then kick-off from the centre by the other team
+        B.wait -= dt; if (B.wait <= 0) { const team = 1 - hk.team; B.holder = pick([0, 1, 2].map((i) => i + team * 3)); const n = kids[B.holder]; n.x = -40.1 + (team ? 0.4 : -0.4); n.z = CZ; ball.position.set(-40.1, 0.16, CZ); B.mode = 'dribble'; B.wait = 1 + Math.random(); }
+      }
+      kids.forEach((k, i) => {
+        if (i !== B.holder && !(B.mode === 'pass' && i === B.recv)) { // shadow the ball from their own zone
+          k.tgx = clampX(k.hx + (ball.position.x - k.hx) * 0.45 + (k.team === kids[B.holder].team ? (k.team ? -1.5 : 1.5) : 0)); k.tgz = clampZ(k.hz + (ball.position.z - k.hz) * 0.35); }
+        const dx = k.tgx - k.x, dz = k.tgz - k.z, d = Math.hypot(dx, dz), sp = (i === B.holder ? 2.3 : 2.8) * dt;
+        let lift = 0;
+        if (d > 0.05) { const m = Math.min(d, sp); k.x += dx / d * m; k.z += dz / d * m; k.ph += dt * 11; lift = animatePerson(k.p, k.ph, true) * 3;
+          const ry = Math.atan2(dx, dz); let dr = ry - k.p.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); k.p.g.rotation.y += dr * Math.min(1, dt * 8); }
+        else { animatePerson(k.p, 0, false); let dr = Math.atan2(ball.position.x - k.x, ball.position.z - k.z) - k.p.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); k.p.g.rotation.y += dr * Math.min(1, dt * 5); }
+        k.p.g.position.set(k.x, k.by + lift, k.z);
+      });
+    };
+  }
+  // ---- fence (block wall + green steel railing), sliding gate, name plaque, guard booth, CCTV ----
+  const barsT = canvasTex(128, 256, (c) => { c.clearRect(0, 0, 128, 256); c.fillStyle = '#2b5d3a'; c.fillRect(0, 0, 128, 14); c.fillRect(0, 222, 128, 12); for (let i = 0; i < 4; i++) c.fillRect(10 + i * 32, 0, 9, 256); }, true);
+  const run = (a, b, fixed, alongX) => { const len = b - a, n = Math.max(1, Math.round(len / 3)), mid = (a + b) / 2, ry = alongX ? 0 : Math.PI / 2;
+    const P = (u) => (alongX ? [a + u, fixed] : [fixed, a + u]);
+    const [mx, mz] = P(len / 2); sb(alongX ? len : 0.22, 0.9, alongX ? 0.22 : len, M.ext, mx, 0.45, mz); sb(alongX ? len + 0.05 : 0.3, 0.07, alongX ? 0.3 : len + 0.05, std('#d8cfbd', 0.8), mx, 0.93, mz);
+    const t = barsT.clone(); t.needsUpdate = true; t.repeat.set(len / 1.2, 1); vplane(len, 1.3, new THREE.MeshStandardMaterial({map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4}), mx, 1.6, mz, ry);
+    for (let i = 0; i <= n; i++) { const [px, pz] = P(i * len / n); sb(0.4, 2.2, 0.4, M.ext, px, 1.1, pz); sb(0.48, 0.08, 0.48, M.trim, px, 2.24, pz); } void mid; };
+  run(-49.6, -21.2, 9.7, true); run(9.7, 27.7, -49.6, false); run(9.7, 27.7, -17, false); run(-49.6, -17, 27.7, true);
+  for (const x of [-21.2, -17.6]) { sb(0.6, 2.8, 0.6, M.ext, x, 1.4, 9.7); sb(0.7, 0.12, 0.7, M.trim, x, 2.86, 9.7); }
+  sb(4.4, 0.5, 0.2, std('#ffffff', 0.5), -19.4, 3.15, 9.7); vplane(4.3, 0.44, plaque('مدرسة شرحوت', '#2b8a3e'), -19.4, 3.15, 9.59, Math.PI);
+  { const g = grp(-23.5, 0, 10.9); sb(2.0, 0.12, 1.7, std('#c9bfa9', 0.8), 0, 0.06, 0, g); sb(1.8, 0.8, 1.5, std('#f8f9fa', 0.6), 0, 0.5, 0, g); sb(1.78, 1.3, 1.48, M.glass, 0, 1.55, 0, g);
+    for (const [x, z] of [[-0.88, -0.73], [0.88, -0.73], [-0.88, 0.73], [0.88, 0.73]]) sb(0.06, 1.3, 0.06, std('#f8f9fa', 0.5), x, 1.55, z, g);
+    sb(2.2, 0.2, 1.9, std('#f8f9fa', 0.5), 0, 2.3, 0, g); sb(2.22, 0.06, 1.92, M.trim, 0, 2.42, 0, g); vplane(1.2, 0.2, board(512, 100, '#212529', [{text: 'الأمن · SECURITY', y: 52, color: '#fff', font: `900 54px ${FONT}`}]), 0, 2.3, -0.96, Math.PI, g);
+    person('suit', 'sguard', 1.25, 0.05, -0.2, Math.PI / 2 + 0.6); }
+  const cctv = (x, y, z, ry) => { const g = grp(x, y, z, ry); sb(0.05, 0.05, 0.22, std('#f1f3f5', 0.4), 0, 0, 0.1, g); const h = grp(0, -0.05, 0.25, 0, g); h.rotation.x = 0.35; sb(0.13, 0.12, 0.32, std('#f8f9fa', 0.35), 0, 0, 0.1, h); sb(0.17, 0.02, 0.38, std('#f8f9fa', 0.35), 0, 0.075, 0.12, h); sb(0.07, 0.07, 0.01, M.dark, 0, 0, 0.262, h); };
+  cctv(-21.25, 2.95, 9.45, Math.PI - 0.4); cctv(-17.55, 2.95, 9.45, Math.PI + 0.4); cctv(-49.35, 2.4, 9.95, 0.7);
+  // ---- the yellow school bus parked at the gate (front = +x, door on the school side) ----
+  { const g = grp(-34, 0.05, 4.6, 0), Y = std('#f6c012', 0.38, 0.05), K = std('#16181d', 0.5), L = 9.6, Wd = 2.45;
+    const busG = new THREE.MeshStandardMaterial({color: '#1e2a36', transparent: true, opacity: 0.6, roughness: 0.05, metalness: 0.4, depthWrite: false});
+    sb(L, 1.5, Wd, Y, 0, 1.2, 0, g); sb(L - 0.1, 0.3, Wd - 0.06, Y, 0, 2.82, 0, g); const roof = new THREE.Mesh(new THREE.CylinderGeometry(Wd / 2 - 0.05, Wd / 2 - 0.05, L - 0.2, 20, 1, false, 0, Math.PI), std('#fbfbf5', 0.4)); roof.rotation.z = Math.PI / 2; roof.position.y = 2.97; g.add(roof);
+    sb(L - 0.7, 0.86, Wd - 0.04, busG, -0.25, 2.25, 0, g);
+    const sideTex = canvasTex(1024, 256, (c) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#111'; c.font = `900 120px ${FONT}`; c.fillText('مدرسة شرحوت', 512, 100); c.font = `800 54px ${FONT}`; c.fillText('باص مدرسي · SCHOOL BUS', 512, 205); });
+    const sideM = new THREE.MeshBasicMaterial({map: sideTex, transparent: true, depthWrite: false});
+    for (const sd of [-1, 1]) { for (let i = 0; i < 10; i++) sb(0.12, 0.86, 0.04, Y, -4.6 + i * 0.95, 2.25, sd * (Wd / 2 - 0.02), g); for (const y of [0.72, 1.42, 1.78]) sb(L + 0.01, 0.07, 0.02, K, 0, y, sd * (Wd / 2 + 0.012), g);
+      vplane(5.6, 0.62, sideM, -0.6, 1.08, sd * (Wd / 2 + 0.025), sd > 0 ? 0 : Math.PI, g); }
+    sb(0.04, 1.2, Wd - 0.12, busG, L / 2 - 0.02, 2.1, 0, g);
+    vplane(1.9, 0.42, board(512, 128, '#f6c012', [{text: 'باص مدرسي', y: 44, color: '#111', font: `900 54px ${FONT}`}, {text: 'SCHOOL BUS', y: 100, color: '#111', font: '900 40px Arial, sans-serif', dir: 'ltr'}]), L / 2 + 0.005, 2.83, 0, Math.PI / 2, g);
+    for (const z of [-0.85, 0.85]) sb(0.02, 0.24, 0.26, new THREE.MeshBasicMaterial({color: '#fff8e1'}), L / 2 + 0.01, 0.95, z, g);
+    sb(0.18, 0.3, Wd + 0.04, K, L / 2 + 0.08, 0.55, 0, g); sb(0.18, 0.3, Wd + 0.04, K, -L / 2 - 0.08, 0.55, 0, g);
+    for (const z of [-0.95, 0.95]) sb(0.03, 0.4, 0.18, new THREE.MeshBasicMaterial({color: '#e03131'}), -L / 2 - 0.02, 1.0, z, g);
+    for (const x of [L / 2 + 0.02, -L / 2 - 0.02]) for (const [i, z] of [-0.75, -0.45, 0.45, 0.75].entries()) sb(0.03, 0.16, 0.16, std(i === 1 || i === 2 ? '#c92a2a' : '#f59f00', 0.4), x, 2.82, z, g);
+    for (const x of [2.9, -2.6]) for (const sd of [-1, 1]) { const w = cyl(0.5, 0.5, 0.3, std('#1d1f24', 0.8), x, 0.5, sd * (Wd / 2 - 0.12), g, 18); w.rotation.x = Math.PI / 2; const rim = cyl(0.24, 0.24, 0.32, std('#ced4da', 0.3, 0.8), x, 0.5, sd * (Wd / 2 - 0.12), g, 12); rim.rotation.x = Math.PI / 2; }
+    sb(0.95, 2.1, 0.03, busG, L / 2 - 0.95, 1.4, Wd / 2 + 0.02, g);
+    for (const sd of [-1, 1]) { sb(0.35, 0.04, 0.04, K, L / 2 + 0.15, 2.35, sd * (Wd / 2), g); sb(0.06, 0.45, 0.22, K, L / 2 + 0.33, 2.1, sd * (Wd / 2 + 0.05), g); }
+    const stop = new THREE.Mesh(new THREE.CircleGeometry(0.32, 8, Math.PI / 8), new THREE.MeshBasicMaterial({side: THREE.DoubleSide, map: canvasTex(256, 256, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#d0021b'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; c.lineTo(128 + Math.cos(a) * 118, 128 + Math.sin(a) * 118); } c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 92px ${FONT}`; c.fillText('قف', 128, 108); c.font = '900 44px Arial'; c.fillText('STOP', 128, 180); })}));
+    stop.position.set(L / 2 - 2.05, 1.75, -Wd / 2 - 0.04); stop.rotation.y = Math.PI; g.add(stop);
+    person('shemagh', 'busdrv', L / 2 - 1.0 - 34, 0.95 + 0.05, 4.6 - 0.6, Math.PI / 2, {sit: true}); }
+}
 // four civil-defence men on a loop: along the sidewalk, into the open bay 2 beside the engine (to the gear at the back),
 // out again on the other side of the lane, back along the sidewalk. They stop a moment at the back and at the far end.
 const CD_PATH = [[92, 8.0], [77.6, 8.0], [77.6, 23.4], [76.9, 23.4], [76.9, 8.8], [92, 8.8]];
@@ -2402,7 +2683,7 @@ const SIGN_SUB = {'@زينالعابدينعلاءالياسري': 'زين ال�
 }
 // علم فاطمة: a second flag pole with the city flag (same waving cloth as the roundabout) by the main street
 const flagOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.startsWith('علم'));
-const FLAG2 = {x: -24, z: 8.6};
+const FLAG2 = {x: -12, z: 8.6}; // moved off the school gate: open sidewalk east of the school fence
 if (flagOwner) {
   const g = new THREE.Group(); g.position.set(FLAG2.x, 0, FLAG2.z); city.add(g);
   box(1.6, 0.5, 1.6, '#e9dcc0', 0, 0.25, 0, g);
@@ -2413,12 +2694,13 @@ if (flagOwner) {
     {text: flagOwner.n.replace(/^علم\s*/, ''), y: 220, color: '#fff', font: `900 190px ${FONT}`},
     {text: flagOwner.h, y: 390, color: '#ffe066', font: `700 80px Arial, sans-serif`, dir: 'ltr'},
   ], '#ffe066');
-  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({map: tex, side: THREE.DoubleSide})); flag.scale.set(0.4, 0.4, 0.4); flag.position.set(0.08, 5.3, 0); g.add(flag);
+  const flag = twoSided(flagGeo, THREE.MeshLambertMaterial, {}, tex); flag.scale.set(0.4, 0.4, 0.4); flag.position.set(0.08, 5.3, 0); g.add(flag);
   box(2.4, 1.1, 0.1, '#ffffff', 0, 1.6, 0.85, g);
   plane(2.3, 1.0, new THREE.MeshBasicMaterial({map: textBoard(512, 224, '#c92a2a', [
     {text: '🚩 ' + flagOwner.n, y: 92, color: '#fff', font: `900 76px ${FONT}`},
     {text: flagOwner.h, y: 172, color: '#ffe066', font: `700 40px Arial, sans-serif`, dir: 'ltr'},
   ])}), 0, 1.6, 0.91, g, 0);
+  { const pm = g.children[g.children.length - 1].material; const bk = plane(2.3, 1.0, new THREE.MeshBasicMaterial({map: pm.map}), 0, 1.6, 0.79, g, 0); bk.rotation.y = Math.PI; }
   const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), tm('#495057')); p2.position.set(0, 0.8, 0.85); g.add(p2);
 }
 // more named streets (data.streetsFull after the first): a blue sign at the corner of the next cross street
@@ -2928,6 +3210,7 @@ const mktShops = MSHOPS.map((d, i) => ({n: MK_OWN[i] ? `${mkTitle(i, d.word)} ($
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
 landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
 landmarks.push(SHAR.item);
+landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'فصول · عيادة · مكتبة · مختبر علوم · معمل حاسب · مقصف · ملعب · باص مدرسي 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
 shopItems.push(...underShops); streets.push(...moreStreets);
@@ -3360,6 +3643,7 @@ const followSun = () => { if (!PHONE) return; const s = (2 * SHADOW_NEAR) / sun.
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   NIGHT.tick(dt);
+  if (schoolTick) schoolTick(t, dt);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / 1.6);
     const e = fly.k < 0.5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2;
