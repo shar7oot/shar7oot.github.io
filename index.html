@@ -54,6 +54,33 @@
   .mtag { position: fixed; left: 0; top: 0; transform: translate(-50%, -100%); display: none; border: 3px solid var(--navy); border-radius: 18px; padding: 6px 16px 9px; font: 900 17px Cairo, Tahoma, sans-serif; background: var(--yellow); color: var(--navy); box-shadow: 0 8px 22px rgba(0,0,0,.3); cursor: pointer; white-space: nowrap; z-index: 2; }
   .mtag:after { content: ''; position: absolute; left: 50%; bottom: -11px; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--navy); border-bottom: 0; }
   .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: var(--navy); color: var(--yellow); font-weight: 900; font-size: 24px; z-index: 9; transition: opacity .5s; }
+  /* ---- live mode (?live=1): the TikTok live page ---- */
+  .lv { display: none; }
+  body.live .lv { display: block; }
+  body.live .search, body.live .bottom, body.live .hint, body.live .panel, body.live .mtag { display: none !important; }
+  #liveStart { position: fixed; inset: 0; z-index: 50; border: 0; background: rgba(42,45,52,.92); color: var(--yellow); font: 900 30px Cairo, Tahoma, sans-serif; cursor: pointer; }
+  #liveStart small { display: block; font-size: 17px; color: #fff; margin-top: 8px; }
+  #liveDot { position: fixed; top: 10px; left: 10px; width: 12px; height: 12px; border-radius: 50%; background: #e03131; z-index: 40; box-shadow: 0 0 0 3px rgba(255,255,255,.7); }
+  #liveDot.on { background: #2f9e44; }
+  .liveCta { position: fixed; left: 12px; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 64px); text-align: center; background: var(--yellow); color: var(--navy); font-weight: 900; font-size: 17px; white-space: nowrap; border-radius: 18px; padding: 5px 10px 8px; box-shadow: 0 8px 22px rgba(0,0,0,.25); animation: lvPulse 2.4s ease-in-out infinite; }
+  #liveFree { position: fixed; left: 12px; right: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 112px); text-align: center; font-weight: 900; font-size: 17px; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  #liveFeed { position: fixed; left: 10px; right: 10px; bottom: max(14px, env(safe-area-inset-bottom)); background: rgba(42,45,52,.9); color: #fff; border-radius: 18px; padding: 8px 12px 11px; font-size: 16px; font-weight: 800; line-height: 1.9; border: 3px solid var(--yellow); }
+  #liveFeed b { color: var(--yellow); margin-left: 6px; }
+  #liveFeed span { display: inline-block; background: rgba(255,255,255,.14); border-radius: 12px; padding: 0 10px 2px; margin: 0 3px; }
+  #liveFeed span.vip { background: #ffe38a; color: var(--navy); }
+  #liveBanner { position: fixed; left: 14px; right: 14px; bottom: 150px; text-align: center; background: var(--navy); color: #fff; border: 5px solid var(--yellow); border-radius: 26px; padding: 10px 14px 16px; font-size: 30px; font-weight: 900; line-height: 1.5; box-shadow: 0 18px 44px rgba(0,0,0,.45); opacity: 0; transform: scale(.6); transition: opacity .35s, transform .45s cubic-bezier(.2,1.6,.4,1); pointer-events: none; z-index: 30; }
+  #liveBanner.show { opacity: 1; transform: none; }
+  #liveBanner b { color: var(--yellow); }
+  #liveBanner small { font-size: 19px; font-weight: 800; }
+  #liveConfetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 31; }
+  #liveConfetti i { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: lvFall linear forwards; }
+  #liveSay { position: fixed; right: 12px; left: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 146px); display: flex; align-items: flex-start; gap: 8px; opacity: 0; transform: translateY(20px); transition: .3s; pointer-events: none; z-index: 29; }
+  #liveSay.show { opacity: 1; transform: none; }
+  #liveSay .who { flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--orange); border: 4px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 34px; }
+  #liveSay .bub { flex: 1; background: #fff; color: var(--navy); border-radius: 4px 22px 22px 22px; padding: 8px 16px 12px; font-size: 22px; font-weight: 900; box-shadow: 0 10px 26px rgba(0,0,0,.3); border: 3px solid var(--yellow); }
+  #liveSay .bub small { display: block; color: var(--orange); font-size: 14px; }
+  @keyframes lvFall { to { transform: translateY(110vh) rotate(720deg); } }
+  @keyframes lvPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
 </style>
 </head>
 <body>
@@ -88,12 +115,22 @@
 <button class="mtag" id="mktTag">🚶 ادخل السوق</button>
 <button class="mtag" id="farmTag">🚶 ادخل المزرعة</button>
 <div class="tag" id="tag"><b id="tagN"></b><small id="tagH"></small></div>
+<div class="lv">
+  <div id="liveDot" title="الاتصال بصفحة التحكم"></div>
+  <div class="liveCta">✍️ اكتب اسمك بالتعليقات وأسكّنك الحين!</div>
+  <div id="liveFree"></div>
+  <div id="liveFeed"></div>
+  <div id="liveBanner"></div>
+  <div id="liveConfetti"></div>
+  <div id="liveSay"><div class="who">👷</div><div class="bub"><small>شرحوت</small><span id="liveSayT"></span></div></div>
+  <button id="liveStart" hidden>▶️ ابدأ البث<small>اضغط مرة عشان يشتغل الصوت</small></button>
+</div>
 <div class="loading" id="loading"><div>🏗️</div><div>نبني المدينة…</div></div>
 <script>
   // if the city can't start (old phone browser / in-app browser), say so instead of spinning forever
   window.addEventListener('error', function () { var l = document.getElementById('loading'); if (l) l.innerHTML = '<div>😕</div><div style="font-size:18px;text-align:center;padding:0 24px">المتصفح هذا ما يشغّل المدينة.<br>افتح الرابط في Safari أو Chrome</div>'; });
   setTimeout(function () { var l = document.getElementById('loading'); if (l && l.style.opacity !== '0') l.innerHTML = '<div>😕</div><div style="font-size:18px;text-align:center;padding:0 24px">المدينة ما فتحت.<br>افتح الرابط في Safari أو Chrome</div>'; }, 15000);
 </script>
-<script type="module" src="./app.js?v=1796440267"></script>
+<script type="module" src="./app.js?v=1796569880"></script>
 </body>
 </html>

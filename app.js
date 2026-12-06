@@ -91,10 +91,11 @@ const textBoard = (w, h, bg, lines, border = '#fff') => canvasTex(w, h, (g) => {
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (const L of lines) { g.font = L.font; g.direction = L.dir ?? 'rtl'; g.fillStyle = L.color; g.fillText(L.text, w / 2, L.y); }
 });
-const roofNameTex = (n, h) => textBoard(512, 256, '#e4ddd0', [
-  {text: n, y: 106, color: NAVY, font: `900 ${n.length > 8 ? 78 : 104}px ${FONT}`},
-  {text: h, y: 198, color: '#d9480f', font: `700 ${h.length > 18 ? 30 : 40}px Arial, sans-serif`, dir: 'ltr'},
-], YEL);
+const roofNameTex = (n, h, vip = false) => textBoard(512, 256, vip ? '#ffe38a' : '#e4ddd0', [
+  ...(vip ? [{text: '⭐ ⭐ ⭐', y: 34, color: '#c77c00', font: `900 30px ${FONT}`}] : []),
+  {text: n, y: vip ? 114 : 106, color: NAVY, font: `900 ${n.length > 8 ? 78 : 104}px ${FONT}`},
+  {text: h, y: 198, color: vip ? '#9c3d00' : '#d9480f', font: `700 ${h.length > 18 ? 30 : 40}px Arial, sans-serif`, dir: 'ltr'},
+], vip ? '#e8a400' : YEL);
 
 // ---------- geometry helpers ----------
 const buildGeo = (blds) => {
@@ -283,8 +284,13 @@ const carMesh = (color, seed = color) => VEH.random(seed);
 
 // ---------- build the city ----------
 const data = await fetch('./data/city.json?t=' + Date.now()).then((r) => r.json());
+// residents added during TikTok lives (data/live.json, written by sharhoot/live/live_server.mjs); each keeps the house it got (x, z)
+const liveData = await fetch('./data/live.json?t=' + Date.now()).then((r) => (r.ok ? r.json() : {houses: []})).catch(() => ({houses: []}));
+const LIVE = new URLSearchParams(location.search).has('live'); // the stream page: ?live=1
+if (LIVE) document.body.classList.add('live');
 await Promise.race([document.fonts.load(`900 40px Cairo`).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
-document.getElementById('day').textContent = `وصلنا اليوم ${AR(data.day)}، وفيها ${AR(data.houses.length)} بيت`;
+const dayLine = () => { document.getElementById('day').textContent = `وصلنا اليوم ${AR(data.day)}، وفيها ${AR(data.houses.length + liveData.houses.length)} بيت`; };
+dayLine();
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
@@ -355,7 +361,13 @@ STALLS.forEach(([x, z], i) => { if (random('st' + i) > 0.55) return; const c = c
 // buildings
 const blds = layout();
 for (const b of blds) if ((b.z === -16 && [-38, -18, 18, 38].includes(b.x)) || (Math.abs(b.x + 94) < 0.6 && Math.abs(b.z + b.d / 2 + 9) < 0.6)) b.open = true;
-const named = [...blds].filter((b) => b.w > 9 && b.d > 7).sort((a, b) => Math.hypot(a.x, a.z + 14) - Math.hypot(b.x, b.z + 14)).slice(0, data.houses.length);
+const CAND = [...blds].filter((b) => b.w > 9 && b.d > 7).sort((a, b) => Math.hypot(a.x, a.z + 14) - Math.hypot(b.x, b.z + 14));
+const bAt = (x, z) => CAND.find((b) => Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01);
+const liveB = liveData.houses.map((r) => bAt(r.x, r.z)).filter(Boolean);
+const named = CAND.filter((b) => !liveB.includes(b)).slice(0, data.houses.length);
+const VIP_N = 6; // gift houses: the free houses closest to the main street, kept for people who send a gift in the live
+const spareB = () => CAND.filter((b) => !named.includes(b) && !liveB.includes(b));
+const vipB = () => [...CAND.filter((b) => !named.includes(b))].sort((a, b) => Math.hypot(a.x * 0.35, a.z) - Math.hypot(b.x * 0.35, b.z)).slice(0, VIP_N).filter((b) => !liveB.includes(b));
 const geo = buildGeo(blds);
 // lit windows for the night: only the window panes glow (emissive map), dark by day
 const winGlowTex = (v) => canvasTex(128, 128, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128); g.fillStyle = v === 1 ? '#ffb45c' : '#ffd98a'; g.fillRect(35, 44, 58, 45); g.fillStyle = v === 2 ? '#000' : 'rgba(0,0,0,0)'; g.fillRect(35, 35, 27, 54); g.fillStyle = '#000'; g.fillRect(62, 35, 4, 54); }, true);
@@ -363,22 +375,21 @@ const facadeMats = [];
 geo.walls.forEach((g, i) => { const mat = toon({map: facadeTex(i), emissive: '#ffffff', emissiveMap: winGlowTex(i), emissiveIntensity: 0}); facadeMats.push(mat); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; city.add(m); });
 { const m = new THREE.Mesh(geo.roof, toon({map: roofTex()})); m.castShadow = m.receiveShadow = true; city.add(m); }
 city.add(new THREE.LineSegments(geo.edges, new THREE.LineBasicMaterial({color: INK, transparent: true, opacity: 0.85})));
-const homes = named.map((b, i) => {
-  const r = data.houses[i];
-  const w = Math.min(b.w - 1.6, (b.d - 1.6) * 2), d = w / 2;
-  plane(w, d, new THREE.MeshBasicMaterial({map: roofNameTex(r.n, r.h)}), b.x, b.f * FH + 0.03, b.z, city);
-  return {...r, b, kind: 'بيت'};
-});
+const roofPlate = (r, b) => { const w = Math.min(b.w - 1.6, (b.d - 1.6) * 2), d = w / 2;
+  return plane(w, d, new THREE.MeshBasicMaterial({map: roofNameTex(r.n, r.h, r.vip)}), b.x, b.f * FH + 0.03, b.z, city); };
+const homes = named.map((b, i) => { const r = data.houses[i]; roofPlate(r, b); return {...r, b, kind: 'بيت'}; });
+liveData.houses.forEach((r) => { const b = bAt(r.x, r.z); if (!b) return; roofPlate(r, b); homes.push({n: r.n, h: r.h, vip: r.vip, b, kind: 'بيت'}); });
 // roof clutter (not on named roofs)
 const tanks = [], acs = [];
 for (const b of blds) {
-  if (named.includes(b)) continue;
+  if (named.includes(b) || liveB.includes(b)) continue;
   const h = b.f * FH, sd = `${b.x}_${b.z}`;
+  b.tk = [tanks.length, 1 + Math.floor(random('nt' + sd) * 2)]; b.ac = [acs.length, 2 + Math.floor(random('na' + sd) * 3)];
   for (let i = 0; i < 1 + Math.floor(random('nt' + sd) * 2); i++) tanks.push([b.x + (random('tx' + sd + i) - 0.5) * (b.w - 3), h, b.z + (random('tz' + sd + i) - 0.5) * (b.d - 3)]);
   for (let i = 0; i < 2 + Math.floor(random('na' + sd) * 3); i++) acs.push([b.x + (random('ax' + sd + i) - 0.5) * (b.w - 2.5), h, b.z + (random('az' + sd + i) - 0.5) * (b.d - 2.5), random('ar' + sd + i) * 3]);
 }
-{ const g = new THREE.CylinderGeometry(0.55, 0.55, 1.3, 12); g.translate(0, 1.05, 0); const m = instanced(g, toon({color: '#3f86d6'}), tanks.length); tanks.forEach((p, i) => setI(m, i, p)); city.add(m); }
-{ const g = new THREE.BoxGeometry(0.9, 0.6, 0.7); g.translate(0, 0.3, 0); const m = instanced(g, toon({color: '#d2d0ca'}), acs.length); acs.forEach((p, i) => setI(m, i, p, p[3])); city.add(m); }
+{ const g = new THREE.CylinderGeometry(0.55, 0.55, 1.3, 12); g.translate(0, 1.05, 0); const m = instanced(g, toon({color: '#3f86d6'}), tanks.length); tanks.forEach((p, i) => setI(m, i, p)); city.add(m); tanks.mesh = m; }
+{ const g = new THREE.BoxGeometry(0.9, 0.6, 0.7); g.translate(0, 0.3, 0); const m = instanced(g, toon({color: '#d2d0ca'}), acs.length); acs.forEach((p, i) => setI(m, i, p, p[3])); city.add(m); acs.mesh = m; }
 // palms
 const palms = [];
 for (let i = -GI; i < GI; i++) for (let j = -GI; j < GI; j++) for (let k = 0; k < 3; k++) if (random('pl' + i + j + k) < 0.6 && !(j === 0 && i === 0) && !(j === -1 && i === 1))
@@ -1565,7 +1576,7 @@ const pick = (r) => {
   else if (r.kind === 'شارع') { tagN.textContent = `🛣️ ${r.n}`; sub(r.note, true); }
   else if (r.kind === 'معلم') { tagN.textContent = `${r.icon} ${r.n}`; sub(r.note, true); }
   else if (r.kind === 'محل') { tagN.textContent = `${r.icon} ${r.n}`; r.owner ? sub(r.owner.h || r.owner.n, !r.owner.h) : sub('اللوحة فاضية، علّق باسمك عشان نكتبه عليها!', true); }
-  else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `🏠 بيت ${r.n}`; sub(r.h || '', false); }
+  else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `${r.vip ? '⭐' : '🏠'} بيت ${r.n}`; sub(r.h || '', false); }
   if (r === SHAR.item) { // in front of them, a little to the side, so you see his face and the goat
     const y = SHAR.s.rotation.y, fx = Math.sin(y), fz = Math.cos(y);
     flyTo(new THREE.Vector3(b.x + fx * 6.5 + fz * 2.5, 3.4, b.z + fz * 6.5 - fx * 2.5), new THREE.Vector3(b.x + fx * 1.5, 1.1, b.z + fz * 1.5));
@@ -1575,7 +1586,7 @@ const pick = (r) => {
     const dist = 34 + R * 1.6;
     flyTo(new THREE.Vector3(b.x - dist * 0.35, h + dist * 0.75, b.z + dist * 0.85), new THREE.Vector3(b.x, h * 0.6, b.z));
   }
-  if (r.kind !== 'فاضي') history.replaceState(null, '', `?بيت=${encodeURIComponent(r.n + (r.h ? ' ' + r.h : ''))}`);
+  if (r.kind !== 'فاضي' && !LIVE) history.replaceState(null, '', `?بيت=${encodeURIComponent(r.n + (r.h ? ' ' + r.h : ''))}`);
 };
 // ---------- مركز الدفاع المدني (Day 10): across the main street from the market, same place as the episode ----------
 // garage x 70..94, z 14..26 (doors face the street), hose-drying tower at (99, 21), two fire engines on the apron,
@@ -2702,3 +2713,68 @@ renderer.setAnimationLoop(() => {
   }
 });
 const ld = document.getElementById('loading'); ld.style.opacity = 0; setTimeout(() => ld.remove(), 600);
+
+// ---------- live mode (?live=1): the TikTok live page. Driven by the control page through sharhoot/live/live_server.mjs ----------
+if (LIVE) {
+  const $ = (id) => document.getElementById(id);
+  const sfx = (f, v = 0.6) => { if (!soundOn) return; const a = new Audio('/sfx/' + f + '.mp3'); a.volume = v; a.play().catch(() => {}); };
+  let soundOn = false, backT = null, sayT = null;
+  const added = []; // houses added in this session (for undo): {r, plate, home}
+  const startBtn = $('liveStart'); startBtn.hidden = false;
+  startBtn.onclick = () => { soundOn = true; startBtn.hidden = true; sfx('pop/explainer-video-pops-whoosh-light-pop', 0.4); };
+  const norm2 = (s) => (s || '').replace(/[\s@ـ]/g, '').toLowerCase();
+  const free = () => ({normal: spareB().filter((b) => !vipB().includes(b)).length, vip: vipB().length});
+  const showFree = () => { const f = free(); $('liveFree').textContent = f.normal + f.vip ? `🏠 باقي ${AR(f.normal)} بيت فاضي${f.vip ? ` • 🎁 ${AR(f.vip)} بيت مميز` : ''}` : '🏘️ الحي امتلى!'; return f; };
+  const feed = () => { const last = homes.slice(-6).reverse(); $('liveFeed').innerHTML = '<b>آخر السكان:</b> ' + last.map((r) => `<span${r.vip ? ' class="vip"' : ''}>${r.vip ? '⭐ ' : ''}${r.n}</span>`).join(''); };
+  const goHomeLater = (ms = 9000) => { clearTimeout(backT); backT = setTimeout(() => { picked = null; ring.visible = false; tag.style.display = 'none'; flyTo(HOME.pos.clone(), HOME.tgt.clone()); setTimeout(() => { if (!fly) controls.autoRotate = true; }, 1900); }, ms); };
+  const confetti = () => { const box = $('liveConfetti'); box.innerHTML = ''; for (let i = 0; i < 70; i++) { const d = document.createElement('i'); d.style.left = Math.random() * 100 + '%'; d.style.background = ['#F5C343', '#F39A2B', '#2f9e44', '#1c7ed6', '#e03131', '#fff'][i % 6]; d.style.animationDelay = Math.random() * 0.6 + 's'; d.style.animationDuration = 2.2 + Math.random() * 1.6 + 's'; box.appendChild(d); } setTimeout(() => { box.innerHTML = ''; }, 4500); };
+  const banner = (html, ms = 6000) => { const b = $('liveBanner'); b.innerHTML = html; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); clearTimeout(b.t); b.t = setTimeout(() => b.classList.remove('show'), ms); };
+  const clearRoof = (b) => { const hide = (list, [i0, n]) => { for (let i = i0; i < i0 + n; i++) setI(list.mesh, i, [0, -50, 0], 0, [0.001, 0.001, 0.001]); list.mesh.instanceMatrix.needsUpdate = true; };
+    if (b.tk) hide(tanks, b.tk); if (b.ac) hide(acs, b.ac); };
+  const restoreRoof = (b) => { const put = (list, [i0, n], rot) => { for (let i = i0; i < i0 + n; i++) setI(list.mesh, i, list[i], rot ? list[i][3] : 0); list.mesh.instanceMatrix.needsUpdate = true; };
+    if (b.tk) put(tanks, b.tk, false); if (b.ac) put(acs, b.ac, true); };
+  const add = ({n, h, vip}) => {
+    n = (n || '').trim(); h = (h || '').trim(); if (h && !h.startsWith('@')) h = '@' + h;
+    if (!n) return {ok: false, why: 'empty'};
+    const dup = homes.find((r) => norm2(r.n) === norm2(n) && (!h || !r.h || norm2(r.h) === norm2(h)));
+    if (dup) { pick(dup); goHomeLater(); return {ok: false, why: 'dup', n: dup.n}; }
+    const vips = vipB(), normal = spareB().filter((b) => !vips.includes(b));
+    const b = vip ? vips[0] ?? normal[0] : normal[0];
+    if (!b) { banner('🏘️ <b>الحي امتلى!</b><br><small>انتظروا افتتاح الحي الجديد 🚇</small>', 8000); sfx('bell/achievement-bell', 0.5); return {ok: false, why: 'full'}; }
+    const r = {n, h, vip: !!vip, x: b.x, z: b.z};
+    liveData.houses.push(r); liveB.push(b); clearRoof(b);
+    const plate = roofPlate(r, b), home = {n, h, vip: r.vip, b, kind: 'بيت'};
+    homes.push(home); everyone.push(home); added.push({r, plate, home, b});
+    dayLine(); feed(); showFree();
+    pick(home); goHomeLater();
+    setTimeout(() => { confetti(); banner(`${r.vip ? '🎁 ' : '🎉 '}أهلًا <b>${n}</b>!<br><small>${r.vip ? 'بيتك المميز صار جاهز ⭐' : 'بيتك صار جاهز في مدينة شرحوت 🏠'}</small>`); sfx(r.vip ? 'magic/fairy-glitter' : 'bell/achievement-bell', 0.55); }, 1500);
+    sfx('whoosh/air-woosh', 0.4);
+    const f = free(); return {ok: true, house: r, free: f};
+  };
+  const undo = () => {
+    const last = added.pop(); if (!last) return {ok: false, why: 'none'};
+    city.remove(last.plate); last.plate.geometry.dispose(); last.plate.material.map.dispose(); last.plate.material.dispose();
+    for (const arr of [liveData.houses, homes, everyone]) { const i = arr.indexOf(arr === liveData.houses ? last.r : last.home); if (i >= 0) arr.splice(i, 1); }
+    const bi = liveB.indexOf(last.b); if (bi >= 0) liveB.splice(bi, 1); restoreRoof(last.b);
+    dayLine(); feed(); showFree(); if (picked === last.home) { picked = null; ring.visible = false; tag.style.display = 'none'; }
+    return {ok: true, removed: last.r};
+  };
+  const say = (text) => { const b = $('liveSay'); clearTimeout(sayT); if (!text) { b.classList.remove('show'); return; } $('liveSayT').textContent = text; b.classList.add('show'); sayT = setTimeout(() => b.classList.remove('show'), Math.max(4000, text.length * 160)); };
+  const go = (q) => { const v = norm2(q); const r = everyone.find((x) => norm2(x.n + x.h) === v) ?? everyone.find((x) => norm2(x.n + x.h).includes(v)); if (r) { pick(r); goHomeLater(10000); } return {ok: !!r, n: r?.n}; };
+  const tour = () => { clearTimeout(backT); picked = null; ring.visible = false; tag.style.display = 'none'; flyTo(HOME.pos.clone(), HOME.tgt.clone()); setTimeout(() => { controls.autoRotate = true; }, 1900); return {ok: true}; };
+  const night = (on) => { const btn = $('nightBtn'); const isNight = btn.textContent.includes('☀'); if (on === undefined || on !== isNight) btn.click(); return {ok: true}; };
+  feed(); showFree();
+  // link to the control page (server-sent events in, results posted back)
+  const send = (body) => fetch('/live/ack', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).catch(() => {});
+  const status = () => ({houses: homes.length, free: free(), last: homes.slice(-6).reverse().map((r) => ({n: r.n, h: r.h, vip: r.vip}))});
+  const connect = () => {
+    const es = new EventSource('/live/events?role=stage');
+    es.onopen = () => { $('liveDot').className = 'on'; send({id: 'hello', res: status()}); };
+    es.onerror = () => { $('liveDot').className = ''; };
+    es.onmessage = (e) => { const c = JSON.parse(e.data); let res;
+      try { res = c.type === 'add' ? add(c) : c.type === 'undo' ? undo() : c.type === 'say' ? (say(c.text), {ok: true}) : c.type === 'go' ? go(c.q) : c.type === 'tour' ? tour() : c.type === 'night' ? night(c.on) : c.type === 'sfx' ? (sfx(c.f, c.v ?? 0.6), {ok: true}) : {ok: true}; }
+      catch (err) { res = {ok: false, why: String(err)}; }
+      send({id: c.id, type: c.type, res, state: status()}); };
+  };
+  connect();
+}
