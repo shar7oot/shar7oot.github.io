@@ -1802,8 +1802,11 @@ if (flagOwner) {
   box(1.6, 0.5, 1.6, '#e9dcc0', 0, 0.25, 0, g);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 9, 10), tm('#ced4da')); pole.position.y = 4.9; pole.castShadow = true; g.add(pole);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), tm('#f5c343')); knob.position.y = 9.5; g.add(knob);
-  const tex = canvasTex(768, 512, (c) => { c.fillStyle = '#fbb040'; c.fillRect(0, 0, 768, 512); });
-  const img = new Image(); img.onload = () => { tex.image.getContext('2d').drawImage(img, 128, 0, 512, 512); tex.needsUpdate = true; }; img.src = './img/flag.jpg';
+  // her own flag: her name + @handle on the cloth (no شرحوت logo)
+  const tex = textBoard(768, 512, '#c92a2a', [
+    {text: flagOwner.n.replace(/^علم\s*/, ''), y: 220, color: '#fff', font: `900 190px ${FONT}`},
+    {text: flagOwner.h, y: 390, color: '#ffe066', font: `700 80px Arial, sans-serif`, dir: 'ltr'},
+  ], '#ffe066');
   const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({map: tex, side: THREE.DoubleSide})); flag.scale.set(0.6, 0.6, 0.6); flag.position.set(0.09, 7.9, 0); g.add(flag);
   box(2.4, 1.1, 0.1, '#ffffff', 0, 1.6, 0.85, g);
   plane(2.3, 1.0, new THREE.MeshBasicMaterial({map: textBoard(512, 224, '#c92a2a', [
