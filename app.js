@@ -908,7 +908,8 @@ const PEOPLE = (() => {
     }
     if (kid) head.scale.setScalar(1.22); // children: bigger heads for their size
     g.scale.setScalar(kid ? 0.6 + r('ks') * 0.08 : 0.96 + r('as') * 0.08);
-    return {g, arms, legs, head};
+    g.userData.person = true;
+    return {g, arms, legs, head, body, kind, skin, robe};
   };
 })();
 const animatePerson = (p, ph, moving = true) => {
@@ -916,6 +917,31 @@ const animatePerson = (p, ph, moving = true) => {
   p.arms[0].rotation.x = a; p.arms[1].rotation.x = -a;
   if (p.legs.length) { p.legs[0].rotation.x = -a * 0.7; p.legs[1].rotation.x = a * 0.7; }
   return moving ? Math.abs(Math.cos(ph)) * 0.025 : 0;
+};
+// sitting down: the robe / coat is cut at the hips and the legs bend at the knee (thighs forward on the seat, shins down
+// to the floor), so nobody's dress goes through the chair. drop = seat height in world units (shins length)
+const SIT_GEO = new Map(), SIT_LONG = ['thobe', 'shemagh', 'ghutra', 'taqiyah', 'boy', 'abaya'], SIT_SHOE = new THREE.MeshStandardMaterial({color: '#3b2a1e', roughness: 0.7});
+const sitDown = (p, drop) => {
+  if (p.sat || !p.legs.length) return p; p.sat = true;
+  const hipY = p.legs[0].position.y, hx = Math.max(0.08, Math.abs(p.legs[0].position.x)), long = SIT_LONG.includes(p.kind);
+  const rm = p.body.children[0];
+  if (rm && rm.geometry.type === 'LatheGeometry') { const key = rm.geometry.uuid + '|' + hipY; let geo = SIT_GEO.get(key);
+    if (!geo) { geo = rm.geometry.clone(); const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) if (pos.getY(i) < hipY - 0.03) pos.setY(i, hipY - 0.03); geo.computeVertexNormals(); SIT_GEO.set(key, geo); }
+    rm.geometry = geo; }
+  p.body.children.forEach((c, i) => { if (i && c.position.y < hipY - 0.06) c.visible = false; });
+  p.legs.forEach((l) => { l.visible = false; });
+  const thighM = long || p.kind === 'girl' ? p.robe : p.legs[0].children[0]?.material ?? p.robe;
+  const shinM = long ? p.robe : p.kind === 'girl' || p.kind === 'patient' || p.kind.startsWith('sport') ? p.skin : thighM;
+  const knee = 0.44, top = hipY - 0.02, bot = Math.max(0.04, hipY - (drop ? drop / p.g.scale.y : hipY));
+  const add = (geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; p.g.add(o); return o; };
+  const BOX = SIT_GEO.get('box') ?? SIT_GEO.set('box', new THREE.BoxGeometry(1, 1, 1)).get('box'), CY = SIT_GEO.get('cyl') ?? SIT_GEO.set('cyl', new THREE.CylinderGeometry(1, 0.9, 1, 10)).get('cyl');
+  if (long || p.kind === 'girl') add(BOX, thighM, 0, top, knee / 2 - 0.02, hx * 2 + 0.24, 0.17, knee + 0.04); // lap
+  else for (const s of [-1, 1]) add(CY, thighM, s * hx, top, knee / 2 - 0.02, 0.075, knee + 0.06, 0.075).rotation.x = Math.PI / 2;
+  const sh = top - bot;
+  if (long) add(BOX, p.robe, 0, bot + sh / 2 + 0.02, knee, hx * 2 + 0.22, sh, 0.14); // the robe hangs over the shins
+  else for (const s of [-1, 1]) add(CY, shinM, s * hx, bot + sh / 2, knee, 0.06, sh, 0.06);
+  for (const s of [-1, 1]) add(BOX, SIT_SHOE, s * hx, bot + 0.03, knee + 0.07, 0.09, 0.06, 0.22);
+  return p;
 };
 const MIX = ['shemagh', 'abaya', 'ghutra', 'taqiyah', 'girl', 'suit', 'thobe', 'boy', 'abaya', 'shemagh', 'girl', 'ghutra', 'boy', 'abaya', 'suit', 'taqiyah'];
 
@@ -1853,7 +1879,7 @@ STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}
   const wheelchair = (x, z, ry, sitter) => { const g = grp(x, 0.07, z, ry); for (const sx of [-0.3, 0.3]) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.025, 6, 24), M.dark); w.position.set(sx, 0.31, -0.05); w.rotation.y = Math.PI / 2; g.add(w); const r2 = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.01, 4, 24), M.frame); r2.position.set(sx * 1.08, 0.31, -0.05); r2.rotation.y = Math.PI / 2; g.add(r2); cyl(0.05, 0.05, 0.03, M.dark, sx * 0.8, 0.06, 0.35, g, 10).rotation.z = Math.PI / 2; }
     sb(0.5, 0.05, 0.45, std('#212529', 0.8), 0, 0.5, 0, g); sb(0.5, 0.45, 0.04, std('#212529', 0.8), 0, 0.75, -0.23, g); for (const sx of [-0.27, 0.27]) { sb(0.03, 0.03, 0.42, M.frame, sx, 0.72, -0.02, g); sb(0.03, 0.6, 0.03, M.frame, sx, 0.62, -0.25, g); sb(0.03, 0.03, 0.15, std('#111111'), sx, 0.96, -0.33, g); }
     sb(0.36, 0.02, 0.14, M.frame, 0, 0.12, 0.38, g);
-    if (sitter) { const p = PEOPLE(sitter, 'wc' + x); animatePerson(p, 0, false); p.legs.forEach((l) => { l.rotation.x = -1.45; }); p.g.position.set(0, -0.25, 0.05); g.add(p.g); }
+    if (sitter) { const p = PEOPLE(sitter, 'wc' + x); animatePerson(p, 0, false); sitDown(p, 0.42); p.g.position.set(0, -0.25, 0.05); g.add(p.g); }
     return g; };
   const ward = tex(512, 160, (c) => { c.fillStyle = '#0b3d2e'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#ffd43b'; c.font = '900 64px Arial'; c.textAlign = 'center'; c.fillText('042  →  3', 256, 72); c.fillStyle = '#fff'; c.font = `800 40px ${FONT}`; c.fillText('رقم الانتظار • العيادة', 256, 132); });
   // forecourt paving with bollards and a yellow-hatched ambulance-only bay
@@ -1917,7 +1943,7 @@ STN_SOLIDS.push({x: (HOSP.x0 + HOSP.x1) / 2, z: 19, w: HOSP.x1 - HOSP.x0, d: 12}
     for (let k = 0; k < 4; k++) { sb(1.2, 0.02, 0.7, std('#dee2e6'), x, 0.55 + k * 0.4, 24.3); for (let j = 0; j < 6; j++) sb(0.14, 0.24, 0.05, std(j % 3 ? '#a61e1e' : '#c92a2a', 0.3), x - 0.45 + j * 0.18, 0.69 + k * 0.4, 24.0); } }
   [17.6, 20.6].forEach((z, i) => { const ch = grp(-69.6, 0.07, z, -Math.PI / 2); sb(0.6, 0.45, 0.6, M.dark, 0, 0.25, 0, ch); sb(0.66, 0.12, 0.7, std('#364fc7', 0.6), 0, 0.55, 0, ch); const bk = sb(0.66, 0.8, 0.12, std('#364fc7', 0.6), 0, 0.95, -0.42, ch); bk.rotation.x = -0.35; sb(0.4, 0.15, 0.14, std('#364fc7', 0.6), 0, 1.4, -0.58, ch).rotation.x = -0.35; const lg = sb(0.66, 0.12, 0.55, std('#364fc7', 0.6), 0, 0.43, 0.52, ch); lg.rotation.x = 0.6;
     for (const sx of [-0.4, 0.4]) sb(0.14, 0.08, 0.6, std('#364fc7', 0.6), sx, 0.72, 0, ch);
-    if (i === 0) { const p = PEOPLE('thobe', 'dn'); animatePerson(p, 0, false); p.g.rotation.x = -0.3; p.g.position.set(0, -0.1, 0.18); p.legs.forEach((l) => { l.rotation.x = -1.25; }); ch.add(p.g); sb(0.12, 0.16, 0.04, std('#c92a2a', 0.3), 0.55, 0.3, 0.1, ch); sb(0.3, 0.12, 0.25, std('#f1f3f5'), 0.55, 0.15, 0.1, ch); } });
+    if (i === 0) { const p = PEOPLE('thobe', 'dn'); animatePerson(p, 0, false); p.g.rotation.x = -0.3; p.g.position.set(0, -0.1, 0.18); sitDown(p, 0.4); ch.add(p.g); sb(0.12, 0.16, 0.04, std('#c92a2a', 0.3), 0.55, 0.3, 0.1, ch); sb(0.3, 0.12, 0.25, std('#f1f3f5'), 0.55, 0.15, 0.1, ch); } });
   person('nurse', 'bb1', -70.4, 17.0, -Math.PI / 2);
   sb(2.2, 0.9, 0.6, std('#f1f3f5'), -69.4, 0.5, 23.0); sb(2.3, 0.04, 0.7, std('#ced4da'), -69.4, 0.97, 23.0); cyl(0.22, 0.24, 0.3, std('#e9ecef', 0.3), -68.8, 1.14, 23.0, S, 20);
   for (let k = 0; k < 8; k++) cyl(0.012, 0.012, 0.1, std(k % 2 ? '#c92a2a' : '#7048e8'), -70.2 + k * 0.05, 1.04, 23.0, S, 6);
@@ -2049,7 +2075,7 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
   const board = (w, h, bg, lines) => new THREE.MeshBasicMaterial({map: textBoard(w, h, bg, lines)});
   const person = (kind, seed, x, y, z, ry, opt = {}) => { const p = PEOPLE(kind, seed); animatePerson(p, 0, false); p.g.position.set(x, y, z); p.g.rotation.y = ry;
     if (opt.s) p.g.scale.multiplyScalar(opt.s);
-    if (opt.sit) { p.legs.forEach((l) => { l.rotation.x = -1.45; }); p.g.position.y = y - p.g.scale.y * 0.75 + 0.02; }
+    if (opt.sit) { const hy = p.legs[0]?.position.y ?? 0.75; p.g.position.y = y - p.g.scale.y * hy + 0.02; sitDown(p, opt.drop ?? 0.42); }
     if (opt.arms) { p.arms[0].rotation.x = opt.arms[0]; p.arms[1].rotation.x = opt.arms[1]; }
     S.add(p.g); return p; };
   // ---- life inside the school: per-frame updates (teachers walk + gesture, pupils write / read / type / experiment) ----
@@ -2159,7 +2185,7 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
     sign(2.4, plaque(name, bg), (x0 + x1) / 2, Y0 + rh - 0.45, fz - 0.16);
     for (let c = 0; c < 3; c++) for (let rw = 0; rw < 3; rw++) { const x = x0 + 2.75 + c * 1.3, z = 20.7 + rw * 1.75, i = c * 3 + rw;
       desk(x, Y0, z, -Math.PI / 2, ci + '_' + i);
-      if (random('sk' + ci + i) < 0.82) seated(person(random('kk' + ci + i) < 0.74 ? 'boy' : 'girl', 'sk' + ci + '_' + i, x, Y0 + 0.4, z, -Math.PI / 2, {sit: true, s: ks, arms: [-0.9, -0.95]})); }
+      if (random('sk' + ci + i) < 0.82) seated(person(random('kk' + ci + i) < 0.74 ? 'boy' : 'girl', 'sk' + ci + '_' + i, x - 0.05, Y0 + 0.42, z, -Math.PI / 2, {sit: true, s: ks, arms: [-0.9, -0.95]})); }
     walker(person(['shemagh', 'ghutra', 'thobe'][ci], 'stch' + ci, x0 + 0.9, Y0, 24.2, Math.PI / 2), [[x0 + 0.9, 24.2, Math.PI / 2, 4, 'talk'], [x0 + 0.9, 22.9, -Math.PI / 2, 3, 'point'], [x0 + 1.4, 21.58, Math.PI / 2, 1.5, 'talk'], [x0 + 4.3, 21.58, 0, 3, 'talk']]);
   });
   // clinic: couch with paper roll, curtain, medicine cabinet with the red crescent, sink, scale; nurse with a pupil
@@ -2403,7 +2429,7 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
   { const g = grp(-23.5, 0, 10.9); sb(2.0, 0.12, 1.7, std('#c9bfa9', 0.8), 0, 0.06, 0, g); sb(1.8, 0.8, 1.5, std('#f8f9fa', 0.6), 0, 0.5, 0, g); sb(1.78, 1.3, 1.48, M.glass, 0, 1.55, 0, g);
     for (const [x, z] of [[-0.88, -0.73], [0.88, -0.73], [-0.88, 0.73], [0.88, 0.73]]) sb(0.06, 1.3, 0.06, std('#f8f9fa', 0.5), x, 1.55, z, g);
     sb(2.2, 0.2, 1.9, std('#f8f9fa', 0.5), 0, 2.3, 0, g); sb(2.22, 0.06, 1.92, M.trim, 0, 2.42, 0, g); vplane(1.2, 0.2, board(512, 100, '#212529', [{text: 'الأمن · SECURITY', y: 52, color: '#fff', font: `900 54px ${FONT}`}]), 0, 2.3, -0.96, Math.PI, g);
-    person('suit', 'sguard', 1.25, 0.05, -0.2, Math.PI / 2 + 0.6); }
+    person('suit', 'sguard', -23.5 + 1.25, 0.05, 10.9 - 0.2, Math.PI / 2 + 0.6); }
   const cctv = (x, y, z, ry) => { const g = grp(x, y, z, ry); sb(0.05, 0.05, 0.22, std('#f1f3f5', 0.4), 0, 0, 0.1, g); const h = grp(0, -0.05, 0.25, 0, g); h.rotation.x = 0.35; sb(0.13, 0.12, 0.32, std('#f8f9fa', 0.35), 0, 0, 0.1, h); sb(0.17, 0.02, 0.38, std('#f8f9fa', 0.35), 0, 0.075, 0.12, h); sb(0.07, 0.07, 0.01, M.dark, 0, 0, 0.262, h); };
   cctv(-21.25, 2.95, 9.45, Math.PI - 0.4); cctv(-17.55, 2.95, 9.45, Math.PI + 0.4); cctv(-49.35, 2.4, 9.95, 0.7);
   { const fut = schoolTick; schoolTick = (t, dt) => { if (fut) fut(t, dt); for (const f of SA) f(t, dt); }; }
@@ -3724,8 +3750,13 @@ const BAKE = (() => {
   const bake = () => {
     // things that move (people, cars, birds…): far away they are only a few pixels, so they are skipped there (see tick)
     const moved = new Set(); for (const [o, M] of nodes) if (o.parent && !o.matrixWorld.equals(M)) moved.add(o);
+    // people: if any part of them moved (head, arms, walking) the whole person stays live, else the body would freeze
+    const personOf = (o) => { for (let q = o; q; q = q.parent) if (q.userData.person) return q; return null; }, livePeople = new Set();
+    for (const o of moved) { const pr = personOf(o); if (pr) livePeople.add(pr); }
+    for (const pr of livePeople) moved.add(pr);
+    for (const m of [...watch.keys()]) { const pr = personOf(m); if (pr && livePeople.has(pr)) watch.delete(m); }
     const box = new THREE.Box3(), sph = new THREE.Sphere();
-    for (const o of moved) { if (moved.has(o.parent) || o.isInstancedMesh || o.isCamera || o.isLight) continue;
+    for (const o of moved) { const pr = personOf(o); if ((pr && pr !== o) || moved.has(o.parent) || o.isInstancedMesh || o.isCamera || o.isLight) continue;
       let meshes = 0; o.traverse((c) => { if (c.isMesh && !c.isInstancedMesh) meshes++; }); if (meshes < 3) continue;
       box.setFromObject(o).getBoundingSphere(sph); movers.push({o, r: Math.max(0.5, sph.radius), hid: false}); }
     nodes.clear();
