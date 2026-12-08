@@ -131,6 +131,14 @@ const plane = (w, d, mat, x, y, z, parent, rx = -Math.PI / 2) => { const m = new
 // ---------- vehicles (front = +x, right side = +z): shapes and colours follow the real cars, without brand logos:
 // Camry-style fastback sedan, Accent-style notchback, white taxi, «شاص» (single-cab Land Cruiser 79-style pickup with
 // its snorkel on the right) and «ددسن» (the classic small Nissan/Datsun pickup) ----------
+// floating name tag over a follower who plays a role in the city (name + @handle), always faces the camera
+const nameTag = (name, handle, role, color = '#1f6f43') => {
+  const t = canvasTex(512, 200, (c) => { c.clearRect(0, 0, 512, 200); c.fillStyle = 'rgba(255,255,255,0.95)'; c.strokeStyle = color; c.lineWidth = 8; c.beginPath(); c.roundRect(8, 8, 496, 150, 34); c.fill(); c.stroke();
+    c.fillStyle = color; c.beginPath(); c.moveTo(236, 156); c.lineTo(276, 156); c.lineTo(256, 192); c.closePath(); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = color; c.font = `800 34px ${FONT}`; c.fillText(role, 256, 44);
+    c.fillStyle = '#212529'; c.font = `900 50px ${FONT}`; c.fillText(name, 256, 92); c.direction = 'ltr'; c.fillStyle = '#868e96'; c.font = '700 26px Arial, sans-serif'; c.fillText(handle, 256, 134); });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthWrite: false})); sp.scale.set(2.3, 0.9, 1); sp.renderOrder = 5; return sp;
+};
 const VEH = (() => {
   const ext = (pts, depth, bevel = 0.04) => { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); const g = new THREE.ExtrudeGeometry(s, {depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4}); g.translate(0, 0, -(depth - bevel * 2) / 2); return g; };
   const paint = (c) => new THREE.MeshPhongMaterial({color: c, shininess: 70, specular: '#555'});
@@ -1903,7 +1911,7 @@ const polWalkers = []; let polFlag = null;
   const cx = (PB.x0 + PB.x1) / 2, W = PB.x1 - PB.x0;
   const stone = (rx, ry, col = '#e6d7b8', line = '#cdb994') => { const t = canvasTex(128, 128, (g) => { g.fillStyle = col; g.fillRect(0, 0, 128, 128); g.strokeStyle = line; g.lineWidth = 2; for (let y = 0; y <= 128; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); for (let x = (y / 32) % 2 ? 0 : 32; x < 128; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } } }, true); t.repeat.set(rx, ry); return toon({map: t}); };
   const sbox = (bw, bh, bd, x, y, z, rx = bw / 3, ry = bh / 3, col, par = S) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), stone(rx, ry, col)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; par.add(m); return m; };
-  const win = new THREE.MeshPhongMaterial({color: '#2f6f62', shininess: 90, specular: '#9fd', transparent: true, opacity: 0.55});
+  const win = new THREE.MeshPhongMaterial({color: '#2f6f62', shininess: 90, specular: '#9fd', transparent: true, opacity: 0.55, depthWrite: false}); // glass must not hide the name tags behind it
   const steel = new THREE.MeshPhongMaterial({color: '#9aa1a9', shininess: 80, specular: '#ddd'}), rail = tm('#2f3a35'), GREEN = '#1f6f43';
   const cyl = (r, h, mat, x, y, z, par = S, seg) => { const m = new THREE.Mesh(seg ? new THREE.CylinderGeometry(r, r, h, seg) : CYL, mat); if (!seg) m.scale.set(r, h, r); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
   const vsign = (w, h, tex, x, y, z, ry = Math.PI, par = S) => { const m = plane(w, h, new THREE.MeshBasicMaterial({map: tex}), x, y, z, par, 0); m.rotation.y = ry; return m; };
@@ -1935,7 +1943,9 @@ const polWalkers = []; let polFlag = null;
   { const gb = new THREE.Group(); gb.position.set(PGATE[0] - 2.2, 0, PS.z0 + 1.6); S.add(gb);
     sbox(1.8, 2.6, 1.8, 0, 1.3, 0, 0.6, 0.9, undefined, gb); box(2.2, 0.2, 2.2, GREEN, 0, 2.7, 0, gb);
     P(B, glass, [0, 1.6, -0.91], [1.3, 0.9, 0.04], null, gb); P(B, glass, [0.91, 1.6, 0], [0.04, 0.9, 1.1], null, gb); }
-  person('police', 'gate', PGATE[0] - 0.6, PS.z0 + 0.9, Math.PI);
+  person('police', 'gate', PGATE[0] - 0.6, PS.z0 + 0.9, Math.PI); // دحوم @dhoom10.yy asked «انا الشرطه»: the gate officer
+  { const tg = nameTag('دحوم', '@dhoom10.yy', '👮 شرطي البوابة'); tg.position.set(PGATE[0] - 0.6, 2.75, PS.z0 + 0.9); S.add(tg); }
+  vsign(1.5, 0.4, textBoard(512, 144, '#ffffff', [{text: 'نقطة الحراسة', y: 50, color: GREEN, font: `900 52px ${FONT}`}, {text: 'الشرطي دحوم', y: 110, color: '#212529', font: `900 46px ${FONT}`}], GREEN), PGATE[0] - 2.2, 2.36, PS.z0 + 0.67);
   // parking bays + two parked patrol cars (nose to the gate), palms, flowerbed
   for (let i = 0; i < 4; i++) box(0.1, 0.02, 5, '#ffffff', 146.6 + i * 3.1, 0.07, 13.2, S);
   for (const x of [148.15, 151.25]) { const c = VEH.make.police(); c.position.set(x, 0.05, 13.4); c.rotation.y = Math.PI / 2; S.add(c); }
@@ -1997,7 +2007,7 @@ const polWalkers = []; let polFlag = null;
     g.direction = 'ltr'; g.font = '800 38px Arial, sans-serif'; g.fillStyle = '#d3f9d8'; g.fillText('SHARHOOT CITY POLICE  ·  999', 680, 238);
   }), SX, PG1 + PRH - 0.75, PB.z0 - 0.59);
   // «طوارئ ٩٩٩» board beside the entrance and the opening hours plate
-  vsign(1.5, 0.75, textBoard(256, 128, '#c92a2a', [{text: 'طوارئ', y: 46, color: '#fff', font: `900 44px ${FONT}`}, {text: '999', y: 100, color: '#fff', font: '900 50px Arial', dir: 'ltr'}]), PLOB[0] - 1.6, PG0 + 2.1, PB.z0 - 0.17);
+  vsign(0.8, 0.5, textBoard(256, 160, '#c92a2a', [{text: 'طوارئ', y: 56, color: '#fff', font: `900 54px ${FONT}`}, {text: '999', y: 124, color: '#fff', font: '900 60px Arial', dir: 'ltr'}]), PLOB[0] + 0.45, PG0 + 2.2, PB.z0 - 0.17);
   vsign(1.1, 0.7, textBoard(256, 160, '#f8f9fa', [{text: 'مفتوح', y: 50, color: GREEN, font: `900 48px ${FONT}`}, {text: '٢٤ ساعة', y: 118, color: '#212529', font: `900 46px ${FONT}`}], GREEN), PLOB[1] + 1.4, PG0 + 1.9, PB.z0 - 0.17);
   // entrance canopy on two columns, three steps and a ramp with a rail
   box(PLOB[1] - PLOB[0] + 1.4, 0.3, 3.2, GREEN, (PLOB[0] + PLOB[1]) / 2, PG0 + 3.0, PB.z0 - 1.6, S);
@@ -2024,7 +2034,9 @@ const polWalkers = []; let polFlag = null;
       const op = PEOPLE('police', 'op' + i); animatePerson(op, 0, false); op.g.position.set(0, 0.56 - op.g.scale.y * (op.legs[0]?.position.y ?? 0.84), 0.02); sitDown(op, 0.54); ch.add(op.g); op.arms.forEach((a) => { a.rotation.x = -0.9; });
       box(0.06, 0.1, 0.24, '#16181c', 0, 1.62, 0.02, ch); // headset band
     });
-    const sup = person('police', 'sup', ox + 4.6, 20.3, -Math.PI * 0.85, PG0); sup.arms[0].rotation.x = -0.8; box(0.26, 0.02, 0.36, '#16181c', ox + 4.3, PG0 + 1.2, 20.6, S);
+    const sup = person('police', 'sup', ox + 4.6, 20.3, -Math.PI * 0.85, PG0); // الملازم فوفه @ii28ii: the duty officer of the ops room
+    { const tg = nameTag('الملازم فوفه', '@ii28ii', '⭐ ضابط المناوبة'); tg.position.set(ox + 4.6, PG0 + 2.55, 20.3); S.add(tg); }
+    vsign(2.2, 0.5, textBoard(512, 116, '#ffffff', [{text: 'ضابط المناوبة', y: 38, color: GREEN, font: `800 38px ${FONT}`}, {text: 'الملازم فوفه', y: 86, color: '#212529', font: `900 46px ${FONT}`}], GREEN), ox - 3.4, PG0 + 2.9, PB.z0 + 0.12); sup.arms[0].rotation.x = -0.8; box(0.26, 0.02, 0.36, '#16181c', ox + 4.3, PG0 + 1.2, 20.6, S);
   }
   // ---- inside: the lobby (reception counter, officer, waiting seats, wall clock) ----
   { const lx = (PLOB[0] + PLOB[1]) / 2;
@@ -2598,7 +2610,11 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
     const fl = new THREE.MeshStandardMaterial({roughness: 0.9}), flb = new THREE.MeshStandardMaterial({roughness: 0.9, side: THREE.BackSide}); new THREE.TextureLoader().load('./img/flag.jpg', (t) => { t.colorSpace = THREE.SRGBColorSpace; fl.map = t; flb.map = backTex(t); fl.needsUpdate = flb.needsUpdate = true; });
     vplane(1.9, 1.25, fl, 1.03, 8.3, 0, 0, g); vplane(1.9, 1.25, flb, 1.03, 8.3, 0, 0, g); }
   { const g = grp(-30.7, 0, 12.6); sb(1.6, 0.4, 2.4, std('#c9bfa9', 0.8), 0, 0.2, 0, g); sb(1.62, 0.02, 2.42, std('#8b1e2b', 0.95), 0, 0.41, 0, g); cyl(0.015, 0.015, 1.1, M.dark, -0.2, 0.95, 0, g);
-    for (const z of [-1.4, 1.4]) { cyl(0.04, 0.04, 2.4, M.steel, 0.2, 1.2, z, g); sb(0.3, 0.45, 0.3, M.dark, 0.1, 2.5, z, g); } }
+    for (const z of [-1.4, 1.4]) { cyl(0.04, 0.04, 2.4, M.steel, 0.2, 1.2, z, g); sb(0.3, 0.45, 0.3, M.dark, 0.1, 2.5, z, g); }
+    // the principal جواد @JX7-e8 («أبي مدير مدرسه») at the podium, a lectern with his name, talking to the yard
+    sb(0.5, 1.05, 0.7, M.wood, -0.35, 0.93, 0.5, g); vplane(0.68, 0.36, board(360, 190, '#2b8a3e', [{text: 'المدير', y: 60, color: '#ffe066', font: `800 52px ${FONT}`}, {text: 'جواد', y: 138, color: '#fff', font: `900 70px ${FONT}`}]), -0.61, 1.1, 0.5, -Math.PI / 2, g);
+    const pr = PEOPLE('shemagh', 'principal'); animatePerson(pr, 0, false); pr.g.position.set(0.25, 0.42, 0.5); pr.g.rotation.y = -Math.PI / 2; pr.arms[1].rotation.x = -0.9; g.add(pr.g);
+    const tg = nameTag('جواد', '@JX7-e8', '🏫 مدير المدرسة', '#2b8a3e'); tg.position.set(0.25, 2.95, 0.5); g.add(tg); }
   // pupils at recess: football on the court, a few on the benches
   // two teams of three in football kit; the ball is passed, dribbled and shot at the goals, and resets to the centre after a goal
   { const GX = [-47.3, -32.9], CZ = 13.7, Z0 = 11.4, Z1 = 16.0, X0 = -46.8, X1 = -33.4, clampX = (x) => Math.min(X1, Math.max(X0, x)), clampZ = (z) => Math.min(Z1, Math.max(Z0, z));
@@ -2653,6 +2669,7 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
   run(-49.6, -21.2, 9.7, true); run(9.7, 27.7, -49.6, false); run(9.7, 27.7, -17, false); run(-49.6, -17, 27.7, true);
   for (const x of [-21.2, -17.6]) { sb(0.6, 2.8, 0.6, M.ext, x, 1.4, 9.7); sb(0.7, 0.12, 0.7, M.trim, x, 2.86, 9.7); }
   sb(4.4, 0.5, 0.2, std('#ffffff', 0.5), -19.4, 3.15, 9.7); vplane(4.3, 0.44, plaque('مدرسة شرحوت', '#2b8a3e'), -19.4, 3.15, 9.59, Math.PI);
+  sb(1.9, 0.5, 0.1, std('#ffffff', 0.5), -24.6, 2.2, 9.62); vplane(1.85, 0.46, board(512, 124, '#2b8a3e', [{text: 'مدير المدرسة', y: 40, color: '#ffe066', font: `800 40px ${FONT}`}, {text: 'الأستاذ جواد', y: 92, color: '#fff', font: `900 50px ${FONT}`}]), -24.6, 2.2, 9.56, Math.PI);
   { const g = grp(-23.5, 0, 10.9); sb(2.0, 0.12, 1.7, std('#c9bfa9', 0.8), 0, 0.06, 0, g); sb(1.8, 0.8, 1.5, std('#f8f9fa', 0.6), 0, 0.5, 0, g); sb(1.78, 1.3, 1.48, M.glass, 0, 1.55, 0, g);
     for (const [x, z] of [[-0.88, -0.73], [0.88, -0.73], [-0.88, 0.73], [0.88, 0.73]]) sb(0.06, 1.3, 0.06, std('#f8f9fa', 0.5), x, 1.55, z, g);
     sb(2.2, 0.2, 1.9, std('#f8f9fa', 0.5), 0, 2.3, 0, g); sb(2.22, 0.06, 1.92, M.trim, 0, 2.42, 0, g); vplane(1.2, 0.2, board(512, 100, '#212529', [{text: 'الأمن · SECURITY', y: 52, color: '#fff', font: `900 54px ${FONT}`}]), 0, 2.3, -0.96, Math.PI, g);
@@ -3601,9 +3618,9 @@ landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒'
 const mktShops = MSHOPS.map((d, i) => ({n: MK_OWN[i] ? `${mkTitle(i, d.word)} (${marketName.n})` : `${d.word} (${marketName.n})`, h: MK_OWN[i]?.h ?? '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
 landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
-landmarks.push({n: 'مركز شرطة شرحوت', h: '', kind: 'معلم', icon: '🚓', note: 'غرفة عمليات · دوريات · طوارئ ٩٩٩ 👮', b: {x: 141, z: 20, w: 40, d: 22, f: 2.4}, front: -44, up: 18, ty: 4});
+landmarks.push({n: 'مركز شرطة شرحوت', h: '', kind: 'معلم', icon: '🚓', note: 'ضابط المناوبة: الملازم فوفه @ii28ii · شرطي البوابة: دحوم @dhoom10.yy 👮', b: {x: 141, z: 20, w: 40, d: 22, f: 2.4}, front: -44, up: 18, ty: 4});
 landmarks.push(SHAR.item);
-landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'فصول · عيادة · مكتبة · مختبر علوم · معمل حاسب · مقصف · ملعب · باص مدرسي 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
+landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'المدير: جواد @JX7-e8 · فصول · مكتبة · مختبرات · مقصف · ملعب 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
 shopItems.push(...underShops); streets.push(...moreStreets);
