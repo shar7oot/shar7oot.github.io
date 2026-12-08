@@ -3625,6 +3625,7 @@ landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwne
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
 shopItems.push(...underShops); streets.push(...moreStreets);
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
+if (window.__dbg) window.__dbg.everyone = everyone;
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
 const show = () => {
@@ -3669,13 +3670,25 @@ canvas.addEventListener('pointerup', (e) => {
   ray.setFromCamera(ptr, camera);
   for (const h of ray.intersectObjects(city.children, true)) {
     const p = h.point;
+    const roof = p.y > 2.5 && h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.8; // single-storey roof = the house
     if (Math.hypot(p.x - SHAR.item.b.x, p.z - SHAR.item.b.z) < 1.6 && p.y > 0.2) { pick(SHAR.item); return; }
     if (Math.hypot(p.x - 6.5, p.z + 7.5) < 1.8 && p.y > 0.3) { pick(streets[0]); return; }
-    const shop = shopItems.find((r) => Math.abs(p.x - r.x) < 8.4 && p.z > -8.7 && p.z < -6 && p.y > 0.3);
+    const shop = shopItems.find((r) => !underShops.includes(r) && Math.abs(p.x - r.x) < 8.4 && p.z > -8.7 && p.z < -6 && p.y > 0.3);
     if (shop) { pick(shop); return; }
-    const palm = palmHomes.find((r) => Math.hypot(p.x - r.b.x, p.z - r.b.z) < 3.5 && p.y > 0.5);
-    if (palm) { pick(palm); return; }
+    // every other named place is tappable by its footprint: market shops, under-house shops (ground floor only),
+    // the workshop / games / farm, then the landmarks (market, hospital, school, police, civil defence, flags, sign)
+    const inBox = (r, m) => r.b && Math.abs(p.x - r.b.x) <= r.b.w / 2 + m && Math.abs(p.z - r.b.z) <= r.b.d / 2 + m;
+    const spot = mktShops.find((r) => inBox(r, 0.3) && p.y > 0.2)
+      ?? shopItems.find((r) => inBox(r, 0.6) && (p.y > 0.3 || r.icon === '🐔') && (!underShops.includes(r) || (p.y < 3.6 && !roof)))
+      ?? streets.find((r) => Math.hypot(p.x - r.b.x, p.z - r.b.z) < 1.8 && p.y > 0.3)
+      ?? palmHomes.find((r) => Math.hypot(p.x - r.b.x, p.z - r.b.z) < 3.5 && p.y > 0.5)
+      ?? landmarks.find((r) => r !== SHAR.item && inBox(r, 1) && p.y > 0.15);
+    if (spot) { pick(spot); return; }
     const b = blds.find((b) => Math.abs(p.x - b.x) <= b.w / 2 + 0.3 && Math.abs(p.z - b.z) <= b.d / 2 + 0.3 && p.y > 0.3);
+    // a tap anywhere inside an open shop on a house's ground floor (counter, shelves, back wall) is the shop
+    const under = b && p.y < 3.6 && !roof && underShops.filter((r) => Math.abs(r.b.x - b.x) < 0.5 && Math.abs(r.b.z - b.z) <= b.d / 2 + 2.5)
+      .sort((u, v) => Math.abs(p.z - u.b.z) - Math.abs(p.z - v.b.z))[0];
+    if (under) { pick(under); return; }
     if (b) { pick(homes.find((r) => r.b === b) ?? {n: '', h: '', b, kind: 'فاضي'}); return; }
     if (p.y < 0.3) return; // ground / street: nothing to pick
   }
