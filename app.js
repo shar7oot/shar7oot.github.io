@@ -194,6 +194,35 @@ const VEH = (() => {
     decal(g, word, 0.62, 0.19, [-2.215, 0.83, 0], -Math.PI / 2);                                             // and on the boot
     return g;
   };
+  // patrol car (Day 13): white Camry-style sedan, Saudi police livery (green + blue bands along the sides, «شرطة / POLICE»
+  // on the doors, «٩٩٩» on the rear wings), red/blue light bar on the roof with a speaker, push bar on the front.
+  const siren = []; // [red lens, blue lens] per patrol car, flashed in the render loop
+  const police = () => {
+    const g = camry('#f8f9fa'), W = 1.84;
+    for (const s of [-1, 1]) {
+      P(B, tm('#1f6f43'), [0, 0.6, s * (W / 2 + 0.006)], [4.6, 0.13, 0.01], null, g);   // green band
+      P(B, tm('#1864ab'), [0, 0.47, s * (W / 2 + 0.006)], [4.6, 0.09, 0.01], null, g);  // blue band under it
+    }
+    const word = canvasTex(512, 180, (c) => { c.clearRect(0, 0, 512, 180); c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#1f6f43'; c.font = `900 96px ${FONT}`; c.fillText('شرطة', 256, 70); c.direction = 'ltr'; c.fillStyle = '#1864ab'; c.font = '900 50px Arial, sans-serif'; c.fillText('POLICE', 256, 150); });
+    for (const s of [-1, 1]) decal(g, word, 0.95, 0.33, [0.1, 0.83, s * (W / 2 + 0.009)], s > 0 ? 0 : Math.PI);
+    const num = canvasTex(256, 96, (c) => { c.clearRect(0, 0, 256, 96); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#1f6f43'; c.font = '900 70px Arial, sans-serif'; c.fillText('999', 128, 50); });
+    for (const s of [-1, 1]) decal(g, num, 0.5, 0.19, [-1.85, 0.83, s * (W / 2 + 0.009)], s > 0 ? 0 : Math.PI);
+    decal(g, word, 0.8, 0.28, [-2.465, 0.83, 0], -Math.PI / 2); // on the boot
+    // light bar: black base, red (driver side) + blue lenses, a white takedown light in the middle, PA speaker in front
+    const rl = new THREE.MeshBasicMaterial({color: '#ff2b2b'}), bl = new THREE.MeshBasicMaterial({color: '#2f6bff'});
+    P(B, black, [-0.35, 1.5, 0], [0.34, 0.08, 1.32], null, g);
+    P(B, rl, [-0.35, 1.6, -0.36], [0.3, 0.12, 0.56], null, g); P(B, bl, [-0.35, 1.6, 0.36], [0.3, 0.12, 0.56], null, g);
+    P(B, head, [-0.35, 1.6, 0], [0.3, 0.12, 0.14], null, g);
+    P(B, dark, [-0.12, 1.49, 0], [0.12, 0.08, 0.3], null, g);
+    siren.push([rl, bl]);
+    // push bar (bull bar) with two small flashers
+    P(B, black, [2.55, 0.5, 0], [0.08, 0.34, 1.0], null, g); for (const s of [-1, 1]) P(B, black, [2.47, 0.5, s * 0.42], [0.18, 0.06, 0.06], null, g);
+    const fr = new THREE.MeshBasicMaterial({color: '#ff2b2b'}), fb = new THREE.MeshBasicMaterial({color: '#2f6bff'});
+    P(B, fr, [2.6, 0.62, -0.25], [0.02, 0.06, 0.16], null, g); P(B, fb, [2.6, 0.62, 0.25], [0.02, 0.06, 0.16], null, g); siren.push([fr, fb]);
+    P(B, dark, [-0.9, 1.47, 0.6], [0.02, 0.14, 0.02], null, g); // radio antenna base
+    P(new THREE.CylinderGeometry(0.006, 0.006, 0.6, 4), dark, [-0.9, 1.75, 0.6], null, null, g);
+    return g;
+  };
   // «شاص»: boxy single cab, long flat hood with a raised centre, separate flat fenders, tall grille, steel bumper,
   // high tub with tall sides, big tyres with black flares and the snorkel up the right A-pillar
   const shas = (col) => { // matched to the customer's photos (champagne single-cab 79 pickup)
@@ -278,8 +307,8 @@ const VEH = (() => {
     ['shas', ['#cdbb98', '#cdbb98', '#f4f4f0', '#f4f4f0', '#d6c7a6']],   // champagne / beige like the photos, and white
     ['datsun', ['#f4f4f0', '#f4f4f0', '#9cc3e6', '#b8322c', '#d9cdb1']],
   ];
-  const make = {camry, accent, taxi, shas, datsun};
-  return {make, paint, P, ext, wheel, glass, head, tail, amber, black, dark, chrome,
+  const make = {camry, accent, taxi, shas, datsun, police};
+  return {make, siren, paint, P, ext, wheel, glass, head, tail, amber, black, dark, chrome,
     random: (seed) => { const [k, cols] = KINDS[Math.floor(random('vk' + seed) * KINDS.length)]; return make[k](cols[Math.floor(random('vc' + seed) * cols.length)]); }};
 })();
 const carMesh = (color, seed = color) => VEH.random(seed);
@@ -423,6 +452,7 @@ for (let z = -160; z <= 160; z += 10) if (Math.abs(z) > 10) for (const x of [-63
 for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) > 9 && Math.abs(x % 56) < 47) palms.push([x, 7.8, random('cr' + x)]);
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
 palms.push([FAHAD[0], FAHAD[1], 1.5]);
+for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 120.5 && palms[i][0] < 161.5 && palms[i][1] > 9 && palms[i][1] < 31.5) palms.splice(i, 1); // police station plot (Day 13)
 // palms that stood inside a shop building (hidden before, visible now that the shops are open)
 for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => (b.open || b.openBack) && Math.abs(palms[i][0] - b.x) < b.w / 2 + 0.6 && Math.abs(palms[i][1] - b.z) < b.d / 2 + 0.6)) palms.splice(i, 1);
 // keep the civil-defence apron clear (the engines drive straight out to the main street)
@@ -766,7 +796,7 @@ const PEOPLE = (() => {
     const sport = kind.startsWith('sport'); // school football kit: sport1 = green team, sport2 = blue team
     const kid = kind === 'boy' || kind === 'girl' || sport;
     const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
-    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' ? tm('#1971c2') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
+    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' ? tm('#1971c2') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'police' || kind === 'traffic' ? tm('#b9a37b') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
     const legs = [], arms = [];
     const body = new THREE.Group(); g.add(body);
     // body
@@ -778,6 +808,27 @@ const PEOPLE = (() => {
       part(G.limb, LIME, [0, 1.2, 0], [0.222, 0.05, 0.166], [0, 0, 0], body);
       part(G.box, tm('#1b1b1f'), [0, 0.86, 0], [0.42, 0.05, 0.31], [0, 0, 0], body); // belt
       for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.84, 0); g.add(hip); part(G.limb, robe, [0, -0.4, 0], [0.078, 0.8, 0.078], [0, 0, 0], hip); part(G.limb, LIME, [0, -0.6, 0], [0.074, 0.05, 0.074], [0, 0, 0], hip); part(G.limb, M.shoe, [0, -0.73, 0.01], [0.072, 0.16, 0.08], [0, 0, 0], hip); part(G.box, M.shoe, [0, -0.81, 0.05], [0.1, 0.06, 0.24], [0, 0, 0], hip); legs.push(hip); }
+    } else if (kind === 'police' || kind === 'traffic') { // Day 13: khaki shirt + trousers, duty belt (radio, holster, cuffs), badge, epaulettes, boots
+      part(G.jacket, robe, [0, 0, 0], [1, 1, 0.74], [0, 0, 0], body);
+      part(G.limb, robe, [0, 0.83, 0], [0.205, 0.12, 0.152], [0, 0, 0], body);
+      for (const s of [-1, 1]) part(G.box, tm('#a48e66'), [s * 0.09, 1.25, 0.163], [0.085, 0.075, 0.01], [0, 0, 0], body); // chest pockets
+      part(G.box, tm('#a48e66'), [0, 1.2, 0.165], [0.014, 0.34, 0.006], [0, 0, 0], body); // placket
+      const belt = tm('#15171b');
+      part(G.box, belt, [0, 0.87, 0], [0.43, 0.07, 0.32], [0, 0, 0], body);
+      part(G.box, tm('#c9a227'), [0, 0.87, 0.162], [0.06, 0.045, 0.006], [0, 0, 0], body); // buckle
+      part(G.box, belt, [-0.2, 0.8, 0.06], [0.07, 0.15, 0.09], [0, 0, 0], body); // holster
+      part(G.box, tm('#22252b'), [0.17, 0.9, 0.12], [0.05, 0.12, 0.035], [0, 0, 0], body); // radio
+      part(G.limb, tm('#22252b'), [0.17, 1.0, 0.12], [0.006, 0.08, 0.006], [0, 0, 0], body); // antenna
+      part(G.box, tm('#adb5bd'), [0.06, 0.84, -0.16], [0.1, 0.05, 0.02], [0, 0, 0], body); // handcuffs
+      part(G.box, tm('#d4af37'), [-0.1, 1.31, 0.172], [0.045, 0.055, 0.008], [0, 0, 0], body); // badge
+      part(G.box, tm('#1f6f43'), [0.1, 1.33, 0.17], [0.08, 0.02, 0.006], [0, 0, 0], body); // name tag
+      for (const s of [-1, 1]) { part(G.box, tm('#1f6f43'), [s * 0.2, 1.405, 0], [0.09, 0.014, 0.11], [0, 0, 0], body); part(G.box, tm('#d4af37'), [s * 0.2, 1.413, 0.02], [0.025, 0.006, 0.025], [0, 0, 0], body); } // epaulettes + stars
+      if (kind === 'traffic') { // white hi-vis vest with yellow + silver bands
+        part(G.jacket, tm('#f8f9fa'), [0, 0.12, 0], [1.08, 0.9, 0.8], [0, 0, 0], body);
+        for (const y of [1.08, 1.2]) part(G.limb, tm('#e8f53a'), [0, y, 0], [0.228, 0.03, 0.17], [0, 0, 0], body);
+        for (const y of [1.11, 1.23]) part(G.limb, tm('#dee2e6'), [0, y, 0], [0.229, 0.012, 0.171], [0, 0, 0], body);
+      }
+      for (const s of [-1, 1]) { const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.84, 0); g.add(hip); part(G.limb, robe, [0, -0.4, 0], [0.074, 0.8, 0.074], [0, 0, 0], hip); part(G.limb, M.shoe, [0, -0.74, 0.01], [0.07, 0.13, 0.078], [0, 0, 0], hip); part(G.box, M.shoe, [0, -0.81, 0.05], [0.1, 0.06, 0.25], [0, 0, 0], hip); legs.push(hip); }
     } else if (kind === 'suit') {
       part(G.jacket, robe, [0, 0, 0], [1, 1, 0.72], [0, 0, 0], body);
       part(G.box, M.white, [0, 1.3, 0.155], [0.1, 0.24, 0.01], [0, 0, 0], body);
@@ -899,6 +950,13 @@ const PEOPLE = (() => {
     } else {
       part(G.cap, M.hair, [0, 0.025, -0.012], [0.108, 0.13, 0.12], [-0.42, 0, 0], head);
       part(G.sph, M.hair, [0, -0.015, -0.045], [0.098, 0.1, 0.08], [0, 0, 0], head);
+    }
+    if (kind === 'police' || kind === 'traffic') { // khaki peaked cap: green band, black visor, gold emblem
+      part(G.limb, tm('#1f6f43'), [0, 0.085, -0.005], [0.112, 0.035, 0.122], [-0.08, 0, 0], head);
+      part(G.limb, robe, [0, 0.13, -0.012], [0.132, 0.05, 0.14], [-0.12, 0, 0], head);
+      part(G.limb, robe, [0, 0.155, -0.015], [0.14, 0.012, 0.15], [-0.12, 0, 0], head);
+      part(G.box, tm('#111317'), [0, 0.07, 0.115], [0.16, 0.012, 0.085], [0.3, 0, 0], head);
+      part(G.sph, tm('#d4af37'), [0, 0.12, 0.125], [0.026, 0.03, 0.008], [0, 0, 0], head);
     }
     if (kind === 'cd') { // yellow fire helmet with a brim and a lime band
       const HY = tm('#fcc419');
@@ -1605,7 +1663,7 @@ const TR = (() => {
   const NC = PHONE ? 24 : 40, cars = [];
   const pool = edges.filter((e) => e.seg.len > 20);
   for (let k = 0; k < NC; k++) {
-    const e = pool[(k * 37 + 11) % pool.length], c = carMesh(null, 'tr' + k); city.add(c);
+    const e = pool[(k * 37 + 11) % pool.length], c = k === 3 || k === 17 ? VEH.make.police() : carMesh(null, 'tr' + k); city.add(c); // two patrol cars on the streets
     const car = {c, seg: e.seg, s: e.seg.len * (0.2 + random('cs' + k) * 0.5), v: 6, v0: 10 + random('cv' + k) * 3, k, n: 0, next: null};
     car.next = pick(e, 'cp' + k + 'x'); cars.push(car);
   }
@@ -1668,6 +1726,7 @@ const HOME = {pos: new THREE.Vector3(-120, 150, 200), tgt: new THREE.Vector3(0, 
 camera.position.copy(HOME.pos); controls.target.copy(HOME.tgt);
 let fly = null;
 const flyTo = (pos, tgt) => { fly = {p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: tgt, k: 0}; controls.autoRotate = false; };
+if (new URLSearchParams(location.search).has('dbg')) window.__dbg = {flyTo, THREE, city, camera, controls}; // dev only: ?dbg
 const resize = () => { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
@@ -1824,6 +1883,174 @@ const fireTrucks = []; // [red lens material, blue lens material] per truck, fla
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.2, 8), tm('#adb5bd')); pole.position.y = 1.6; A.add(pole);
     box(2.6, 2.6, 0.12, '#ffffff', 0, 3.9, 0.05, A);
     plane(2.45, 2.45, new THREE.MeshBasicMaterial({map: textBoard(512, 512, '#2b8a3e', [{text: '⬇ ⬆', y: 200, color: '#fff', font: `900 150px Arial`, dir: 'ltr'}, {text: 'نقطة تجمّع', y: 420, color: '#fff', font: `900 78px ${FONT}`}])}), 0, 3.9, 0.12, A, 0); }
+}
+// ---------- مركز شرطة شرحوت (Day 13): the empty plot east of the civil-defence tower, same place as the episode ----------
+// plot x 121..161, z 9.2..31 (block wall + steel railing, sliding gate, boom barrier, guard booth); two-storey stone
+// building x 127..155, z 17..27 facing the street: glass-fronted operations room (3x3 CCTV video wall, consoles with twin
+// monitors, seated operators with headsets, a supervisor), lobby (glass doors, reception counter, waiting seats, flags),
+// holding cell (bars, barred door, steel bench + toilet); upstairs window band with stone fins; big green sign, «٩٩٩»
+// boards, canopy on columns, roof parapet, AC units, water tanks, radio mast and the city flag. Patrol cars parked in
+// their bays, officers walking the yard, a guard at the gate and a traffic officer on the corner.
+const PS = {x0: 121, x1: 161, z0: 9.2, z1: 31}, PB = {x0: 127, x1: 155, z0: 17, z1: 27}, PRH = 3.6, PG0 = 0.15, PG1 = PG0 + PRH;
+const POPS = [127, 139], PLOB = [139, 145], PCELL = [145, 155], PGATE = [134.2, 139.8];
+STN_SOLIDS.push({x: 141, z: 22, w: 28.6, d: 10.6}, {x: PGATE[0] - 2.2, z: PS.z0 + 1.6, w: 2.2, d: 2.2},
+  {x: (PS.x0 + PGATE[0]) / 2, z: PS.z0, w: PGATE[0] - PS.x0, d: 0.5}, {x: (PGATE[1] + PS.x1) / 2, z: PS.z0, w: PS.x1 - PGATE[1], d: 0.5},
+  {x: PS.x0, z: 20, w: 0.5, d: 21.8}, {x: PS.x1, z: 20, w: 0.5, d: 21.8}, {x: 141, z: PS.z1, w: 40, d: 0.5}, {x: 150.6, z: 13.4, w: 7.4, d: 5});
+const polWalkers = []; let polFlag = null;
+{
+  const S = new THREE.Group(); city.add(S);
+  const {P, glass, chrome} = VEH, B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const cx = (PB.x0 + PB.x1) / 2, W = PB.x1 - PB.x0;
+  const stone = (rx, ry, col = '#e6d7b8', line = '#cdb994') => { const t = canvasTex(128, 128, (g) => { g.fillStyle = col; g.fillRect(0, 0, 128, 128); g.strokeStyle = line; g.lineWidth = 2; for (let y = 0; y <= 128; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(128, y); g.stroke(); for (let x = (y / 32) % 2 ? 0 : 32; x < 128; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } } }, true); t.repeat.set(rx, ry); return toon({map: t}); };
+  const sbox = (bw, bh, bd, x, y, z, rx = bw / 3, ry = bh / 3, col, par = S) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), stone(rx, ry, col)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; par.add(m); return m; };
+  const win = new THREE.MeshPhongMaterial({color: '#2f6f62', shininess: 90, specular: '#9fd', transparent: true, opacity: 0.55});
+  const steel = new THREE.MeshPhongMaterial({color: '#9aa1a9', shininess: 80, specular: '#ddd'}), rail = tm('#2f3a35'), GREEN = '#1f6f43';
+  const cyl = (r, h, mat, x, y, z, par = S, seg) => { const m = new THREE.Mesh(seg ? new THREE.CylinderGeometry(r, r, h, seg) : CYL, mat); if (!seg) m.scale.set(r, h, r); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
+  const vsign = (w, h, tex, x, y, z, ry = Math.PI, par = S) => { const m = plane(w, h, new THREE.MeshBasicMaterial({map: tex}), x, y, z, par, 0); m.rotation.y = ry; return m; };
+  const person = (kind, seed, x, z, ry, y = 0.07) => { const p = PEOPLE(kind, seed); p.g.position.set(x, y, z); p.g.rotation.y = ry; animatePerson(p, 0, false); S.add(p.g); return p; };
+  // CCTV feeds: dark frames with a street, cars, a timestamp, the camera name and a red REC dot
+  const feed = (i) => canvasTex(256, 144, (g) => {
+    g.fillStyle = '#1b2430'; g.fillRect(0, 0, 256, 144); g.fillStyle = '#3a4250'; g.fillRect(0, 70 + (i % 3) * 8, 256, 34);
+    g.strokeStyle = '#d9d9d9'; g.setLineDash([12, 10]); g.lineWidth = 2; g.beginPath(); g.moveTo(0, 87 + (i % 3) * 8); g.lineTo(256, 87 + (i % 3) * 8); g.stroke(); g.setLineDash([]);
+    for (let k = 0; k < 4; k++) { g.fillStyle = ['#c9b48f', '#b8a27a', '#d6c4a0'][(i + k) % 3]; g.fillRect(8 + k * 64, 18 + ((i + k) % 2) * 8, 48, 46); g.fillStyle = '#2b5f86'; for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) g.fillRect(14 + k * 64 + c * 14, 26 + r * 16 + ((i + k) % 2) * 8, 8, 9); }
+    for (let k = 0; k < 2; k++) { g.fillStyle = ['#f1f3f5', '#c92a2a', '#495057', '#1971c2'][(i + k * 2) % 4]; g.fillRect(30 + ((i * 53 + k * 110) % 190), 76 + (i % 3) * 8 + k * 12, 30, 11); }
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, 256, 18); g.fillStyle = '#fff'; g.font = '700 12px Arial'; g.fillText('CAM-0' + (i + 1), 6, 13); g.fillText('2026-12-08 14:' + String(20 + i * 3).padStart(2, '0'), 140, 13);
+    g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(250 - 2, 135, 4, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 10px Arial'; g.fillText('REC', 220, 139);
+    if (i === 4) { g.strokeStyle = '#ff3b3b'; g.lineWidth = 3; g.strokeRect(150, 64, 26, 40); g.fillStyle = '#ff3b3b'; g.font = '700 11px Arial'; g.fillText('MOTION', 146, 60); g.fillStyle = '#222'; g.fillRect(156, 70, 14, 30); }
+  });
+  const feeds = Array.from({length: 9}, (_, i) => feed(i));
+  // ---- the plot: paving, kerb, boundary wall + railing, gate pillars with lamps, sliding gate, boom barrier ----
+  plane(PS.x1 - PS.x0, PS.z1 - PS.z0, tm('#cfc6b4'), (PS.x0 + PS.x1) / 2, 0.045, (PS.z0 + PS.z1) / 2, S);
+  { const t = canvasTex(64, 64, (g) => { g.fillStyle = '#d8cfbd'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#bfb49f'; g.lineWidth = 2; g.strokeRect(0, 0, 32, 32); g.strokeRect(32, 32, 32, 32); }, true); t.repeat.set(10, 3); plane(W + 2, 6.6, toon({map: t}), cx, 0.055, 13.4, S); } // interlocking pavers in front
+  const wallRun = (a, b, z) => { sbox(b - a, 1.1, 0.35, (a + b) / 2, 0.55, z, (b - a) / 3, 0.4, '#d9c9a6'); const n = Math.floor((b - a) / 0.35), m = instanced(new THREE.BoxGeometry(0.04, 0.9, 0.04), rail, n); for (let j = 0; j < n; j++) setI(m, j, [a + 0.2 + j * 0.35, 1.55, z]); S.add(m); box(b - a, 0.06, 0.08, '#2f3a35', (a + b) / 2, 2.0, z, S); };
+  wallRun(PS.x0, PGATE[0] - 0.4, PS.z0); wallRun(PGATE[1] + 0.4, PS.x1, PS.z0);
+  for (const x of [PS.x0, PS.x1]) sbox(0.35, 1.8, PS.z1 - PS.z0, x, 0.9, (PS.z0 + PS.z1) / 2, 0.2, 0.6, '#d9c9a6');
+  sbox(PS.x1 - PS.x0, 1.8, 0.35, (PS.x0 + PS.x1) / 2, 0.9, PS.z1, 13, 0.6, '#d9c9a6');
+  for (const x of [PGATE[0] - 0.4, PGATE[1] + 0.4]) { sbox(0.7, 2.6, 0.7, x, 1.3, PS.z0, 0.3, 0.9, '#d9c9a6'); cyl(0.2, 0.3, toon({color: '#fff3bf', emissive: '#ffe066', emissiveIntensity: 0.5}), x, 2.75, PS.z0, S, 12); }
+  { const gt = new THREE.Group(); gt.position.set(PGATE[1] + 2.6, 0, PS.z0 + 0.5); S.add(gt); box(5.2, 0.12, 0.08, '#2f3a35', 0, 1.85, 0, gt); box(5.2, 0.12, 0.08, '#2f3a35', 0, 0.2, 0, gt); const m = instanced(new THREE.BoxGeometry(0.05, 1.65, 0.05), rail, 26); for (let j = 0; j < 26; j++) setI(m, j, [-2.5 + j * 0.2, 1.02, 0]); gt.add(m); } // sliding gate, slid open
+  { const bm = new THREE.Group(); bm.position.set(PGATE[0] + 0.1, 0, PS.z0 - 0.35); S.add(bm); box(0.4, 1.0, 0.4, '#e9ecef', 0, 0.5, 0, bm); const arm = new THREE.Group(); arm.position.y = 0.95; bm.add(arm); for (let k = 0; k < 5; k++) box(1.0, 0.09, 0.09, k % 2 ? '#ffffff' : '#e03131', 0.6 + k * 1.0, 0, 0, arm); }
+  // number plate of the station on the left gate pillar
+  vsign(1.2, 0.6, textBoard(256, 128, '#1f6f43', [{text: 'شرطة', y: 52, color: '#fff', font: `900 50px ${FONT}`}, {text: '٩٩٩', y: 106, color: '#ffe066', font: `900 40px ${FONT}`}]), PGATE[0] - 0.4, 2.0, PS.z0 - 0.37);
+  // guard booth with a window, green roof and the gate officer
+  { const gb = new THREE.Group(); gb.position.set(PGATE[0] - 2.2, 0, PS.z0 + 1.6); S.add(gb);
+    sbox(1.8, 2.6, 1.8, 0, 1.3, 0, 0.6, 0.9, undefined, gb); box(2.2, 0.2, 2.2, GREEN, 0, 2.7, 0, gb);
+    P(B, glass, [0, 1.6, -0.91], [1.3, 0.9, 0.04], null, gb); P(B, glass, [0.91, 1.6, 0], [0.04, 0.9, 1.1], null, gb); }
+  person('police', 'gate', PGATE[0] - 0.6, PS.z0 + 0.9, Math.PI);
+  // parking bays + two parked patrol cars (nose to the gate), palms, flowerbed
+  for (let i = 0; i < 4; i++) box(0.1, 0.02, 5, '#ffffff', 146.6 + i * 3.1, 0.07, 13.2, S);
+  for (const x of [148.15, 151.25]) { const c = VEH.make.police(); c.position.set(x, 0.05, 13.4); c.rotation.y = Math.PI / 2; S.add(c); }
+  vsign(2.6, 0.5, textBoard(512, 100, '#1f6f43', [{text: 'مواقف الدوريات', y: 52, color: '#fff', font: `900 56px ${FONT}`}]), 149.7, 1.6, 10.6);
+  for (const x of [148.4, 151]) box(0.08, 1.4, 0.08, '#495057', x, 0.7, 10.64, S);
+  box(W, 0.3, 1.2, '#b9a37b', cx, 0.2, PB.z0 - 1.3, S);
+  { const n = 18, m = instanced(new THREE.SphereGeometry(0.42, 10, 8), tm('#3c8d3c'), n); for (let i = 0; i < n; i++) setI(m, i, [PB.x0 + 0.8 + i * 1.55, 0.55, PB.z0 - 1.3], 0, [1, 0.8, 1]); S.add(m); }
+  // ---- the building (two storeys) ----
+  box(W + 0.6, PG0, PB.z1 - PB.z0 + 0.6, '#b8a988', cx, PG0 / 2, 22, S);
+  sbox(W, 2 * PRH, 0.3, cx, PG0 + PRH, PB.z1, W / 3, 2.4);
+  for (const x of [PB.x0, PB.x1]) sbox(0.3, 2 * PRH, PB.z1 - PB.z0, x, PG0 + PRH, 22, 3.4, 2.4);
+  // ground floor front: operations room glass curtain wall with mullions | lobby glass doors | cell-room wall
+  // the operations room is a double-height glass hall (both floors), so its video wall shows from the street
+  P(B, win, [(POPS[0] + POPS[1]) / 2, PG0 + PRH, PB.z0 + 0.05], [POPS[1] - POPS[0] - 0.2, 2 * PRH - 0.1, 0.06], null, S);
+  for (let i = 0; i < 7; i++) box(0.12, 2 * PRH, 0.14, '#3d342b', POPS[0] + 0.1 + i * ((POPS[1] - POPS[0] - 0.2) / 6), PG0 + PRH, PB.z0 + 0.02, S);
+  for (const y of [PG1, PG1 + PRH - 0.1]) box(POPS[1] - POPS[0], 0.12, 0.16, '#3d342b', (POPS[0] + POPS[1]) / 2, y, PB.z0 + 0.02, S); // transoms
+  box(POPS[1] - POPS[0], 0.2, 0.18, '#3d342b', (POPS[0] + POPS[1]) / 2, PG0 + 0.12, PB.z0 + 0.02, S);
+  sbox(0.9, PRH, 0.3, PLOB[0] + 0.45, (PG0 + PG1) / 2, PB.z0, 0.3, 1.2); sbox(0.9, PRH, 0.3, PLOB[1] - 0.45, (PG0 + PG1) / 2, PB.z0, 0.3, 1.2);
+  sbox(PLOB[1] - PLOB[0] - 1.8, PRH - 2.7, 0.3, (PLOB[0] + PLOB[1]) / 2, PG1 - (PRH - 2.7) / 2, PB.z0, 1.4, 0.3);
+  for (const s of [-1, 1]) { P(B, win, [(PLOB[0] + PLOB[1]) / 2 + s * 1.05, PG0 + 1.35, PB.z0 + 0.05], [2.0, 2.7, 0.05], null, S); box(0.05, 2.7, 0.08, '#9aa1a9', (PLOB[0] + PLOB[1]) / 2 + s * 0.05, PG0 + 1.35, PB.z0 + 0.03, S); box(0.04, 0.5, 0.06, '#d5d9de', (PLOB[0] + PLOB[1]) / 2 + s * 0.25, PG0 + 1.2, PB.z0 - 0.04, S); }
+  sbox(PCELL[1] - PCELL[0], PRH, 0.3, (PCELL[0] + PCELL[1]) / 2, (PG0 + PG1) / 2, PB.z0, 3.4, 1.2);
+  { const wx = (PCELL[0] + PCELL[1]) / 2 - 2.5; P(B, win, [wx, PG0 + 2.6, PB.z0 - 0.17], [1.4, 0.7, 0.04], null, S); for (let k = 0; k < 5; k++) box(0.04, 0.7, 0.04, '#5c636a', wx - 0.56 + k * 0.28, PG0 + 2.6, PB.z0 - 0.22, S); }
+  { const wx = (PCELL[0] + PCELL[1]) / 2 + 1.5; P(B, win, [wx, PG0 + 1.7, PB.z0 - 0.17], [2.4, 1.6, 0.04], null, S); box(2.6, 0.12, 0.2, '#cdbb95', wx, PG0 + 0.86, PB.z0 - 0.22, S); }
+  // partitions + ceiling slab (the ground floor is hollow so the rooms show through the glass)
+  box(0.2, 2 * PRH, PB.z1 - PB.z0, '#efe9dc', POPS[1], PG0 + PRH, 22, S); box(0.2, PRH, PB.z1 - PB.z0, '#efe9dc', PLOB[1], (PG0 + PG1) / 2, 22, S);
+  box(PB.x1 - POPS[1], 0.25, PB.z1 - PB.z0, '#efe9dc', (POPS[1] + PB.x1) / 2, PG1, 22, S);
+  box(POPS[1] - POPS[0], 0.25, PB.z1 - PB.z0, '#efe9dc', (POPS[0] + POPS[1]) / 2, PG1 + PRH - 0.1, 22, S); // hall ceiling under the roof
+  // upstairs: stone front with a band of windows between stone fins
+  sbox(PB.x1 - POPS[1], PRH, 0.3, (POPS[1] + PB.x1) / 2, PG1 + PRH / 2, PB.z0, 5.3, 1.2);
+  for (let i = 4; i < 9; i++) { const x = PB.x0 + 1.6 + i * 3.1; box(2.3, 1.8, 0.1, '#b8a88a', x, PG1 + 1.75, PB.z0 - 0.17, S); P(B, win, [x, PG1 + 1.75, PB.z0 - 0.22], [2.1, 1.6, 0.04], null, S); box(2.1, 0.04, 0.05, '#b8a88a', x, PG1 + 1.75, PB.z0 - 0.24, S); }
+  for (let i = 4; i < 10; i++) box(0.22, PRH, 0.4, '#cdbb95', PB.x0 + 0.05 + i * 3.1, PG1 + PRH / 2, PB.z0 - 0.35, S);
+  for (const z of [19.5, 24.5]) for (const y of [PG0 + 1.8, PG1 + 1.75]) { box(0.1, 1.5, 2.2, '#b8a88a', PB.x1 + 0.16, y, z, S); P(B, win, [PB.x1 + 0.22, y, z], [0.04, 1.3, 2.0], null, S); }
+  box(W + 0.4, 0.3, 0.35, GREEN, cx, PG1 + 0.1, PB.z0 - 0.2, S); // green band between the floors
+  // roof: slab, parapet with Najdi triangles, AC condensers, water tanks, radio mast
+  box(W + 0.3, 0.25, PB.z1 - PB.z0 + 0.3, '#d8cfbd', cx, PG1 + PRH, 22, S);
+  sbox(W + 0.3, 0.8, 0.3, cx, PG1 + PRH + 0.5, PB.z0, W / 3, 0.3); sbox(W + 0.3, 0.8, 0.3, cx, PG1 + PRH + 0.5, PB.z1, W / 3, 0.3);
+  for (const x of [PB.x0, PB.x1]) sbox(0.3, 0.8, PB.z1 - PB.z0, x, PG1 + PRH + 0.5, 22, 3, 0.3);
+  { const tri = new THREE.ConeGeometry(0.3, 0.5, 4); tri.rotateY(Math.PI / 4); const n = 30, m = instanced(tri, tm('#e6d7b8'), n); for (let k = 0; k < n; k++) setI(m, k, [PB.x0 + 0.4 + k * 0.94, PG1 + PRH + 1.15, PB.z0]); S.add(m); }
+  for (let i = 0; i < 4; i++) { box(1.4, 0.9, 1.0, '#e9ecef', PB.x0 + 3 + i * 2.2, PG1 + PRH + 0.57, PB.z1 - 2, S); cyl(0.4, 0.04, tm('#343a40'), PB.x0 + 3 + i * 2.2, PG1 + PRH + 1.03, PB.z1 - 2, S, 14); }
+  for (let i = 0; i < 2; i++) cyl(0.7, 1.4, tm('#3b82c4'), PB.x1 - 3 - i * 1.8, PG1 + PRH + 0.85, PB.z1 - 2.2, S, 16);
+  { const mx = PB.x1 - 2.2, mz = 19.2, y0 = PG1 + PRH + 0.12; cyl(0.08, 7, steel, mx, y0 + 3.5, mz, S, 8);
+    for (const h of [2.5, 4.5, 6.3]) for (const s of [-1, 1]) box(0.9, 0.05, 0.05, '#9aa1a9', mx + s * 0.45, y0 + h, mz, S);
+    for (const s of [-1, 1]) cyl(0.03, 1.4, steel, mx + s * 0.9, y0 + 6.3, mz, S, 6);
+    cyl(0.12, 0.12, new THREE.MeshBasicMaterial({color: '#ff3b3b'}), mx, y0 + 7.05, mz, S, 10); } // red aircraft light on top
+  // CCTV cameras on the corners, split ACs on the east wall
+  for (const [x, ry] of [[PB.x0 - 0.15, 0.6], [PB.x1 + 0.15, -0.6]]) { const c = new THREE.Group(); c.position.set(x, PG1 - 0.3, PB.z0 - 0.15); c.rotation.y = ry; S.add(c); box(0.08, 0.08, 0.3, '#e9ecef', 0, 0, 0.15, c); box(0.18, 0.16, 0.4, '#f1f3f5', 0, -0.1, -0.2, c); box(0.12, 0.1, 0.02, '#111', 0, -0.1, -0.41, c); }
+  for (const z of [19, 22, 25]) { box(0.3, 0.32, 0.9, '#f8f9fa', PB.x1 + 0.32, PG1 + 1.2, z, S); box(0.5, 0.55, 0.7, '#dee2e6', PB.x1 + 0.5, PG0 + 0.4, z, S); }
+  // the big sign: Saudi police green, a gold palm + crossed swords badge, «شرطة مدينة شرحوت» and the English line
+  const SX = 147.4; box(12.3, 2.3, 0.12, '#ffffff', SX, PG1 + PRH - 0.75, PB.z0 - 0.52, S);
+  vsign(12.1, 2.1, canvasTex(1600, 280, (g) => {
+    g.fillStyle = GREEN; g.fillRect(0, 0, 1600, 280); g.strokeStyle = '#d4af37'; g.lineWidth = 8; g.strokeRect(12, 12, 1576, 256);
+    const ex = 1440, ey = 140; g.fillStyle = '#d4af37'; g.beginPath(); g.arc(ex, ey, 104, 0, 7); g.fill(); g.fillStyle = GREEN; g.beginPath(); g.arc(ex, ey, 90, 0, 7); g.fill();
+    g.strokeStyle = '#d4af37'; g.lineCap = 'round'; g.lineWidth = 10; g.beginPath(); g.moveTo(ex, ey + 50); g.lineTo(ex, ey - 30); g.stroke();
+    for (const a of [-1.2, -0.6, 0, 0.6, 1.2]) { g.beginPath(); g.moveTo(ex, ey - 30); g.quadraticCurveTo(ex + Math.sin(a) * 50, ey - 70, ex + Math.sin(a) * 70, ey - 20 - Math.cos(a) * 20); g.stroke(); }
+    g.lineWidth = 8; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(ex - s * 62, ey + 62); g.quadraticCurveTo(ex, ey + 20, ex + s * 62, ey + 10); g.stroke(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = '#fff';
+    g.font = `700 46px ${FONT}`; g.fillText('المديرية العامة للأمن العام', 680, 58);
+    g.font = `900 112px ${FONT}`; g.fillText('شرطة مدينة شرحوت', 680, 152);
+    g.direction = 'ltr'; g.font = '800 38px Arial, sans-serif'; g.fillStyle = '#d3f9d8'; g.fillText('SHARHOOT CITY POLICE  ·  999', 680, 238);
+  }), SX, PG1 + PRH - 0.75, PB.z0 - 0.59);
+  // «طوارئ ٩٩٩» board beside the entrance and the opening hours plate
+  vsign(1.5, 0.75, textBoard(256, 128, '#c92a2a', [{text: 'طوارئ', y: 46, color: '#fff', font: `900 44px ${FONT}`}, {text: '999', y: 100, color: '#fff', font: '900 50px Arial', dir: 'ltr'}]), PLOB[0] - 1.6, PG0 + 2.1, PB.z0 - 0.17);
+  vsign(1.1, 0.7, textBoard(256, 160, '#f8f9fa', [{text: 'مفتوح', y: 50, color: GREEN, font: `900 48px ${FONT}`}, {text: '٢٤ ساعة', y: 118, color: '#212529', font: `900 46px ${FONT}`}], GREEN), PLOB[1] + 1.4, PG0 + 1.9, PB.z0 - 0.17);
+  // entrance canopy on two columns, three steps and a ramp with a rail
+  box(PLOB[1] - PLOB[0] + 1.4, 0.3, 3.2, GREEN, (PLOB[0] + PLOB[1]) / 2, PG0 + 3.0, PB.z0 - 1.6, S);
+  for (const x of [PLOB[0] - 0.3, PLOB[1] + 0.3]) cyl(0.2, 2.9, stone(0.4, 1), x, PG0 + 1.45, PB.z0 - 2.9, S, 14);
+  for (let i = 0; i < 3; i++) box(PLOB[1] - PLOB[0] + 1.4, 0.12 + i * 0.1, 1.2 - i * 0.2, '#d9cdb5', (PLOB[0] + PLOB[1]) / 2, 0.06 + i * 0.05, PB.z0 - 3.4 + i * 0.5, S);
+  // flagpoles by the entrance: the city flag (شرحوت) on the roof, green flags at the door
+  { const flagTex = new THREE.TextureLoader().load('./img/flag.jpg'); flagTex.colorSpace = THREE.SRGBColorSpace;
+    const fx = 141, fz = 22, fy = PG1 + PRH + 0.12; cyl(0.06, 6, steel, fx, fy + 3, fz, S, 8); cyl(0.1, 0.1, tm('#d4af37'), fx, fy + 6.05, fz, S, 10);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6, 8, 1), new THREE.MeshBasicMaterial({map: flagTex, side: THREE.DoubleSide})); fl.position.set(fx + 1.25, fy + 5.1, fz); S.add(fl); polFlag = fl; }
+  // ---- inside: the operations room (glass front) ----
+  { const x0 = POPS[0], x1 = POPS[1], ox = (x0 + x1) / 2;
+    plane(x1 - x0 - 0.3, PB.z1 - PB.z0 - 0.3, tm('#5c6470'), ox, PG0 + 0.01, 22, S);
+    box(7.9, 2.95, 0.2, '#16181c', ox, 3.2, PB.z1 - 0.3, S); // video wall: 3 rows x 4 in the double-height hall
+    for (let i = 0; i < 12; i++) { const c = i % 4, r = Math.floor(i / 4); vsign(1.86, 0.86, feeds[i === 5 ? 4 : i % 9], ox - 2.85 + c * 1.9, 4.2 - r * 0.92, PB.z1 - 0.42, Math.PI); }
+    vsign(4.2, 0.6, textBoard(512, 72, GREEN, [{text: 'غرفة العمليات · ٩٩٩', y: 38, color: '#fff', font: `900 46px ${FONT}`}]), ox, 5.2, PB.z1 - 0.2, Math.PI);
+    for (const dx of [-3, 0, 3]) { box(0.9, 0.05, 0.25, '#f8f9fa', ox + dx, PG1 + PRH - 0.25, 21.5, S); box(0.9, 0.05, 0.25, '#f8f9fa', ox + dx, PG1 + PRH - 0.25, 24.5, S); } // ceiling lights
+    vsign(4.2, 2.0, textBoard(512, 256, '#e9ecef', [{text: 'خريطة مدينة شرحوت', y: 40, color: '#212529', font: `900 36px ${FONT}`}, {text: '▦ ▦ ▦ ▦ ▦', y: 140, color: '#adb5bd', font: '900 70px Arial', dir: 'ltr'}, {text: '🚓 دورية ١ · ٢ · ٣ · ٤', y: 222, color: GREEN, font: `900 30px ${FONT}`}], '#495057'), x0 + 0.3, 2.1, 22, -Math.PI / 2);
+    [-3.2, -1.1, 1.1, 3.2].forEach((dx, i) => {
+      const k = new THREE.Group(); k.position.set(ox + dx, PG0, 23.0 + Math.abs(dx) * 0.18); k.rotation.y = -dx * 0.05; S.add(k);
+      box(1.9, 0.06, 0.8, '#3a3f48', 0, 0.74, 0, k); box(1.85, 0.74, 0.06, '#2b2f36', 0, 0.37, 0.25, k);
+      for (const mx of [-0.42, 0.42]) { const mo = new THREE.Group(); mo.position.set(mx, 1.12, 0.18); mo.rotation.y = mx * -0.35; k.add(mo); box(0.78, 0.48, 0.04, '#16181c', 0, 0, 0, mo); vsign(0.72, 0.42, feeds[(i * 2 + (mx > 0 ? 1 : 0)) % 9], 0, 0, -0.025, Math.PI, mo); box(0.06, 0.2, 0.06, '#16181c', 0, -0.32, 0.02, mo); }
+      box(0.5, 0.03, 0.18, '#16181c', 0, 0.79, -0.15, k);
+      const ch = new THREE.Group(); ch.position.set(0, 0, -0.75); k.add(ch); cyl(0.03, 0.5, steel, 0, 0.25, 0, ch, 6); box(0.5, 0.08, 0.5, '#1b1d22', 0, 0.5, 0, ch); box(0.48, 0.62, 0.08, '#1b1d22', 0, 0.85, -0.22, ch);
+      const op = PEOPLE('police', 'op' + i); animatePerson(op, 0, false); op.g.position.set(0, 0.56 - op.g.scale.y * (op.legs[0]?.position.y ?? 0.84), 0.02); sitDown(op, 0.54); ch.add(op.g); op.arms.forEach((a) => { a.rotation.x = -0.9; });
+      box(0.06, 0.1, 0.24, '#16181c', 0, 1.62, 0.02, ch); // headset band
+    });
+    const sup = person('police', 'sup', ox + 4.6, 20.3, -Math.PI * 0.85, PG0); sup.arms[0].rotation.x = -0.8; box(0.26, 0.02, 0.36, '#16181c', ox + 4.3, PG0 + 1.2, 20.6, S);
+  }
+  // ---- inside: the lobby (reception counter, officer, waiting seats, wall clock) ----
+  { const lx = (PLOB[0] + PLOB[1]) / 2;
+    plane(PLOB[1] - PLOB[0] - 0.2, PB.z1 - PB.z0 - 0.3, tm('#e4dccb'), lx, PG0 + 0.01, 22, S);
+    box(3.2, 1.1, 0.8, '#6b5640', lx, PG0 + 0.55, 24.5, S); box(3.4, 0.06, 1.0, '#e9ecef', lx, PG0 + 1.13, 24.5, S);
+    person('police', 'desk', lx, 25.4, Math.PI, PG0);
+    for (let i = 0; i < 3; i++) { box(0.5, 0.45, 0.5, '#1c3d5a', PLOB[0] + 0.7, PG0 + 0.25, 19.5 + i * 0.6, S); box(0.08, 0.5, 0.5, '#1c3d5a', PLOB[0] + 0.45, PG0 + 0.7, 19.5 + i * 0.6, S); }
+    vsign(1.8, 0.5, textBoard(512, 140, GREEN, [{text: 'الاستقبال', y: 72, color: '#fff', font: `900 76px ${FONT}`}]), lx, PG0 + 2.3, PB.z1 - 0.22);
+    cyl(0.3, 0.04, tm('#f8f9fa'), lx + 2.2, PG0 + 2.5, PB.z1 - 0.18, S, 20).rotation.x = Math.PI / 2; }
+  // ---- inside: the holding cell (bars, barred door with a lock, steel bench with a mattress, toilet, high window) ----
+  { const x0 = PCELL[0], x1 = PCELL[1], ccx = (x0 + x1) / 2, BZ = 23.2;
+    plane(x1 - x0 - 0.3, PB.z1 - PB.z0 - 0.3, tm('#bfc3c7'), ccx, PG0 + 0.01, 22, S);
+    box(x1 - x0 - 0.4, 0.14, 0.14, '#9aa1a9', ccx, PG1 - 0.25, BZ, S); box(x1 - x0 - 0.4, 0.14, 0.14, '#9aa1a9', ccx, PG0 + 0.08, BZ, S);
+    { const n = 34, m = instanced(new THREE.CylinderGeometry(0.03, 0.03, PRH - 0.35, 8), steel, n); for (let i = 0; i < n; i++) setI(m, i, [x0 + 0.4 + i * ((x1 - x0 - 0.8) / (n - 1)), (PG0 + PG1) / 2 - 0.08, BZ]); S.add(m); }
+    box(0.22, 0.32, 0.12, '#3d4046', ccx + 1.4, 1.2, BZ - 0.08, S); box(0.06, 2.8, 0.18, '#9aa1a9', ccx + 0.55, 1.6, BZ, S);
+    box(3.2, 0.1, 0.9, '#9aa1a9', ccx - 1.5, 0.55, PB.z1 - 0.5, S); box(3.0, 0.12, 0.8, '#4d6a8a', ccx - 1.5, 0.66, PB.z1 - 0.5, S);
+    cyl(0.25, 0.5, steel, ccx + 2.3, 0.45, PB.z1 - 0.45, S, 14);
+    P(B, win, [ccx, 2.8, PB.z1 - 0.17], [1.2, 0.5, 0.04], null, S); for (const dx of [-0.45, -0.15, 0.15, 0.45]) box(0.04, 0.5, 0.04, '#9aa1a9', ccx + dx, 2.8, PB.z1 - 0.2, S);
+    person('police', 'cellguard', ccx - 2.5, 20.2, Math.PI * 0.5, PG0); }
+  // ---- officers walking the yard (lobby door → along the wall → back) ----
+  const PATH = [[142, 14.0], [142, 11.2], [129, 11.2], [129, 11.9], [141.4, 11.9], [141.4, 14.0]];
+  const SEGS = PATH.map((a, i) => { const b = PATH[(i + 1) % PATH.length]; return {a, b, len: Math.hypot(b[0] - a[0], b[1] - a[1])}; });
+  const LEN = SEGS.reduce((n, g) => n + g.len, 0);
+  for (let i = 0; i < 2; i++) { const p = PEOPLE('police', 'yard' + i); S.add(p.g); polWalkers.push({p, segs: SEGS, len: LEN, off: i * LEN / 2}); }
+  // traffic officer on the corner, one arm up
+  { const tp = person('traffic', 'corner', 118.6, 7.2, -Math.PI * 0.75); tp.arms[1].rotation.x = -2.6; }
 }
 // ---------- مستشفى عمرو (Day 11): on the empty frontage west of the cross street, same place as the episode ----------
 // x -106..-67, z 13..25, three floors (11.4 m): glass ground floor showing the clinic, X-ray, emergency, operating room and
@@ -3374,6 +3601,7 @@ landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒'
 const mktShops = MSHOPS.map((d, i) => ({n: MK_OWN[i] ? `${mkTitle(i, d.word)} (${marketName.n})` : `${d.word} (${marketName.n})`, h: MK_OWN[i]?.h ?? '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
 const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
 landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
+landmarks.push({n: 'مركز شرطة شرحوت', h: '', kind: 'معلم', icon: '🚓', note: 'غرفة عمليات · دوريات · طوارئ ٩٩٩ 👮', b: {x: 141, z: 20, w: 40, d: 22, f: 2.4}, front: -44, up: 18, ty: 4});
 landmarks.push(SHAR.item);
 landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'فصول · عيادة · مكتبة · مختبر علوم · معمل حاسب · مقصف · ملعب · باص مدرسي 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
@@ -3827,6 +4055,9 @@ renderer.setAnimationLoop(() => {
   farmTick?.(t);
   cdWalkers.forEach((w, i) => { const c = cdAt(t + w.off), inBay = c.z > 13.5; const bob = animatePerson(w.p, t * 5.5 + i * 0.4, c.moving); w.p.g.position.set(c.x, (inBay || c.z > 9.05 ? 0.08 : 0.24) + bob, c.z); w.p.g.rotation.y = Math.atan2(c.dx, c.dz); w.p.g.visible = !walk || Math.hypot(c.x - walk.x, c.z - walk.z) > 1.6; });
   fireTrucks.forEach(([r, b], i) => { const on = Math.floor(t * 4 + i) % 2 === 0; r.color.setHex(on ? 0xff2b2b : 0x5a1212); b.color.setHex(on ? 0x16285a : 0x2f6bff); });
+  polWalkers.forEach((w) => { let d = ((t * 1.05 + w.off) % w.len + w.len) % w.len; for (const g of w.segs) { if (d <= g.len) { const u = d / g.len, x = g.a[0] + (g.b[0] - g.a[0]) * u, z = g.a[1] + (g.b[1] - g.a[1]) * u; w.p.g.position.set(x, 0.07 + animatePerson(w.p, t * 5.5 + w.off), z); w.p.g.rotation.y = Math.atan2(g.b[0] - g.a[0], g.b[1] - g.a[1]); break; } d -= g.len; } });
+  if (polFlag) { const pos = polFlag.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i) + 1.2; pos.setZ(i, Math.sin(x * 2.2 - t * 4) * 0.12 * x / 2.4); } pos.needsUpdate = true; }
+  VEH.siren.forEach(([r, b], i) => { const on = Math.floor(t * 6 + i) % 2 === 0; r.color.setHex(on ? 0xff2b2b : 0x4a1010); b.color.setHex(on ? 0x142250 : 0x2f6bff); }); // patrol cars
   { const px = SHAR.item.b.x, pz = SHAR.item.b.z, py = SHAR.s.rotation.y; SHAR.tick(t);
     if (picked === SHAR.item) { ring.position.x = SHAR.item.b.x; ring.position.z = SHAR.item.b.z;
       if (!fly && !walk) { // the camera follows them and turns with them at the corners
