@@ -458,8 +458,19 @@ for (const b of blds) {
 const palms = [];
 for (let i = -GI; i < GI; i++) for (let j = -GI; j < GI; j++) for (let k = 0; k < 3; k++) if (random('pl' + i + j + k) < 0.6 && !(j === 0 && i === 0) && !(j === -1 && i === 1))
   palms.push([(i + 0.5) * CELL + (random('plx' + i + j + k) - 0.5) * 40, (j + 0.5) * CELL + (random('plz' + i + j + k) - 0.5) * 40, random('pls' + i + j + k)]);
-for (let z = -50; z <= -12; z += 9) for (const x of [-7.6, 7.6]) palms.push([x, z, random('cp' + x + z)]);
-for (let z = -160; z <= 160; z += 10) if (Math.abs(z) > 10) for (const x of [-63.6, -48.4, 48.4, 63.6]) palms.push([x, z, random('cq' + x + z)]);
+// a palm that fell inside a house moves out to the nearest side of it (its crown used to stick out of the roof)
+const inBld = (x, z, m = 1.2) => blds.some((b) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
+const offRoad = (x, z) => [x, z].every((u) => Math.abs(u) < 160 && SWL.every((c) => Math.abs(u - c) > 9.5));
+for (const p of palms) {
+  const b = blds.find((b) => Math.abs(p[0] - b.x) < b.w / 2 + 1.2 && Math.abs(p[1] - b.z) < b.d / 2 + 1.2); if (!b) continue;
+  const tries = [[b.x - b.w / 2 - 2, p[1]], [b.x + b.w / 2 + 2, p[1]], [p[0], b.z - b.d / 2 - 2], [p[0], b.z + b.d / 2 + 2]]
+    .sort((u, v) => Math.hypot(u[0] - p[0], u[1] - p[1]) - Math.hypot(v[0] - p[0], v[1] - p[1]));
+  const t = tries.find(([x, z]) => !inBld(x, z) && offRoad(x, z) && !palms.some((q) => q !== p && Math.hypot(q[0] - x, q[1] - z) < 3));
+  if (t) { p[0] = t[0]; p[1] = t[1]; }
+}
+const clearOfCross = (u) => SWL.every((c) => Math.abs(u - c) > 9); // a sidewalk palm never stands in a crossing street
+for (let z = -50; z <= -12; z += 9) if (clearOfCross(z)) for (const x of [-7.6, 7.6]) palms.push([x, z, random('cp' + x + z)]);
+for (let z = -160; z <= 160; z += 10) if (clearOfCross(z)) for (const x of [-63.6, -48.4, 48.4, 63.6]) palms.push([x, z, random('cq' + x + z)]);
 for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) > 9 && Math.abs(x % 56) < 47) palms.push([x, 7.8, random('cr' + x)]);
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
 palms.push([FAHAD[0], FAHAD[1], 1.5]);
@@ -473,6 +484,14 @@ for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] 
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > -107 && palms[i][0] < -62.5 && palms[i][1] > 9.5 && palms[i][1] < 28.5) palms.splice(i, 1);
 // keep مدرسة شرحوت's plot clear (Day 12)
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > -50.5 && palms[i][0] < -16.5 && palms[i][1] > 9.2 && palms[i][1] < 28.5) palms.splice(i, 1);
+// no palm left inside a house (no free spot next to it), in the civil-defence hall, or on a street lamp
+for (let i = palms.length - 1; i >= 0; i--) if (inBld(palms[i][0], palms[i][1])) palms.splice(i, 1);
+for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] < 90 && palms[i][1] > 12 && palms[i][1] < 28) palms.splice(i, 1);
+{ const lamps = [];
+  for (const x of [-150, -134, -96, -80, -40, -24, 24, 40, 80, 96, 134, 150]) for (const z of [6.7, -6.7]) lamps.push([x, z]); // main street
+  for (const L of SWL) for (const ax of ['x', 'z']) { if (ax === 'x' && L === 0) continue; // the other streets (same spots as the night lamps)
+    SW_SEGS.forEach(([a, b], si) => [a + 7, (a + b) / 2, b - 7].forEach((u, k) => { const off = L + ((k + si) % 2 ? 1 : -1) * (L === 0 ? 8.3 : 7.5); lamps.push(ax === 'x' ? [u, off] : [off, u]); })); }
+  for (let i = palms.length - 1; i >= 0; i--) if (lamps.some(([x, z]) => Math.hypot(palms[i][0] - x, palms[i][1] - z) < 2.5)) palms.splice(i, 1); }
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
