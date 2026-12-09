@@ -139,6 +139,9 @@ const nameTag = (name, handle, role, color = '#1f6f43') => {
     c.fillStyle = '#212529'; c.font = `900 50px ${FONT}`; c.fillText(name, 256, 92); c.direction = 'ltr'; c.fillStyle = '#868e96'; c.font = '700 26px Arial, sans-serif'; c.fillText(handle, 256, 134); });
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: t, transparent: true, depthWrite: false})); sp.scale.set(2.3, 0.9, 1); sp.renderOrder = 5; return sp;
 };
+// followers with a role in the city (police officer, principal…): tapping them or their name tag flies up close to them
+const roleItems = [];
+const addRole = (p, tg, n, h, icon, role, side = 1.4) => { p.g.traverse((m) => { m.userData.noBake = true; }); roleItems.push({n, h, kind: 'دور', icon, role, obj: p.g, tag: tg, b: {x: 0, z: 0, w: 1, d: 1, f: 0}, noRing: true, side}); };
 const VEH = (() => {
   const ext = (pts, depth, bevel = 0.04) => { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); const g = new THREE.ExtrudeGeometry(s, {depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4}); g.translate(0, 0, -(depth - bevel * 2) / 2); return g; };
   const paint = (c) => new THREE.MeshPhongMaterial({color: c, shininess: 70, specular: '#555'});
@@ -1747,7 +1750,15 @@ let picked = null;
 const pick = (r) => {
   if (r.walk) { enterWalk(...r.walk); return; }
   if (walk) exitWalk();
-  picked = r; hint.style.opacity = 0;
+  picked = r; hint.style.opacity = 0; controls.minDistance = 12;
+  if (r.kind === 'دور') { // up close, in front of them (a bit to the side so the name tag shows too)
+    const W = r.obj.getWorldPosition(new THREE.Vector3()), F = new THREE.Vector3(0, 0, 1).applyQuaternion(r.obj.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+    r.b.x = W.x; r.b.z = W.z; r.b.f = (W.y + 0.9) / FH; ring.visible = false; controls.minDistance = 2;
+    tagN.textContent = `${r.icon} ${r.n}`; tagH.textContent = `${r.role} · ${r.h}`; tagH.style.direction = 'rtl'; tagH.style.fontFamily = FONT;
+    flyTo(new THREE.Vector3(W.x + F.x * 5.2 + F.z * r.side, W.y + 2.3, W.z + F.z * 5.2 - F.x * r.side), new THREE.Vector3(W.x, W.y + 1.75, W.z));
+    if (!LIVE) history.replaceState(null, '', `?بيت=${encodeURIComponent(r.n + ' ' + r.h)}`);
+    return;
+  }
   const b = r.b, h = b.f * FH;
   const R = Math.max(b.w, b.d) * 0.75;
   ring.position.set(b.x, r.up ? 0.3 : h + 0.4, b.z + (r.ringDz ?? (r.up ? 4 : 0))); ring.scale.setScalar(R); ring.visible = !r.noRing;
@@ -1943,8 +1954,8 @@ const polWalkers = []; let polFlag = null;
   { const gb = new THREE.Group(); gb.position.set(PGATE[0] - 2.2, 0, PS.z0 + 1.6); S.add(gb);
     sbox(1.8, 2.6, 1.8, 0, 1.3, 0, 0.6, 0.9, undefined, gb); box(2.2, 0.2, 2.2, GREEN, 0, 2.7, 0, gb);
     P(B, glass, [0, 1.6, -0.91], [1.3, 0.9, 0.04], null, gb); P(B, glass, [0.91, 1.6, 0], [0.04, 0.9, 1.1], null, gb); }
-  person('police', 'gate', PGATE[0] - 0.6, PS.z0 + 0.9, Math.PI); // دحوم @dhoom10.yy asked «انا الشرطه»: the gate officer
-  { const tg = nameTag('دحوم', '@dhoom10.yy', '👮 شرطي البوابة'); tg.position.set(PGATE[0] - 0.6, 2.75, PS.z0 + 0.9); S.add(tg); }
+  const gate = person('police', 'gate', PGATE[0] + 0.75, PS.z0 + 0.45, Math.PI); // in the gateway by the barrier, so he can be seen; // دحوم @dhoom10.yy asked «انا الشرطه»: the gate officer
+  { const tg = nameTag('دحوم', '@dhoom10.yy', '👮 شرطي البوابة'); tg.position.set(PGATE[0] + 0.75, 2.75, PS.z0 + 0.45); S.add(tg); addRole(gate, tg, 'الشرطي دحوم', '@dhoom10.yy', '👮', 'شرطي البوابة في مركز الشرطة', -1.4); }
   vsign(1.5, 0.4, textBoard(512, 144, '#ffffff', [{text: 'نقطة الحراسة', y: 50, color: GREEN, font: `900 52px ${FONT}`}, {text: 'الشرطي دحوم', y: 110, color: '#212529', font: `900 46px ${FONT}`}], GREEN), PGATE[0] - 2.2, 2.36, PS.z0 + 0.67);
   // parking bays + two parked patrol cars (nose to the gate), palms, flowerbed
   for (let i = 0; i < 4; i++) box(0.1, 0.02, 5, '#ffffff', 146.6 + i * 3.1, 0.07, 13.2, S);
@@ -2035,7 +2046,7 @@ const polWalkers = []; let polFlag = null;
       box(0.06, 0.1, 0.24, '#16181c', 0, 1.62, 0.02, ch); // headset band
     });
     const sup = person('police', 'sup', ox + 4.6, 20.3, -Math.PI * 0.85, PG0); // الملازم فوفه @ii28ii: the duty officer of the ops room
-    { const tg = nameTag('الملازم فوفه', '@ii28ii', '⭐ ضابط المناوبة'); tg.position.set(ox + 4.6, PG0 + 2.55, 20.3); S.add(tg); }
+    { const tg = nameTag('الملازم فوفه', '@ii28ii', '⭐ ضابط المناوبة'); tg.position.set(ox + 4.6, PG0 + 2.55, 20.3); S.add(tg); addRole(sup, tg, 'الملازم فوفه', '@ii28ii', '⭐', 'ضابط المناوبة في غرفة العمليات'); }
     vsign(2.2, 0.5, textBoard(512, 116, '#ffffff', [{text: 'ضابط المناوبة', y: 38, color: GREEN, font: `800 38px ${FONT}`}, {text: 'الملازم فوفه', y: 86, color: '#212529', font: `900 46px ${FONT}`}], GREEN), ox - 3.4, PG0 + 2.9, PB.z0 + 0.12); sup.arms[0].rotation.x = -0.8; box(0.26, 0.02, 0.36, '#16181c', ox + 4.3, PG0 + 1.2, 20.6, S);
   }
   // ---- inside: the lobby (reception counter, officer, waiting seats, wall clock) ----
@@ -2614,7 +2625,7 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
     // the principal جواد @JX7-e8 («أبي مدير مدرسه») at the podium, a lectern with his name, talking to the yard
     sb(0.5, 1.05, 0.7, M.wood, -0.35, 0.93, 0.5, g); vplane(0.68, 0.36, board(360, 190, '#2b8a3e', [{text: 'المدير', y: 60, color: '#ffe066', font: `800 52px ${FONT}`}, {text: 'جواد', y: 138, color: '#fff', font: `900 70px ${FONT}`}]), -0.61, 1.1, 0.5, -Math.PI / 2, g);
     const pr = PEOPLE('shemagh', 'principal'); animatePerson(pr, 0, false); pr.g.position.set(0.25, 0.42, 0.5); pr.g.rotation.y = -Math.PI / 2; pr.arms[1].rotation.x = -0.9; g.add(pr.g);
-    const tg = nameTag('جواد', '@JX7-e8', '🏫 مدير المدرسة', '#2b8a3e'); tg.position.set(0.25, 2.95, 0.5); g.add(tg); }
+    const tg = nameTag('جواد', '@JX7-e8', '🏫 مدير المدرسة', '#2b8a3e'); tg.position.set(0.25, 2.95, 0.5); g.add(tg); addRole(pr, tg, 'المدير جواد', '@JX7-e8', '🏫', 'مدير مدرسة شرحوت'); }
   // pupils at recess: football on the court, a few on the benches
   // two teams of three in football kit; the ball is passed, dribbled and shot at the goals, and resets to the centre after a goal
   { const GX = [-47.3, -32.9], CZ = 13.7, Z0 = 11.4, Z1 = 16.0, X0 = -46.8, X1 = -33.4, clampX = (x) => Math.min(X1, Math.max(X0, x)), clampZ = (z) => Math.min(Z1, Math.max(Z0, z));
@@ -3616,7 +3627,7 @@ const landmarks = [
 ];
 landmarks.push({n: marketName.n, h: marketName.h, kind: 'معلم', icon: '🛒', note: 'اضغط «ادخل السوق» فوق البوابة وتمشّى 🚶', b: {x: MK.ax, z: -28, w: 24, d: 38, f: 3}, front: 62, up: 38, noRing: true, ty: 1});
 const mktShops = MSHOPS.map((d, i) => ({n: MK_OWN[i] ? `${mkTitle(i, d.word)} (${marketName.n})` : `${d.word} (${marketName.n})`, h: MK_OWN[i]?.h ?? '', kind: 'محل', icon: d.icon, walk: [MK.ax + d.side * 2.6, d.z, d.side > 0 ? Math.PI / 2 : -Math.PI / 2], b: {x: mkFront(d.side), z: d.z, w: 8, d: 8, f: 1.3}}));
-const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' ? r.icon : '🏠';
+const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '🛣️' : r.kind === 'محل' || r.kind === 'معلم' || r.kind === 'دور' ? r.icon : '🏠';
 landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
 landmarks.push({n: 'مركز شرطة شرحوت', h: '', kind: 'معلم', icon: '🚓', note: 'ضابط المناوبة: الملازم فوفه @ii28ii · شرطي البوابة: دحوم @dhoom10.yy 👮', b: {x: 141, z: 20, w: 40, d: 22, f: 2.4}, front: -44, up: 18, ty: 4});
 landmarks.push(SHAR.item);
@@ -3624,7 +3635,7 @@ landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
 shopItems.push(...underShops); streets.push(...moreStreets);
-const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops];
+const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops, ...roleItems];
 if (window.__dbg) window.__dbg.everyone = everyone;
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
@@ -3668,7 +3679,12 @@ canvas.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) return;
   ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ptr, camera);
-  for (const h of ray.intersectObjects(city.children, true)) {
+  const hits = ray.intersectObjects(city.children, true);
+  // a follower with a role wins if they are within a few metres behind the first thing hit (railings, glass, posts in front)
+  for (const h of hits) { if (hits[0] && h.distance > hits[0].distance + 4) break;
+    const role = roleItems.find((r) => { for (let o = h.object; o; o = o.parent) if (o === r.obj || o === r.tag) return true; return false; });
+    if (role) { pick(role); return; } }
+  for (const h of hits) {
     const p = h.point;
     const roof = p.y > 2.5 && h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.8; // single-storey roof = the house
     if (Math.hypot(p.x - SHAR.item.b.x, p.z - SHAR.item.b.z) < 1.6 && p.y > 0.2) { pick(SHAR.item); return; }
@@ -4116,7 +4132,8 @@ renderer.setAnimationLoop(() => {
     if (Math.abs(camera.near - dn) > 0.02) { camera.near = dn; camera.updateProjectionMatrix(); } }
   renderer.render(scene, camera);
   placeMktTag(); placeFarmTag();
-  if (picked) {
+  if (picked?.kind === 'دور') tag.style.display = 'none'; // their name tag in the scene already says who they are
+  else if (picked) {
     P.set(picked.b.x, picked.b.f * FH + (picked.front ? 1.1 : 2.5), picked.b.z).project(camera);
     if (P.z < 1) { tag.style.display = 'block'; tag.style.left = `${(P.x * 0.5 + 0.5) * innerWidth}px`; tag.style.top = `${(-P.y * 0.5 + 0.5) * innerHeight - 10}px`; } else tag.style.display = 'none';
   }
