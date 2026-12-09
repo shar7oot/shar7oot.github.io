@@ -2728,6 +2728,15 @@ const cdAt = (tt) => { // -> {x, z, dx, dz, moving}
 };
 const cdWalkers = [0, 1, 2, 3].map((i) => { const p = PEOPLE('cd', 'cd' + i); city.add(p.g); return {p, off: i * CD_T / 4}; });
 const stnOwner = (data.shops['محلات ثانية'] ?? []).find((o) => o.n.includes('الإطفاء') || o.n.includes('عمار'));
+// the station's named staff: the director at the admin entrance, عمار in turnout gear by the ladder engine (tappable)
+for (const [kind, seed, x, z, n, h, icon, title, role, color, sn] of [
+  ['shemagh', 'cdboss', 89.6, 11.7, 'أبو سويلم', '@t1iq0', '⭐', '⭐ مدير الدفاع المدني', 'مدير مركز الدفاع المدني', '#c92a2a', 'المدير أبو سويلم'],
+  ['cd', 'cdammar', 82.3, 11.4, 'عمار النظاري', '@ammar_alnadhari', '🧑‍🚒', '🧑‍🚒 موظف الإطفاء', 'موظف الإطفاء في مركز الدفاع المدني', '#c92a2a', 'الإطفائي عمار النظاري']]) {
+  const p = PEOPLE(kind, seed); animatePerson(p, 0, false); p.g.position.set(x, 0.07, z); p.g.rotation.y = Math.PI; city.add(p.g);
+  if (kind === 'shemagh') p.arms[1].rotation.x = -0.5;
+  const tg = nameTag(n, h, title, color); tg.position.set(x, 2.75, z); city.add(tg);
+  addRole(p, tg, sn, h, icon, role);
+}
 
 // ألعاب (محلات ثانية: the entry that starts with «ألعاب»): a games shop on the ground floor of a house on the main street
 // (building at x -94, its north face at z -9 looks at the street): glass front, neon sign, consoles and controllers inside
