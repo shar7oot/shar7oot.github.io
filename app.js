@@ -464,6 +464,7 @@ for (let x = -160; x <= 160; x += 10) if (Math.abs(x) > 70 && Math.abs(x % 56) >
 palms.push([DHAHAB[0], DHAHAB[1], 1.6]);
 palms.push([FAHAD[0], FAHAD[1], 1.5]);
 for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 120.5 && palms[i][0] < 161.5 && palms[i][1] > 9 && palms[i][1] < 31.5) palms.splice(i, 1); // police station plot (Day 13)
+for (let i = palms.length - 1; i >= 0; i--) if (Math.abs(palms[i][0] + 88) < 4 && palms[i][1] > 6 && palms[i][1] < 9.5) palms.splice(i, 1); // the hospital bus stop (Day 14)
 // palms that stood inside a shop building (hidden before, visible now that the shops are open)
 for (let i = palms.length - 1; i >= 0; i--) if (blds.some((b) => (b.open || b.openBack) && Math.abs(palms[i][0] - b.x) < b.w / 2 + 0.6 && Math.abs(palms[i][1] - b.z) < b.d / 2 + 0.6)) palms.splice(i, 1);
 // keep the civil-defence apron clear (the engines drive straight out to the main street)
@@ -662,6 +663,7 @@ const natureFx = {mist: [], ripples: []};
     if (m < EDGE || m > OUT) continue;
     if (Math.abs(x) < 40 && z < -176 && z > -200) continue; // clearing around the welcome sign posts
     if (x < -164 && x > -246 && z > -8 && z < 62) continue; // clearing for مزرعة أمين للدواجن (FARM, west of the main street's end)
+    if (x > 163 && x < 234 && Math.abs(z) < 38) continue;   // محطة باصات شرحوت (Day 14, past the east end of the main street)
     if (Math.abs(x) < 34 && z < -330) continue;             // the lake / waterfall
     const s = 0.8 + random('fs' + n) * 0.9;
     (random('ft' + n) < 0.6 ? pines : rounds).push([x, z, s, random('fc' + n)]);
@@ -1614,9 +1616,128 @@ const placeWalker = (w, t, i) => {
   w.p.g.visible = !walk || Math.hypot(x - walk.x, z - walk.z) > 1.6;
 };
 
+// ---------- باصات شرحوت (Day 14): a 12 m low-floor city bus like the episode's (white body, orange sweep, blue stripe,
+// «باصات شرحوت»), front = +x, doors on the right (+z). Tinted windows with the driver, seats, grab poles and riders
+// inside, folding glass doors that open at the stops, amber LED destination boards front / side / back, roof A/C pod,
+// GPS dome with a blinking light, rear engine grille, card readers at the doors, wheelchair sign, mirrors on arms. ----------
+const BUS_DEST = '١  السوق ⇄ المستشفى';
+const BUSV = (() => {
+  const {P, paint, head, tail, amber, black, dark, chrome} = VEH;
+  const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 16), SPH = new THREE.SphereGeometry(1, 12, 9);
+  const L = 12, W = 2.55, F0 = 0.36; // length, width, floor height
+  const white = paint('#f8f9fa'), roofM = tm('#e9ecef'), grey = tm('#ced4da'), seatM = tm('#2f5fa8'), pole = tm('#f5c343'), floorM = tm('#5c636e');
+  const tint = new THREE.MeshPhongMaterial({color: '#20303f', shininess: 120, specular: '#aaa', transparent: true, opacity: 0.62, depthWrite: false});
+  const led = new THREE.MeshBasicMaterial({color: '#40c057'}), ledOff = '#1f5f2c';
+  // livery on the lower body: orange sweep rising to the front, blue stripe, the name, the route number by the front
+  // (the left side is drawn mirrored, so the front is on the canvas's left there)
+  const side = (front) => canvasTex(1536, 160, (c) => {
+    const X = (x) => (front > 0 ? x : 1536 - x); c.clearRect(0, 0, 1536, 160);
+    c.fillStyle = '#f39a2b'; c.beginPath(); c.moveTo(X(0), 100); c.lineTo(X(1536), 56); c.lineTo(X(1536), 120); c.lineTo(X(0), 146); c.fill();
+    c.fillStyle = '#2f6fd6'; c.fillRect(0, 146, 1536, 14);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#2a2d34'; c.font = `900 58px ${FONT}`; c.fillText('باصات شرحوت', X(860), 42);
+    c.direction = 'ltr'; c.font = '700 28px Arial, sans-serif'; c.fillStyle = '#5c636e'; c.fillText('SHARHOUT BUS', X(470), 44);
+    c.fillStyle = '#2f6fd6'; c.beginPath(); c.arc(X(1420), 42, 32, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = `900 44px ${FONT}`; c.fillText('١', X(1420), 46); });
+  const sideMs = {1: new THREE.MeshBasicMaterial({map: side(1), transparent: true, depthWrite: false}), [-1]: new THREE.MeshBasicMaterial({map: side(-1), transparent: true, depthWrite: false})};
+  const destM = new THREE.MeshBasicMaterial({map: canvasTex(512, 96, (c) => { c.fillStyle = '#0d0f12'; c.fillRect(0, 0, 512, 96); c.fillStyle = '#ffb000'; c.font = `900 56px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText(BUS_DEST, 256, 52); })});
+  const numM = new THREE.MeshBasicMaterial({map: canvasTex(128, 96, (c) => { c.fillStyle = '#0d0f12'; c.fillRect(0, 0, 128, 96); c.fillStyle = '#ffb000'; c.font = `900 70px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('١', 64, 54); })});
+  const grilleM = new THREE.MeshBasicMaterial({map: canvasTex(128, 96, (c) => { c.fillStyle = '#2a2d34'; c.fillRect(0, 0, 128, 96); c.fillStyle = '#5c636e'; for (let y = 6; y < 96; y += 11) c.fillRect(6, y, 116, 5); })});
+  const wcM = new THREE.MeshBasicMaterial({map: canvasTex(64, 64, (c) => { c.fillStyle = '#1c7ed6'; c.fillRect(0, 0, 64, 64); c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.arc(30, 40, 13, 0.3, 5.2); c.stroke(); c.beginPath(); c.arc(32, 13, 5, 0, 7); c.fill(); c.fillRect(29, 18, 6, 18); c.fillRect(29, 31, 16, 5); c.fillRect(41, 31, 5, 18); })});
+  const SKIN = ['#e0ac69', '#c68642', '#8d5524', '#f1c27d', '#a0663a'].map(tm);
+  const plane = (w, h, mat, p, ry, g) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(...p); m.rotation.y = ry; g.add(m); return m; };
+  // a bus is one rigid body: its fixed parts are merged into one mesh per material (hundreds of draw calls → a few dozen)
+  const mergeRigid = (g) => {
+    const by = new Map(), nm = new THREE.Matrix3(), V3 = new THREE.Vector3();
+    for (const m of [...g.children]) if (m.isMesh && !m.isInstancedMesh && !Array.isArray(m.material) && m.geometry.attributes.uv && m.geometry.attributes.normal) { m.updateMatrix(); if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m); }
+    for (const [mat, list] of by) {
+      if (list.length < 2) continue;
+      let nv = 0, ni = 0; for (const m of list) { const q = m.geometry; nv += q.attributes.position.count; ni += q.index ? q.index.count : q.attributes.position.count; }
+      const P3 = new Float32Array(nv * 3), N3 = new Float32Array(nv * 3), U2 = new Float32Array(nv * 2), I = new Uint32Array(ni); let v = 0, i = 0;
+      for (const m of list) { const q = m.geometry, p = q.attributes.position, n = q.attributes.normal, u = q.attributes.uv; nm.getNormalMatrix(m.matrix);
+        for (let k = 0; k < p.count; k++) { V3.fromBufferAttribute(p, k).applyMatrix4(m.matrix); P3.set([V3.x, V3.y, V3.z], (v + k) * 3); V3.fromBufferAttribute(n, k).applyMatrix3(nm).normalize(); N3.set([V3.x, V3.y, V3.z], (v + k) * 3); U2[(v + k) * 2] = u.getX(k); U2[(v + k) * 2 + 1] = u.getY(k); }
+        if (q.index) for (let k = 0; k < q.index.count; k++) I[i++] = q.index.getX(k) + v; else for (let k = 0; k < p.count; k++) I[i++] = v + k;
+        v += p.count; g.remove(m); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P3, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N3, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(U2, 2)); geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingSphere();
+      const mm = new THREE.Mesh(geo, mat); mm.castShadow = !mat.transparent; mm.receiveShadow = true; g.add(mm);
+    }
+  };
+  const make = (seed) => {
+    const g = new THREE.Group(), doors = [];
+    // body: skirt + lower body, window band, roof band; rounded-ish corners from slimmer end caps
+    P(B, white, [0, F0 + 0.62, 0], [L - 0.1, 1.24, W], null, g);
+    P(B, white, [0, 2.97, 0], [L - 0.1, 0.42, W], null, g);
+    P(B, roofM, [0, 3.2, 0], [L - 0.3, 0.06, W - 0.12], null, g);
+    P(B, dark, [0, 0.42, 0], [L - 1.0, 0.2, W - 0.3], null, g); // underbody
+    for (const sd of [-1, 1]) {
+      P(B, tint, [-0.4, 2.27, sd * (W / 2 - 0.02)], [L - 1.7, 0.98, 0.04], null, g); // side windows
+      for (let i = 0; i < 8; i++) P(B, white, [-5.6 + i * 1.32, 2.27, sd * (W / 2 - 0.01)], [0.12, 1.0, 0.05], null, g); // pillars
+      P(B, black, [0, 1.73, sd * (W / 2 + 0.003)], [L - 0.2, 0.05, 0.01], null, g); // rubber strip under the glass
+      plane(L - 0.6, 1.2, sideMs[sd], [0, F0 + 0.62, sd * (W / 2 + 0.012)], sd > 0 ? 0 : Math.PI, g);
+    }
+    // the side destination board above the front door
+    plane(1.4, 0.26, destM, [L / 2 - 2.6, 2.95, W / 2 + 0.012], 0, g);
+    // front: big windscreen, destination board, headlights, indicators, bumper, plate, wipers, mirrors on arms
+    P(B, white, [L / 2 - 0.05, F0 + 0.6, 0], [0.12, 1.2, W], null, g);
+    P(B, tint, [L / 2 + 0.01, 2.08, 0], [0.04, 1.62, W - 0.18], [0, 0, -0.06], g);
+    P(B, black, [L / 2 + 0.02, 2.95, 0], [0.06, 0.4, W - 0.2], null, g); plane(2.1, 0.32, destM, [L / 2 + 0.06, 2.95, 0], Math.PI / 2, g);
+    for (const sd of [-1, 1]) { P(B, head, [L / 2 + 0.03, 0.82, sd * 0.95], [0.04, 0.16, 0.36], null, g); P(B, amber, [L / 2 + 0.03, 0.82, sd * 1.18], [0.04, 0.12, 0.1], null, g);
+      const arm = new THREE.Group(); arm.position.set(L / 2 + 0.05, 2.75, sd * (W / 2 - 0.1)); g.add(arm); P(B, black, [0.25, 0, sd * 0.1], [0.5, 0.05, 0.05], null, arm); P(B, black, [0.5, -0.32, sd * 0.16], [0.06, 0.55, 0.26], null, arm); // «rabbit-ear» mirror
+      P(B, black, [L / 2 + 0.04, 1.55 + sd * 0.0, sd * 0.45], [0.02, 0.03, 0.8], [sd * 0.5, 0, 0], g); } // wipers
+    P(B, dark, [L / 2 + 0.06, 0.52, 0], [0.16, 0.3, W + 0.02], null, g); P(B, tm('#f8f9fa'), [L / 2 + 0.15, 0.55, 0], [0.02, 0.11, 0.5], null, g);
+    // back: engine grille, tail light clusters, route number, bumper, plate, roof ladder
+    plane(2.0, 0.9, grilleM, [-L / 2 - 0.01, 1.05, 0], -Math.PI / 2, g);
+    for (const sd of [-1, 1]) { P(B, tail, [-L / 2 - 0.01, 1.05, sd * 1.1], [0.04, 0.6, 0.2], null, g); P(B, amber, [-L / 2 - 0.01, 0.65, sd * 1.1], [0.04, 0.14, 0.2], null, g); }
+    P(B, tint, [-L / 2 - 0.0, 2.3, 0], [0.04, 0.9, W - 0.5], null, g); plane(0.5, 0.36, numM, [-L / 2 - 0.03, 2.95, 0], -Math.PI / 2, g);
+    P(B, dark, [-L / 2 - 0.06, 0.52, 0], [0.16, 0.3, W + 0.02], null, g); P(B, tm('#f8f9fa'), [-L / 2 - 0.15, 0.85, 0], [0.02, 0.11, 0.5], null, g);
+    // roof: A/C pod, GPS dome with a blinking light, radio aerial
+    P(B, tm('#dee2e6'), [-1.4, 3.42, 0], [3.4, 0.36, 1.9], null, g); P(B, grey, [-1.4, 3.61, 0], [3.0, 0.04, 1.6], null, g);
+    for (const dx of [-0.8, 0.8]) P(CYL, dark, [-1.4 + dx, 3.62, 0], [0.42, 0.02, 0.42], null, g);
+    P(SPH, tm('#2f6fd6'), [L / 2 - 1.6, 3.23, 0], [0.18, 0.08, 0.18], null, g); P(SPH, led, [L / 2 - 1.6, 3.33, 0.0], [0.04, 0.04, 0.04], null, g);
+    P(CYL, dark, [L / 2 - 2.3, 3.45, -0.6], [0.01, 0.5, 0.01], null, g);
+    // doors on the right: the front one ahead of the front wheels, the middle one; two folding glass leaves each
+    for (const dx of [L / 2 - 1.25, -0.45]) {
+      P(B, black, [dx, 1.62, W / 2 + 0.004], [1.25, 2.55, 0.02], null, g);
+      const lv = [-1, 1].map((i) => { const h = new THREE.Group(); h.position.set(dx + i * 0.58, 0, W / 2 + 0.02); g.add(h); P(B, tint, [-i * 0.28, 1.62, 0], [0.54, 2.45, 0.03], null, h); P(B, black, [-i * 0.28, 1.62, 0.02], [0.04, 2.4, 0.02], null, h); return {h, i}; });
+      doors.push(...lv);
+      P(B, pole, [dx + 0.7, 1.4, W / 2 - 0.25], [0.05, 2.0, 0.05], null, g); // grab pole at the door
+      P(B, tm('#f8f9fa'), [dx - 0.7, 1.25, W / 2 - 0.3], [0.16, 0.22, 0.1], null, g); P(B, led, [dx - 0.7, 1.3, W / 2 - 0.24], [0.08, 0.04, 0.01], null, g); // card reader
+    }
+    plane(0.28, 0.28, wcM, [-1.25, 1.35, W / 2 + 0.013], 0, g);
+    // wheels under black arches (front axle behind the front door, rear axle under the engine)
+    for (const x of [L / 2 - 2.75, -L / 2 + 2.6]) for (const sd of [-1, 1]) {
+      P(new THREE.TorusGeometry(0.62, 0.06, 6, 18, Math.PI), black, [x, 0.55, sd * (W / 2 + 0.005)], [1, 1, 1], null, g);
+      VEH.wheel(g, x, sd * (W / 2 - 0.16), 0.5, 0.32, tm('#adb5bd'));
+    }
+    // inside: floor, rows of blue seats, yellow poles, the driver's cab, the driver and the riders
+    P(B, floorM, [0, F0 + 0.02, 0], [L - 0.4, 0.04, W - 0.2], null, g);
+    const rows = [-5.2, -4.3, -3.4, -2.5, 1.2, 2.1, 3.0];
+    const seatI = instanced(B, seatM, rows.length * 4 + 4); let si = 0;
+    for (const x of rows) for (const z of [-0.95, -0.5, 0.5, 0.95]) { if (x > 0 && z > 0) continue; setI(seatI, si++, [x, F0 + 0.45, z], 0, [0.45, 0.1, 0.42]); setI(seatI, si++, [x - 0.2, F0 + 0.75, z], 0, [0.08, 0.6, 0.42]); }
+    seatI.count = si; g.add(seatI);
+    for (const x of [-4.8, -3, -1.6, 0.7, 2.5]) P(CYL, pole, [x, 1.95, 0], [0.03, 3.1 - F0 - 0.6, 0.03], null, g);
+    P(B, pole, [0, 2.9, 0.6], [L - 1.6, 0.03, 0.03], null, g);
+    P(B, dark, [L / 2 - 0.55, F0 + 0.55, -0.7], [0.5, 1.0, 0.9], null, g); // dashboard
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 16), black); wheel.position.set(L / 2 - 0.85, 1.45, -0.7); wheel.rotation.set(0, Math.PI / 2, 0.5); g.add(wheel);
+    const drv = PEOPLE('shemagh', 'busdrv' + seed); animatePerson(drv, 0, false); sitDown(drv, 0.54); drv.g.position.set(L / 2 - 1.35, F0 + 0.55 - drv.g.scale.y * (drv.legs[0]?.position.y ?? 0.84), -0.7); drv.g.rotation.y = Math.PI / 2; drv.arms.forEach((a) => { a.rotation.x = -1.1; }); g.add(drv.g);
+    // riders: simple seated figures (head, headwear, shoulders) so a full bus stays cheap
+    const n = 6 + Math.floor(random('br' + seed) * 7), torso = new THREE.BoxGeometry(0.4, 0.5, 0.34);
+    for (let k = 0; k < n; k++) {
+      const x = rows[Math.floor(random('bx' + seed + k) * rows.length)], z = [-0.95, -0.5, 0.95][Math.floor(random('bz' + seed + k) * 3)];
+      const kind = Math.floor(random('bk' + seed + k) * 4); // 0 ghutra, 1 shemagh, 2 abaya + shayla, 3 bare head
+      const body = kind === 2 ? tm('#1b1b1f') : tm(random('bt' + seed + k) < 0.8 ? '#f4f3ee' : '#d9d2c3');
+      const t = new THREE.Mesh(torso, body); t.position.set(x + 0.05, F0 + 0.8, z); g.add(t);
+      const hd = new THREE.Mesh(SPH, SKIN[k % 5]); hd.scale.setScalar(0.13); hd.position.set(x + 0.08, F0 + 1.2, z); g.add(hd);
+      if (kind !== 3) { const cap = new THREE.Mesh(SPH, kind === 1 ? tm('#c92a2a') : kind === 2 ? tm('#1b1b1f') : tm('#f8f9fa')); cap.scale.set(0.16, kind === 2 ? 0.17 : 0.11, 0.16); cap.position.set(x + 0.04, F0 + (kind === 2 ? 1.2 : 1.28), z); g.add(cap); }
+    }
+    mergeRigid(g);
+    g.traverse((m) => { m.userData.noBake = true; });
+    return {g, doors, open: (k) => { for (const {h, i} of doors) h.rotation.y = i * k * 1.35; }, L, W};
+  };
+  return {make, led, ledOff, L, W, destM, numM};
+})();
 // ---------- traffic on every street: lanes, turns, signals, car-following ----------
 // Streets: rows z = GRID[j] and columns x = GRID[i]; the outer ring (±165) is a narrow road (lanes at ±1.5), the inner
-// streets have one lane each way at ±3 (right-hand traffic). Cars follow the one in front (IDM: they keep a gap, brake
+// streets have one lane each way at ±2.2 (right-hand traffic) and a kerb lane at ±4.5 that only the buses use (Day 14:
+// painted red as a bus lane on the main street). Cars follow the one in front (IDM: they keep a gap, brake
 // when it stops and queue behind it), stop at red lights at every inner crossing except the roundabout, slow for turns,
 // and at each crossing pick a new street (straight / right / left, no U-turns). The centre crossing is the roundabout.
 const TR = (() => {
@@ -1628,17 +1749,17 @@ const TR = (() => {
   const edges = [], E = {};
   const addEdge = (a, b) => {
     const len0 = Math.hypot(b.x - a.x, b.z - a.z), d = [(b.x - a.x) / len0, (b.z - a.z) / len0], right = [-d[1], d[0]];
-    const per = (isPer(a.i) && a.i === b.i) || (isPer(a.j) && a.j === b.j), off = per ? 1.5 : 3;
+    const per = (isPer(a.i) && a.i === b.i) || (isPer(a.j) && a.j === b.j), off = per ? 1.5 : 2.2;
     const ma = margin(a, d), mb = margin(b, d);
-    const p0 = [a.x + d[0] * ma + right[0] * off, a.z + d[1] * ma + right[1] * off], p1 = [b.x - d[0] * mb + right[0] * off, b.z - d[1] * mb + right[1] * off];
-    const e = {a, b, d, right, off, id: edges.length, seg: null}; e.seg = poly([p0, p1], 'lane', e); edges.push(e); (E[`${a.i},${a.j}`] ??= []).push(e);
+    const at = (o) => [[a.x + d[0] * ma + right[0] * o, a.z + d[1] * ma + right[1] * o], [b.x - d[0] * mb + right[0] * o, b.z - d[1] * mb + right[1] * o]];
+    const e = {a, b, d, right, off, ma, id: edges.length, seg: null, bseg: null, at}; e.seg = poly(at(off), 'lane', e); edges.push(e); (E[`${a.i},${a.j}`] ??= []).push(e);
   };
   const poly = (pts, kind, e) => { const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); return {pts, cum, len: cum[cum.length - 1], kind, e, cars: []}; };
   for (let i = 0; i < NI; i++) for (let j = 0; j < NI; j++) { if (i + 1 < NI) { addEdge(node(i, j), node(i + 1, j)); addEdge(node(i + 1, j), node(i, j)); } if (j + 1 < NI) { addEdge(node(i, j), node(i, j + 1)); addEdge(node(i, j + 1), node(i, j)); } }
   const turns = {};
-  const turnSeg = (e1, e2) => {
-    const key = e1.id + '>' + e2.id; if (turns[key]) return turns[key];
-    const P0 = e1.seg.pts[1], P2 = e2.seg.pts[0], pts = [];
+  const turnSeg = (e1, e2, s1 = e1.seg, s2 = e2.seg) => {
+    const key = e1.id + '>' + e2.id + (s1 === e1.seg ? '' : 'b') + (s2 === e2.seg ? '' : 'b'); if (turns[key]) return turns[key];
+    const P0 = s1.pts[1], P2 = s2.pts[0], pts = [];
     if (round(e1.b)) { // around the island, anticlockwise from above (angle decreasing)
       let a0 = Math.atan2(P0[1], P0[0]), a1 = Math.atan2(P2[1], P2[0]); while (a1 >= a0) a1 -= Math.PI * 2;
       const r0 = Math.hypot(P0[0], P0[1]), r1 = Math.hypot(P2[0], P2[1]), RCc = RB + 2.3, N = 18;
@@ -1650,7 +1771,7 @@ const TR = (() => {
       else { const t = ((P2[0] - P0[0]) * d2[1] - (P2[1] - P0[1]) * d2[0]) / cross; C = [P0[0] + d1[0] * t, P0[1] + d1[1] * t]; }
       const N = 10; for (let k = 0; k <= N; k++) { const u = k / N, w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u; pts.push([w0 * P0[0] + w1 * C[0] + w2 * P2[0], w0 * P0[1] + w1 * C[1] + w2 * P2[1]]); }
     }
-    const sg = poly(pts, 'turn', null); sg.to = e2; sg.from = e1; turns[key] = sg; return sg;
+    const sg = poly(pts, 'turn', null); sg.to = e2; sg.toSeg = s2; sg.from = e1; turns[key] = sg; return sg;
   };
   const pick = (e, seed) => {
     const opts = (E[`${e.b.i},${e.b.j}`] ?? []).filter((o) => !(o.b.i === e.a.i && o.b.j === e.a.j));
@@ -1675,23 +1796,48 @@ const TR = (() => {
   const pool = edges.filter((e) => e.seg.len > 20);
   for (let k = 0; k < NC; k++) {
     const e = pool[(k * 37 + 11) % pool.length], c = k === 3 || k === 17 ? VEH.make.police() : carMesh(null, 'tr' + k); city.add(c); // two patrol cars on the streets
-    const car = {c, seg: e.seg, s: e.seg.len * (0.2 + random('cs' + k) * 0.5), v: 6, v0: 10 + random('cv' + k) * 3, k, n: 0, next: null};
+    const car = {c, seg: e.seg, s: e.seg.len * (0.2 + random('cs' + k) * 0.5), v: 6, v0: 10 + random('cv' + k) * 3, k, n: 0, next: null, half: 2.4};
     car.next = pick(e, 'cp' + k + 'x'); cars.push(car);
   }
-  const nextSeg = (car) => car.seg.kind === 'lane' ? turnSeg(car.seg.e, car.next) : car.seg.to.seg;
-  const A = 1.8, Bc = 2.6, S0 = 2.2, T = 1.1, LEN = 4.8;
-  const leaderGap = (car) => { // distance to the rear of whatever is ahead (car or red light), and its speed
+  // باصات شرحوت (Day 14), route ١, the episode's loop: east along the main street (through the roundabout), north up
+  // x = 112, west along z = -112, south down x = -112 and back onto the main street. They keep to the kerb lane, stop at
+  // each stop with the doors open, and cars queue behind them where there is no bus lane.
+  const RN = [[1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [5, 2], [5, 1], [4, 1], [3, 1], [2, 1], [1, 1], [1, 2]];
+  const route = RN.map(([i, j], k) => { const [i2, j2] = RN[(k + 1) % RN.length]; return E[`${i},${j}`].find((o) => o.b.i === i2 && o.b.j === j2); });
+  // the kerb lane on every route street, except past the school, where its yellow bus waits at the gate
+  route.forEach((e) => { if (!(e.a.i === 2 && e.a.j === 3)) e.bseg = poly(e.at(4.5), 'lane', e); });
+  const laneOf = (car, e) => (car.bus && e.bseg ? e.bseg : e.seg);
+  // stops: [route edge, where the shelter stands (along the street), name]; the bus stops with its front door at the shelter's far end
+  const STOPS = [[0, -88, 'موقف المستشفى'], [2, 32, 'موقف دوّار العلم'], [4, -36, 'موقف سوق الفهم'], [7, 40, 'موقف الحي الشمالي'], [11, -28, 'موقف الحي الغربي']].map(([ri, u, name], id) => {
+    const e = route[ri], sg = laneOf({bus: true}, e), along = e.d[0] !== 0 ? 0 : 1, u0 = sg.pts[0][along], dir = e.d[along];
+    const sStop = (u - u0) * dir - 2.5; // bus centre 2.5 m before the shelter's centre: front door at its far end
+    const kerb = [e.a.x + e.right[0] * 6, e.a.z + e.right[1] * 6]; // the kerb line on this side
+    return {id, ri, e, s: sStop, name, x: along === 0 ? u : kerb[0], z: along === 0 ? kerb[1] : u, ry: Math.atan2(e.right[0], e.right[1]), u: ri * 56 + e.ma + sStop};
+  });
+  const NB = PHONE ? 2 : 3, buses = [];
+  for (let k = 0; k < NB; k++) {
+    const m = BUSV.make(k); city.add(m.g); const ri = [0, 4, 8][k], e = route[ri];
+    const bus = {c: m.g, m, bus: true, half: 6.1, ri, seg: laneOf({bus: true}, e), s: 3 + k * 2, v: 0, v0: 8.5, k: 'bus' + k, n: 0, next: route[(ri + 1) % route.length], served: -1, dwell: 0, door: 0};
+    cars.push(bus); buses.push(bus);
+  }
+  const nextSeg = (car) => car.seg.kind === 'lane' ? turnSeg(car.seg.e, car.next, car.seg, laneOf(car, car.next)) : car.seg.toSeg;
+  const A = 1.8, Bc = 2.6, S0 = 2.2, T = 1.1;
+  const leaderGap = (car) => { // distance to the rear of whatever is ahead (car, bus, red light or bus stop), and its speed
     let best = 60, bv = car.v0;
-    const scan = (sg, base) => { for (const o of sg.cars) { if (o === car) continue; const g = base + o.s - (sg === car.seg ? car.s : 0) - LEN; if ((sg !== car.seg || o.s > car.s) && g < best) { best = g; bv = o.v; } } };
+    const scan = (sg, base) => { for (const o of sg.cars) { if (o === car) continue; const g = base + o.s - (sg === car.seg ? car.s : 0) - o.half - car.half; if ((sg !== car.seg || o.s > car.s) && g < best) { best = g; bv = o.v; } } };
     scan(car.seg, 0);
     if (best >= 60) {
       const rem = car.seg.len - car.s, n1 = nextSeg(car); scan(n1, rem);
-      if (best >= 60 && n1.kind === 'turn') scan(n1.to.seg, rem + n1.len);
-      if (car.seg.kind === 'turn') for (const o of car.seg.to.seg.cars) { const g = rem + o.s - LEN; if (g < best) { best = g; bv = o.v; } }
+      if (best >= 60 && n1.kind === 'turn') scan(n1.toSeg, rem + n1.len);
+      if (car.seg.kind === 'turn') for (const o of car.seg.toSeg.cars) { const g = rem + o.s - o.half - car.half; if (g < best) { best = g; bv = o.v; } }
     }
     if (car.seg.kind === 'turn') { // others merging into the same lane, further through their turn
       const myRem = car.seg.len - car.s;
-      for (const o of cars) if (o !== car && o.seg.kind === 'turn' && o.seg.to === car.seg.to && o.seg !== car.seg) { const oRem = o.seg.len - o.s; if (oRem < myRem) { const g = myRem - oRem - LEN; if (g < best) { best = g; bv = o.v; } } }
+      for (const o of cars) if (o !== car && o.seg.kind === 'turn' && o.seg.toSeg === car.seg.toSeg && o.seg !== car.seg) { const oRem = o.seg.len - o.s; if (oRem < myRem) { const g = myRem - oRem - o.half - car.half; if (g < best) { best = g; bv = o.v; } } }
+    }
+    if (car.bus && car.seg.kind === 'lane') { // pull up at the stop (the stop acts like a red light until the doors have closed)
+      if (car.dwell > 0) { best = 0; bv = 0; }
+      else for (const st of STOPS) if (st.ri === car.ri && st.id !== car.served && st.s - car.s > -1) { const g = st.s - car.s + S0; if (g < best) { best = g; bv = 0; } }
     }
     if (car.seg.kind === 'lane' && signal(car.seg.e.b)) {
       const axis = car.seg.e.d[0] !== 0 ? 0 : 1, ph = phaseOf(car.seg.e.b)[axis], rem = car.seg.len - car.s;
@@ -1701,11 +1847,15 @@ const TR = (() => {
   };
   const tick = (t, dt) => {
     tNow = t;
-    for (const e of edges) e.seg.cars.length = 0; for (const k in turns) turns[k].cars.length = 0;
+    for (const e of edges) { e.seg.cars.length = 0; if (e.bseg) e.bseg.cars.length = 0; } for (const k in turns) turns[k].cars.length = 0;
     for (const c of cars) c.seg.cars.push(c);
     for (const c of cars) {
+      if (c.bus) { // at a stop: open the doors, wait, close them, go
+        if (c.dwell > 0) { c.dwell -= dt; c.door = c.dwell > 1.2 ? Math.min(1, c.door + dt * 1.5) : Math.max(0, c.door - dt * 1.2); c.m.open(c.door); if (c.dwell <= 0) c.door = 0, c.m.open(0); }
+        else if (c.seg.kind === 'lane' && c.v < 0.25) { const st = STOPS.find((o) => o.ri === c.ri && o.id !== c.served && Math.abs(o.s - c.s) < 2.5); if (st) { c.served = st.id; c.dwell = 9 + random('dw' + c.k + c.n) * 4; } }
+      }
       const [gap, lv] = leaderGap(c);
-      let v0 = c.seg.kind === 'turn' ? (round(c.seg.from.b) ? 6 : 5.5) : c.v0;
+      let v0 = c.seg.kind === 'turn' ? (round(c.seg.from.b) ? (c.bus ? 4.5 : 6) : (c.bus ? 4 : 5.5)) : c.v0;
       if (c.seg.kind === 'lane') v0 = Math.min(v0, Math.sqrt(5.5 * 5.5 + 2 * 2.2 * Math.max(0, c.seg.len - c.s))); // slow down before the crossing
       const ss = S0 + Math.max(0, c.v * T + c.v * (c.v - lv) / (2 * Math.sqrt(A * Bc)));
       let acc = A * (1 - Math.pow(c.v / v0, 4) - Math.pow(ss / Math.max(0.1, gap), 2));
@@ -1714,7 +1864,8 @@ const TR = (() => {
       c.s += c.v * dt;
       while (c.s >= c.seg.len) {
         c.s -= c.seg.len;
-        if (c.seg.kind === 'lane') c.seg = turnSeg(c.seg.e, c.next);
+        if (c.seg.kind === 'lane') c.seg = nextSeg(c);
+        else if (c.bus) { c.seg = c.seg.toSeg; c.n++; c.ri = (c.ri + 1) % route.length; c.next = route[(c.ri + 1) % route.length]; }
         else { const e = c.seg.to; c.seg = e.seg; c.n++; c.next = pick(e, 'cp' + c.k + 'n' + c.n); }
       }
       const [x, z, dx, dz] = at(c.seg, c.s);
@@ -1724,7 +1875,11 @@ const TR = (() => {
     heads.forEach((h, k) => { const ph = phaseOf(h.e.b)[h.e.d[0] !== 0 ? 0 : 1]; lamp.setColorAt(k * 3, ph === 'r' ? cols.r : cols.off); lamp.setColorAt(k * 3 + 1, ph === 'y' ? cols.y : cols.off); lamp.setColorAt(k * 3 + 2, ph === 'g' ? cols.g : cols.off); });
     lamp.instanceColor.needsUpdate = true;
   };
-  return {tick, cars};
+  // where a bus is along the loop (metres from the start of the route), for the arrival screens
+  const LOOP = route.length * 56;
+  const busU = (b) => b.seg.kind === 'lane' ? b.ri * 56 + b.seg.e.ma + b.s : (b.ri + 1) * 56 - 7 + b.s * 0.5;
+  const eta = (st) => buses.map((b) => { let d = ((st.u - busU(b)) % LOOP + LOOP) % LOOP; if (b.served === st.id && d > LOOP - 20) d = 0; const nStops = STOPS.filter((o) => { const q = ((o.u - busU(b)) % LOOP + LOOP) % LOOP; return q > 1 && q < d; }).length; return d / 6.2 + nStops * 11 + (b.served === st.id && b.dwell > 0 ? -999 : 0); }).sort((a, b) => a - b);
+  return {tick, cars, buses, route, STOPS, eta};
 })();
 
 // ---------- camera + controls ----------
@@ -1768,7 +1923,10 @@ const pick = (r) => {
   else if (r.kind === 'معلم') { tagN.textContent = `${r.icon} ${r.n}`; sub(r.note, true); }
   else if (r.kind === 'محل') { tagN.textContent = `${r.icon} ${r.n}`; r.owner ? sub(r.owner.h || r.owner.n, !r.owner.h) : sub('اللوحة فاضية، علّق باسمك عشان نكتبه عليها!', true); }
   else { tagN.textContent = r.kind === 'نخلة' ? `🌴 نخلة ${r.n}` : `${r.vip ? '⭐' : '🏠'} بيت ${r.n}`; sub(r.h || '', false); }
-  if (r === SHAR.item) { // in front of them, a little to the side, so you see his face and the goat
+  if (r.bus) { // behind the bus on its door side, looking ahead along the road; the loop keeps the camera with it
+    const y = r.bus.c.rotation.y, f = [Math.cos(y), -Math.sin(y)], rt = [Math.sin(y), Math.cos(y)];
+    flyTo(new THREE.Vector3(b.x - f[0] * 17 + rt[0] * 8, 8, b.z - f[1] * 17 + rt[1] * 8), new THREE.Vector3(b.x + f[0] * 4, 1.6, b.z + f[1] * 4));
+  } else if (r === SHAR.item) { // in front of them, a little to the side, so you see his face and the goat
     const y = SHAR.s.rotation.y, fx = Math.sin(y), fz = Math.cos(y);
     flyTo(new THREE.Vector3(b.x + fx * 6.5 + fz * 2.5, 3.4, b.z + fz * 6.5 - fx * 2.5), new THREE.Vector3(b.x + fx * 1.5, 1.1, b.z + fz * 1.5));
   } else if (r.front) { // shops and street signs: look at them from the street
@@ -2075,6 +2233,179 @@ const polWalkers = []; let polFlag = null;
   // traffic officer on the corner, one arm up
   { const tp = person('traffic', 'corner', 118.6, 7.2, -Math.PI * 0.75); tp.arms[1].rotation.x = -2.6; }
 }
+// ---------- مواصلات شرحوت (Day 14): bus lane, bus stops, محطة باصات شرحوت and the taxi rank, same places as the episode ----------
+// Route ١'s five stops (TR.STOPS): a steel + glass shelter with a glass roof and the stop's name on the orange fascia, a
+// bench, the route map, a live arrival screen (it counts down to the real buses), the «موقف» sign pole with the route
+// number, a bin, yellow tactile paving at the kerb, «موقف باص» painted in the kerb lane, a card top-up machine at the
+// busy ones, and people waiting. The main street's kerb lane is a red bus lane («باص فقط»). The bus station stands on
+// a cleared plot past the east end of the main street: terminal hall with a glass front, clock tower and big sign,
+// ticket counters, seats and a departures screen inside; a bay canopy over three platforms with parked buses; a taxi
+// rank with a queue; ticket / tap-to-pay machines, light poles and planters.
+const busScreens = [];
+const STA = {x0: 168.2, x1: 226, z0: -30, z1: 30}, HALL = {x0: 207, x1: 222, z0: -22, z1: 22, h: 7.5};
+STN_SOLIDS.push({x: (HALL.x0 + HALL.x1) / 2, z: 0, w: HALL.x1 - HALL.x0, d: HALL.z1 - HALL.z0});
+let busItem = null;
+{
+  const S = new THREE.Group(); city.add(S);
+  const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const steel = new THREE.MeshPhongMaterial({color: '#aeb5bd', shininess: 80, specular: '#ddd'});
+  const gl = new THREE.MeshPhongMaterial({color: '#a9cfe6', shininess: 120, specular: '#fff', transparent: true, opacity: 0.3, depthWrite: false});
+  const ORANGE = '#f39a2b', BLUE = '#2f6fd6', glow = new THREE.MeshBasicMaterial({color: '#fff8e6'});
+  const bx = (w, h, d, mat, x, y, z, par = S, ry = 0) => { const m = new THREE.Mesh(B, typeof mat === 'string' ? tm(mat) : mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; par.add(m); return m; };
+  const cy = (r, h, mat, x, y, z, par = S) => { const m = new THREE.Mesh(CYL, typeof mat === 'string' ? tm(mat) : mat); m.scale.set(r, h, r); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
+  const pl = (w, h, mat, x, y, z, ry = 0, par = S) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat.isMaterial ? mat : new THREE.MeshBasicMaterial({map: mat})); m.position.set(x, y, z); m.rotation.y = ry; par.add(m); return m; };
+  const flat = (w, h, tex, x, y, z, rz = 0, par = S) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tex, transparent: true, depthWrite: false})); m.rotation.set(-Math.PI / 2, 0, rz); m.position.set(x, y, z); par.add(m); return m; };
+  const person = (kind, seed, x, z, ry, par = S, y = 0) => { const p = PEOPLE(kind, seed); p.g.position.set(x, y, z); p.g.rotation.y = ry; animatePerson(p, 0, false); par.add(p.g); return p; };
+  const seated = (kind, seed, x, z, ry, seatY, par = S) => { const p = PEOPLE(kind, seed); animatePerson(p, 0, false); sitDown(p, seatY); p.g.position.set(x, seatY + 0.02 - p.g.scale.y * (p.legs[0]?.position.y ?? 0.84), z); p.g.rotation.y = ry; par.add(p.g); return p; };
+  const word = (txt, col, w = 512, h = 128, font = `900 80px ${FONT}`) => canvasTex(w, h, (c) => { c.clearRect(0, 0, w, h); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = col; c.fillText(txt, w / 2, h / 2 + 4); });
+  // ---- textures ----
+  const stopSign = canvasTex(256, 320, (g) => { // «موقف» + bus pictogram + route number
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 320); g.strokeStyle = BLUE; g.lineWidth = 14; g.strokeRect(7, 7, 242, 306); g.fillStyle = BLUE; g.fillRect(7, 7, 242, 92);
+    g.fillStyle = '#fff'; g.font = `900 60px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText('موقف', 128, 54);
+    g.fillStyle = '#2a2d34'; g.beginPath(); g.roundRect(52, 116, 152, 74, 12); g.fill(); g.fillStyle = '#8fc1e3'; for (let k = 0; k < 3; k++) g.fillRect(64 + k * 44, 126, 36, 30);
+    g.fillStyle = '#111'; g.beginPath(); g.arc(86, 194, 13, 0, 7); g.arc(172, 194, 13, 0, 7); g.fill();
+    g.fillStyle = ORANGE; g.beginPath(); g.arc(128, 262, 42, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `900 60px ${FONT}`; g.fillText('١', 128, 266); });
+  const routeMap = (here) => canvasTex(512, 640, (g) => { // the route map on the shelter's back glass, «أنت هنا» on this stop
+    g.fillStyle = '#f8f9fa'; g.fillRect(0, 0, 512, 640); g.fillStyle = BLUE; g.fillRect(0, 0, 512, 96);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = '#fff'; g.font = `900 46px ${FONT}`; g.fillText('خريطة المسار ١', 256, 50);
+    const X = (x) => 256 + x * 1.6, Z = (z) => 430 + z * 1.9, pts = [[-112, 0], [112, 0], [112, -112], [-112, -112]];
+    g.strokeStyle = '#dee2e6'; g.lineWidth = 6; for (const v of [-56, 0, 56]) { g.beginPath(); g.moveTo(X(v), Z(-150)); g.lineTo(X(v), Z(30)); g.stroke(); }
+    g.strokeStyle = ORANGE; g.lineWidth = 14; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.closePath(); g.stroke();
+    TR.STOPS.forEach((st) => { const me = st === here; g.fillStyle = me ? '#e03131' : '#fff'; g.strokeStyle = '#2a2d34'; g.lineWidth = 5; g.beginPath(); g.arc(X(st.x), Z(st.z), me ? 16 : 11, 0, 7); g.fill(); g.stroke(); });
+    g.fillStyle = '#2a2d34'; g.font = `800 26px ${FONT}`;
+    TR.STOPS.forEach((st) => { const t = st.name.replace('موقف ', ''), x = X(st.x), z = Z(st.z); g.fillText(t, Math.min(430, Math.max(82, x)), z + (st.z > -50 ? 40 : -34)); });
+    g.fillStyle = '#e03131'; g.font = `900 34px ${FONT}`; g.fillText('📍 أنت هنا: ' + here.name.replace('موقف ', ''), 256, 596); });
+  const screenTex = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return {c, t}; };
+  // ---- the red bus lane on the main street (kerb lane of the eastbound side), «باص فقط» every 24 m, a solid white edge ----
+  const red = tm('#b23a30'), busOnly = word('باص فقط', 'rgba(255,255,255,0.92)', 512, 160, `900 104px ${FONT}`);
+  for (const e of TR.route) if (e.bseg && e.a.j === 3 && e.b.j === 3) {
+    const [p0, p1] = e.bseg.pts, x0 = Math.min(p0[0], p1[0]), x1 = Math.max(p0[0], p1[0]), len = x1 - x0;
+    const m = plane(len, 2.5, red, (x0 + x1) / 2, 0.035, 4.5, S); m.receiveShadow = true;
+    bx(len, 0.005, 0.16, '#f8f9fa', (x0 + x1) / 2, 0.04, 3.17);
+    for (let x = x0 + 8; x < x1 - 6; x += 24) flat(2.4, 0.75, busOnly, x, 0.045, 4.5, -Math.PI / 2);
+  }
+  const stopWord = word('موقف باص', '#ffd43b', 512, 128, `900 92px ${FONT}`);
+  // ---- the stops ----
+  for (const st of TR.STOPS) {
+    const g = new THREE.Group(); g.position.set(st.x, SW_H, st.z); g.rotation.y = st.ry; S.add(g);
+    const r = [Math.sin(st.ry), Math.cos(st.ry)], f = [Math.cos(st.ry), -Math.sin(st.ry)]; // away from the road / along the travel direction
+    LAMPS.push([st.x + r[0] * 1.2, st.z + r[1] * 1.2]);
+    // shelter: four posts, back glass, an end panel with a lit ad, glass roof, orange fascia with the stop's name, LED strip
+    for (const x of [-2.1, 2.1]) for (const z of [0.55, 1.85]) cy(0.055, 2.55, steel, x, 1.27, z, g);
+    bx(4.2, 2.1, 0.03, gl, 0, 1.3, 1.85, g); bx(4.24, 0.08, 0.06, steel, 0, 0.22, 1.85, g); bx(4.24, 0.06, 0.06, steel, 0, 2.38, 1.85, g);
+    bx(0.03, 2.1, 1.3, gl, 2.1, 1.3, 1.2, g);
+    bx(0.12, 1.7, 1.05, '#e9ecef', -2.1, 1.25, 1.2, g);
+    for (const s of [-1, 1]) pl(0.95, 1.55, textBoard(256, 420, '#fff4e6', [{text: 'سوق الفهم', y: 120, color: '#d9480f', font: `900 52px ${FONT}`}, {text: '🛒', y: 230, color: '#000', font: '120px serif'}, {text: 'كل شي تحتاجه', y: 340, color: '#495057', font: `800 36px ${FONT}`}], ORANGE), -2.1 + s * 0.065, 1.25, 1.2, s * Math.PI / 2, g);
+    bx(4.7, 0.08, 1.9, gl, 0, 2.62, 1.2, g); for (const x of [-2.36, 2.36]) bx(0.06, 0.16, 1.9, steel, x, 2.62, 1.2, g);
+    bx(4.75, 0.3, 0.07, ORANGE, 0, 2.62, 0.24, g); bx(4.75, 0.2, 0.06, steel, 0, 2.62, 2.16, g);
+    pl(3.3, 0.26, word(st.name, '#ffffff', 1024, 96, `900 70px ${FONT}`), 0.3, 2.62, 0.2, Math.PI, g);
+    pl(3.3, 0.26, word(st.name, '#ffffff', 1024, 96, `900 70px ${FONT}`), 0.3, 2.62, 0.28, 0, g);
+    bx(4.2, 0.03, 0.08, glow, 0, 2.55, 0.45, g);
+    // bench (wooden slats on steel legs) with a back against the glass, a leaning rail at the end
+    for (let k = 0; k < 3; k++) bx(2.8, 0.04, 0.12, '#9a6b3f', -0.3, 0.46, 1.32 + k * 0.14, g);
+    for (let k = 0; k < 2; k++) bx(2.8, 0.1, 0.03, '#9a6b3f', -0.3, 0.72 + k * 0.16, 1.66, g);
+    for (const x of [-1.5, -0.3, 0.9]) bx(0.05, 0.44, 0.36, steel, x, 0.22, 1.45, g);
+    bx(0.9, 0.06, 0.08, steel, 1.55, 0.85, 1.7, g);
+    // route map inside on the back glass, the arrival screen under the roof (both faces), the sign pole, bin, tactile strip
+    pl(0.8, 1.0, routeMap(st), 1.55, 1.45, 1.82, Math.PI, g);
+    { const sc = screenTex(), mat = new THREE.MeshBasicMaterial({map: sc.t, toneMapped: false}); bx(1.36, 0.66, 0.1, '#16181c', 1.0, 2.15, 0.6, g);
+      pl(1.26, 0.6, mat, 1.0, 2.15, 0.545, Math.PI, g); pl(1.26, 0.6, mat, 1.0, 2.15, 0.655, 0, g);
+      for (const x of [0.5, 1.5]) bx(0.025, 0.12, 0.025, steel, x, 2.52, 0.6, g);
+      busScreens.push({st, ...sc, last: ''}); }
+    { const sg = new THREE.Group(); sg.position.set(-3.0, 0, 0.32); g.add(sg); cy(0.05, 3.0, steel, 0, 1.5, 0, sg); bx(0.06, 0.82, 0.66, BLUE, 0, 2.55, 0, sg);
+      pl(0.6, 0.76, stopSign, -0.035, 2.55, 0, -Math.PI / 2, sg); pl(0.6, 0.76, stopSign, 0.035, 2.55, 0, Math.PI / 2, sg); cy(0.2, 0.05, steel, 0, 0.03, 0, sg); }
+    cy(0.22, 0.8, '#6c757d', 2.75, 0.4, 1.3, g); cy(0.24, 0.06, '#343a40', 2.75, 0.82, 1.3, g);
+    bx(5.2, 0.012, 0.4, '#ffd43b', 0, 0.006, 0.32, g);
+    if (st.id < 2) { const k = new THREE.Group(); k.position.set(3.35, 0, 1.4); k.rotation.y = Math.PI; g.add(k); // card top-up machine
+      bx(0.62, 1.6, 0.42, '#e9ecef', 0, 0.8, 0, k); bx(0.66, 0.14, 0.46, BLUE, 0, 1.66, 0, k);
+      pl(0.46, 0.34, textBoard(256, 190, '#0b1d33', [{text: 'اشحن بطاقتك', y: 60, color: '#fff', font: `900 36px ${FONT}`}, {text: '💳 ادفع بلمسة', y: 130, color: '#ffd43b', font: `800 34px ${FONT}`}], '#1c7ed6'), 0, 1.28, 0.215, 0, k);
+      bx(0.22, 0.04, 0.12, '#343a40', 0, 0.95, 0.24, k); bx(0.16, 0.16, 0.02, '#ffd43b', 0.18, 1.02, 0.22, k); }
+    // «موقف باص» painted on the kerb lane where the bus pulls up
+    flat(2.4, 0.6, stopWord, st.x - r[0] * 1.5 - f[0] * 2.5, 0.046, st.z - r[1] * 1.5 - f[1] * 2.5, Math.atan2(-f[0], -f[1]));
+    // people waiting: one on the bench, others by the kerb looking up the road for the bus
+    seated(MIX[(st.id * 3 + 1) % MIX.length], 'bw' + st.id, -0.8, 1.35, Math.PI, 0.46, g);
+    person(MIX[(st.id * 3 + 2) % MIX.length], 'bs' + st.id, -1.6, 0.85, -Math.PI / 2 - 0.3, g);
+    if (st.id % 2 === 0) person(MIX[(st.id * 3 + 5) % MIX.length], 'bt' + st.id, 0.6, 0.95, -Math.PI / 2 + 0.4, g);
+  }
+  // ---- محطة باصات شرحوت ----
+  const cx = (STA.x0 + STA.x1) / 2;
+  { const t = canvasTex(256, 256, (g) => { g.fillStyle = '#4a4f57'; g.fillRect(0, 0, 256, 256); for (let n = 0; n < 500; n++) { g.fillStyle = `rgba(255,255,255,${0.02 + random('pz' + n) * 0.05})`; g.fillRect(random('px' + n) * 256, random('py' + n) * 256, 2, 2); } }, true);
+    t.repeat.set(8, 8); plane(STA.x1 - STA.x0 + 2, STA.z1 - STA.z0, toon({map: t}), cx - 1, 0.025, 0, S); }
+  bx(1.6, 0.02, 9, '#4a4f57', 167.6, 0.028, 0); // the mouth of the plaza off the ring road
+  for (const z of [STA.z0, STA.z1]) bx(STA.x1 - STA.x0, 0.22, 0.3, '#d6d0c4', cx, 0.11, z);
+  bx(0.3, 0.22, STA.z1 - STA.z0, '#d6d0c4', STA.x1, 0.11, 0);
+  for (const s of [-1, 1]) bx(0.3, 0.22, 25.5, '#d6d0c4', STA.x0, 0.11, s * 17.25); // kerbs either side of the mouth
+  // the terminal hall: stone walls, a glass front with mullions facing the city, roof slab, clock tower, the big sign
+  const hw = HALL.x1 - HALL.x0, hd = HALL.z1 - HALL.z0, hx = (HALL.x0 + HALL.x1) / 2;
+  bx(hw + 0.4, 0.2, hd + 0.4, '#d9d0bd', hx, 0.1, 0);
+  bx(0.4, HALL.h, hd, '#efe6d2', HALL.x1, HALL.h / 2, 0); for (const z of [HALL.z0, HALL.z1]) bx(hw, HALL.h, 0.4, '#efe6d2', hx, HALL.h / 2, z);
+  bx(hw + 0.6, 0.4, hd + 0.6, '#d9d0bd', hx, HALL.h + 0.1, 0);
+  bx(0.05, HALL.h - 2.4, hd - 0.4, gl, HALL.x0, (HALL.h - 2.4) / 2 + 0.2, 0);
+  for (let i = 0; i <= 14; i++) bx(0.12, HALL.h - 2.2, 0.14, '#5c636e', HALL.x0 - 0.04, (HALL.h - 2.2) / 2 + 0.2, HALL.z0 + 0.2 + i * (hd - 0.4) / 14);
+  bx(0.14, 0.14, hd, '#5c636e', HALL.x0 - 0.04, 2.9, 0);
+  bx(0.5, 2.2, hd + 0.4, '#efe6d2', HALL.x0, HALL.h - 1.1, 0);
+  bx(3.4, 0.25, hd + 1, BLUE, HALL.x0 - 1.7, HALL.h - 2.25, 0); // entrance canopy
+  pl(24, 3.5, canvasTex(2048, 300, (g) => { const grd = g.createLinearGradient(0, 0, 0, 300); grd.addColorStop(0, BLUE); grd.addColorStop(1, '#2458ad'); g.fillStyle = grd; g.fillRect(0, 0, 2048, 300); g.fillStyle = ORANGE; g.fillRect(0, 262, 2048, 38);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = '#fff'; g.font = `900 150px ${FONT}`; g.fillText('محطة باصات شرحوت', 1024, 120); g.direction = 'ltr'; g.font = '700 50px Arial, sans-serif'; g.fillStyle = '#ffe8cc'; g.fillText('SHARHOUT BUS STATION', 1024, 228); }), HALL.x0 - 0.3, HALL.h + 2.2, 0, -Math.PI / 2);
+  bx(0.2, 3.7, 24.4, '#1d4f9c', HALL.x0 - 0.18, HALL.h + 2.2, 0);
+  { const tx = HALL.x0 + 3, tz = 0, th = 7; bx(3, th, 3, '#efe6d2', tx, HALL.h + th / 2, tz); bx(3.4, 0.3, 3.4, '#d9d0bd', tx, HALL.h + th + 0.15, tz); cy(0.9, 0.9, '#d9d0bd', tx, HALL.h + th + 0.75, tz);
+    const face = pl(2.0, 2.0, canvasTex(256, 256, (g) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill(); g.strokeStyle = '#2a2d34'; g.lineWidth = 8; g.stroke(); g.fillStyle = '#2a2d34'; for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.fillRect(128 + Math.cos(a) * 100 - 4, 128 + Math.sin(a) * 100 - 4, 8, 8); } g.lineCap = 'round'; g.lineWidth = 10; g.beginPath(); g.moveTo(128, 128); g.lineTo(128, 60); g.stroke(); g.lineWidth = 7; g.beginPath(); g.moveTo(128, 128); g.lineTo(178, 150); g.stroke(); }), tx - 1.52, HALL.h + th - 1.6, tz, -Math.PI / 2); face.material.transparent = true; }
+  // inside the hall: floor, ticket counters with staff, rows of seats with travellers, the departures screen, a café kiosk
+  plane(hw - 0.5, hd - 0.5, tm('#e4dccb'), hx, 0.21, 0, S);
+  for (let k = 0; k < 3; k++) { const z = -15 + k * 5; bx(2.6, 1.1, 0.8, '#6b5640', HALL.x1 - 2.2, 0.75, z, S, Math.PI / 2); bx(2.8, 0.06, 1.0, '#e9ecef', HALL.x1 - 2.2, 1.33, z, S, Math.PI / 2); bx(0.06, 0.5, 2.4, gl, HALL.x1 - 2.6, 1.6, z); person('suit', 'tk' + k, HALL.x1 - 1.2, z, -Math.PI / 2, S, 0.21); }
+  pl(6, 0.7, textBoard(1024, 120, BLUE, [{text: 'التذاكر · TICKETS', y: 62, color: '#fff', font: `900 70px ${FONT}`}]), HALL.x1 - 0.22, 3.4, -10, -Math.PI / 2);
+  const board = textBoard(1024, 420, '#05070a', [{text: 'الرحلات · DEPARTURES', y: 50, color: '#ffd43b', font: `900 50px ${FONT}`}, {text: '١  السوق ⇄ المستشفى      رصيف ١      ٣ د', y: 140, color: '#fff', font: `800 46px ${FONT}`}, {text: '٢  المدرسة · مركز الشرطة      رصيف ٢      ٩ د', y: 230, color: '#fff', font: `800 46px ${FONT}`}, {text: '٣  مزرعة أمين للدواجن      رصيف ٣      ١٥ د', y: 320, color: '#fff', font: `800 46px ${FONT}`}], '#2a2d34');
+  pl(6, 2.4, board, HALL.x1 - 0.22, 4.5, 6, -Math.PI / 2);
+  for (let row = 0; row < 3; row++) for (let k = 0; k < 6; k++) { const x = HALL.x0 + 4 + row * 2.4, z = 3 + k * 0.62; bx(0.5, 0.06, 0.5, BLUE, x, 0.66, z); bx(0.06, 0.5, 0.5, BLUE, x + 0.25, 0.92, z); bx(0.06, 0.44, 0.06, steel, x, 0.43, z); }
+  for (let k = 0; k < 5; k++) seated(MIX[(k * 3) % MIX.length], 'hs' + k, HALL.x0 + 4 + (k % 3) * 2.4 - 0.02, 3 + ((k * 2) % 6) * 0.62, -Math.PI / 2, 0.68 - 0.21 + 0.21);
+  { const kx = HALL.x0 + 4, kz = -12; bx(2.4, 1.05, 1.2, '#8a5a34', kx, 0.73, kz); bx(2.6, 0.08, 1.4, '#f1f3f5', kx, 1.29, kz); cy(0.12, 0.28, '#c92a2a', kx - 0.6, 1.47, kz); person('thobe', 'cafe', kx + 0.9, kz, -Math.PI / 2, S, 0.21);
+    pl(2.4, 0.5, textBoard(512, 110, '#3b2a1c', [{text: 'قهوة وشاي ☕', y: 58, color: '#fff', font: `900 56px ${FONT}`}]), kx, 2.6, kz - 0.75, Math.PI); bx(2.4, 0.05, 1.4, '#3b2a1c', kx, 2.3, kz); for (const s of [-1, 1]) cy(0.03, 1.0, steel, kx + s * 1.1, 1.8, kz - 0.6); }
+  for (let z = -18; z <= 18; z += 6) bx(1.2, 0.04, 0.3, glow, hx, HALL.h - 0.25, z);
+  // the bay canopy over three platforms, the departures board, platform signs, parked buses with their doors open
+  for (const z of [-21.5, -16.2, -10.7, -5.2]) { bx(22, 0.18, 1.4, '#d6d0c4', 190, 0.12, z); bx(22, 0.012, 0.3, '#ffd43b', 190, 0.22, z + 0.55); bx(22, 0.012, 0.3, '#ffd43b', 190, 0.22, z - 0.55); }
+  { const cg = new THREE.Group(); cg.position.set(190, 0, -13.4); S.add(cg);
+    for (const x of [-10, -3.4, 3.4, 10]) for (const z of [-8.1, -2.8, 2.7, 8.2]) cy(0.16, 5.5, steel, x, 2.75, z, cg);
+    bx(23, 0.3, 18.6, '#f8f9fa', 0, 5.6, 0, cg); for (const z of [-9.3, 9.3]) bx(23.2, 0.55, 0.15, ORANGE, 0, 5.6, z, cg);
+    for (let x = -9; x <= 9; x += 3) bx(0.9, 0.04, 16, glow, x, 5.43, 0, cg);
+    bx(5.8, 2.3, 0.1, '#16181c', 0, 4.25, 9.2, cg); pl(5.6, 2.1, board, 0, 4.25, 9.26, 0, cg);
+    [[-8.1, '١'], [-2.8, '٢'], [2.7, '٣']].forEach(([z, n], i) => { const p = pl(1.4, 0.5, textBoard(320, 110, BLUE, [{text: 'رصيف ' + n, y: 58, color: '#fff', font: `900 60px ${FONT}`}]), -10.4, 3.2, z, -Math.PI / 2, cg);
+      for (let k = 0; k < 2; k++) { bx(1.8, 0.05, 0.42, '#9a6b3f', -4 + k * 7, 0.65, z, cg); for (const s of [-1, 1]) bx(0.05, 0.42, 0.36, steel, -4 + k * 7 + s * 0.8, 0.43, z, cg); }
+      seated(MIX[(i * 4 + 3) % MIX.length], 'pw' + i, -4, z + 0.05, i % 2 ? 0 : Math.PI, 0.67, cg); person(MIX[(i * 4 + 6) % MIX.length], 'pp' + i, 2.6, z, Math.PI / 2, cg, 0.21); }); }
+  [-19, -13.5, -8].slice(0, PHONE ? 2 : 3).forEach((z, i) => { const b = BUSV.make('st' + i); b.g.position.set(190 + i * 1.5, 0.02, z); b.g.rotation.y = Math.PI; b.open(1); S.add(b.g); });
+  // taxi rank on the south side: island, sign, three white taxis in a row, a queue with suitcases
+  bx(22, 0.18, 1.4, '#d6d0c4', 192, 0.12, 9.5); bx(22, 0.012, 0.3, '#ffd43b', 192, 0.22, 10.05);
+  { const tg = new THREE.Group(); tg.position.set(181.2, 0.2, 9.5); S.add(tg); cy(0.05, 2.8, steel, 0, 1.4, 0, tg); bx(0.1, 0.55, 1.3, '#fab005', 0, 2.65, 0, tg);
+    for (const s of [-1, 1]) pl(1.2, 0.48, textBoard(320, 128, '#fab005', [{text: 'تاكسي 🚕', y: 66, color: '#212529', font: `900 64px ${FONT}`}], '#212529'), s * 0.055, 2.65, 0, s * Math.PI / 2, tg); }
+  [186, 192.6, 199.2].forEach((x) => { const c = VEH.make.taxi(); c.position.set(x, 0.05, 12.3); c.rotation.y = Math.PI; S.add(c); });
+  for (let k = 0; k < 3; k++) { const x = 183 + k * 1.1; person(MIX[(k * 5 + 2) % MIX.length], 'tq' + k, x, 9.4, -Math.PI / 2, S, 0.21); bx(0.4, 0.55, 0.24, ['#495057', '#c92a2a', '#1c7ed6'][k], x - 0.45, 0.5, 9.75); bx(0.03, 0.4, 0.03, '#212529', x - 0.45, 0.95, 9.75); }
+  // ticket / tap-to-pay machines by the hall door, tall light poles, planters with shrubs, a zebra crossing to the hall
+  for (const z of [-3, 3]) { const k = new THREE.Group(); k.position.set(HALL.x0 - 4.2, 0.03, z); k.rotation.y = -Math.PI / 2; S.add(k);
+    bx(0.7, 1.7, 0.5, '#e9ecef', 0, 0.85, 0, k); bx(0.74, 0.16, 0.54, BLUE, 0, 1.76, 0, k);
+    pl(0.52, 0.4, textBoard(256, 200, '#0b1d33', [{text: 'تذاكر', y: 50, color: '#fff', font: `900 44px ${FONT}`}, {text: '💳 ادفع بلمسة', y: 128, color: '#ffd43b', font: `800 34px ${FONT}`}], '#1c7ed6'), 0, 1.3, 0.255, 0, k); }
+  for (const [x, z] of [[172, -27], [172, 27], [203, -27], [203, 27], [203, 0]]) { cy(0.12, 9, '#495057', x, 4.5, z); bx(0.5, 0.2, 1.6, '#ced4da', x, 9.0, z); bx(0.42, 0.06, 1.4, glow, x, 8.88, z); LAMPS.push([x, z]); }
+  for (const [x, z] of [[178, 25.5], [198, 25.5], [178, -26.5], [198, -26.5]]) { bx(3, 0.6, 1.4, '#cdbb95', x, 0.3, z); const n = 6, m = instanced(new THREE.SphereGeometry(0.45, 10, 8), tm('#3c8d3c'), n); for (let i = 0; i < n; i++) setI(m, i, [x - 1.2 + i * 0.48, 0.8, z], 0, [1, 0.8, 1]); S.add(m); }
+  // a blue direction sign on the main street before the ring road
+  { const g = new THREE.Group(); g.position.set(157, SW_H, 7.9); S.add(g); for (const z of [-0.5, 0.5]) cy(0.07, 3.6, steel, 0, 1.8, z, g);
+    pl(2.4, 1.1, textBoard(512, 240, '#1c4f9c', [{text: 'محطة الباصات', y: 80, color: '#fff', font: `900 70px ${FONT}`}, {text: 'BUS STATION  →', y: 178, color: '#fff', font: '800 52px Arial, sans-serif', dir: 'ltr'}]), -0.05, 3.1, 0, -Math.PI / 2, g); }
+  // the bus to follow from the list: the first one on route ١
+  busItem = {n: 'باص شرحوت ١', h: '', kind: 'معلم', icon: '🚌', note: 'المسار ١: السوق ⇄ المستشفى · يوقف في ٥ مواقف 🚏', b: {x: 0, z: 0, w: 12, d: 3, f: 1.1}, noRing: true, bus: TR.buses[0]};
+}
+// arrival screens: line, destination, the next two buses (from where the buses really are), redrawn when they change
+const drawBusScreens = () => {
+  for (const sc of busScreens) {
+    const e = TR.eta(sc.st), t0 = e[0], t1 = e[1];
+    const fmt = (s) => (s < 25 ? 'يوصل الحين 🚌' : `بعد ${AR(Math.max(1, Math.ceil(s / 60)))} دقيقة`);
+    const txt = fmt(t0) + '|' + (t1 !== undefined ? fmt(t1) : '');
+    if (txt === sc.last) continue; sc.last = txt;
+    const g = sc.c.getContext('2d'); g.fillStyle = '#05070a'; g.fillRect(0, 0, 512, 256);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    g.fillStyle = '#f39a2b'; g.beginPath(); g.arc(468, 50, 30, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `900 40px ${FONT}`; g.fillText('١', 468, 53);
+    g.font = `800 36px ${FONT}`; g.fillText('السوق ⇄ المستشفى', 225, 52);
+    g.fillStyle = t0 < 25 ? '#69db7c' : '#ffd43b'; g.font = `900 58px ${FONT}`; g.fillText(fmt(t0), 256, 138);
+    if (t1 !== undefined) { g.fillStyle = '#adb5bd'; g.font = `700 32px ${FONT}`; g.fillText('اللي بعده: ' + fmt(t1), 256, 214); }
+    sc.t.needsUpdate = true;
+  }
+};
 // ---------- مستشفى عمرو (Day 11): on the empty frontage west of the cross street, same place as the episode ----------
 // x -106..-67, z 13..25, three floors (11.4 m): glass ground floor showing the clinic, X-ray, emergency, operating room and
 // blood bank; pharmacy + lab signs on the 2nd floor, helipad with a medical helicopter on the roof; ER canopy with an
@@ -2689,7 +3020,7 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
   cctv(-21.25, 2.95, 9.45, Math.PI - 0.4); cctv(-17.55, 2.95, 9.45, Math.PI + 0.4); cctv(-49.35, 2.4, 9.95, 0.7);
   { const fut = schoolTick; schoolTick = (t, dt) => { if (fut) fut(t, dt); for (const f of SA) f(t, dt); }; }
   // ---- the yellow school bus parked at the gate (front = +x, door on the school side) ----
-  { const g = grp(-34, 0.05, 4.6, 0), Y = std('#f6c012', 0.38, 0.05), K = std('#16181d', 0.5), L = 9.6, Wd = 2.45;
+  { const g = grp(-34, 0.05, 4.75, 0), Y = std('#f6c012', 0.38, 0.05), K = std('#16181d', 0.5), L = 9.6, Wd = 2.45;
     const busG = new THREE.MeshStandardMaterial({color: '#1e2a36', transparent: true, opacity: 0.6, roughness: 0.05, metalness: 0.4, depthWrite: false});
     sb(L, 1.5, Wd, Y, 0, 1.2, 0, g); sb(L - 0.1, 0.3, Wd - 0.06, Y, 0, 2.82, 0, g); const roof = new THREE.Mesh(new THREE.CylinderGeometry(Wd / 2 - 0.05, Wd / 2 - 0.05, L - 0.2, 20, 1, false, 0, Math.PI), std('#fbfbf5', 0.4)); roof.rotation.z = Math.PI / 2; roof.position.y = 2.97; g.add(roof);
     sb(L - 0.7, 0.86, Wd - 0.04, busG, -0.25, 2.25, 0, g);
@@ -2708,7 +3039,7 @@ STN_SOLIDS.push({x: -36.75, z: 23, w: 24.7, d: 8.3}, {x: -20.8, z: 23.1, w: 6.5,
     for (const sd of [-1, 1]) { sb(0.35, 0.04, 0.04, K, L / 2 + 0.15, 2.35, sd * (Wd / 2), g); sb(0.06, 0.45, 0.22, K, L / 2 + 0.33, 2.1, sd * (Wd / 2 + 0.05), g); }
     const stop = new THREE.Mesh(new THREE.CircleGeometry(0.32, 8, Math.PI / 8), new THREE.MeshBasicMaterial({side: THREE.DoubleSide, map: canvasTex(256, 256, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#d0021b'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4; c.lineTo(128 + Math.cos(a) * 118, 128 + Math.sin(a) * 118); } c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 92px ${FONT}`; c.fillText('قف', 128, 108); c.font = '900 44px Arial'; c.fillText('STOP', 128, 180); })}));
     stop.position.set(L / 2 - 2.05, 1.75, -Wd / 2 - 0.04); stop.rotation.y = Math.PI; g.add(stop);
-    person('shemagh', 'busdrv', L / 2 - 1.0 - 34, 0.95 + 0.05, 4.6 - 0.6, Math.PI / 2, {sit: true}); }
+    person('shemagh', 'busdrv', L / 2 - 1.0 - 34, 0.95 + 0.05, 4.75 - 0.6, Math.PI / 2, {sit: true}); }
 }
 // four civil-defence men on a loop: along the sidewalk, into the open bay 2 beside the engine (to the gear at the back),
 // out again on the other side of the lane, back along the sidewalk. They stop a moment at the back and at the far end.
@@ -3640,12 +3971,14 @@ const icon = (r) => r.kind === 'نخلة' ? '🌴' : r.kind === 'شارع' ? '�
 landmarks.push({n: 'مركز الدفاع المدني', h: '', kind: 'معلم', icon: '🚒', note: 'المدير: أبو سويلم @t1iq0 · عمار النظاري @ammar_alnadhari 🧑‍🚒', b: {x: 84, z: 20, w: 30, d: 14, f: 2.4}, front: -42, up: 16, ty: 4});
 landmarks.push({n: 'مركز شرطة شرحوت', h: '', kind: 'معلم', icon: '🚓', note: 'ضابط المناوبة: الملازم فوفه @ii28ii · شرطي البوابة: دحوم @dhoom10.yy 👮', b: {x: 141, z: 20, w: 40, d: 22, f: 2.4}, front: -44, up: 18, ty: 4});
 landmarks.push(SHAR.item);
+landmarks.push({n: 'محطة باصات شرحوت', h: '', kind: 'معلم', icon: '🚏', note: '٣ أرصفة · شاشة الرحلات · تاكسي 🚕 · ادفع بالبطاقة بلمسة 💳', b: {x: 197, z: 0, w: 58, d: 60, f: 2.6}});
+landmarks.push(busItem);
 landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'المدير: جواد @JX7-e8 · فصول · مكتبة · مختبرات · مقصف · ملعب 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
 shopItems.push(...underShops); streets.push(...moreStreets);
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops, ...roleItems];
-if (window.__dbg) window.__dbg.everyone = everyone;
+if (window.__dbg) { window.__dbg.everyone = everyone; window.__dbg.TR = TR; window.__dbg.pick = (r) => pick(r); window.__dbg.busItem = busItem; }
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
 const show = () => {
@@ -3697,6 +4030,8 @@ canvas.addEventListener('pointerup', (e) => {
     const p = h.point;
     const roof = p.y > 2.5 && h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).y > 0.8; // single-storey roof = the house
     if (Math.hypot(p.x - SHAR.item.b.x, p.z - SHAR.item.b.z) < 1.6 && p.y > 0.2) { pick(SHAR.item); return; }
+    { const bb = TR.buses.find((o) => { const c = o.c.position, y = o.c.rotation.y, dx = p.x - c.x, dz = p.z - c.z; return Math.abs(dx * Math.cos(y) - dz * Math.sin(y)) < 6.2 && Math.abs(dx * Math.sin(y) + dz * Math.cos(y)) < 1.5 && p.y > 0.3 && p.y < 3.8; });
+      if (bb) { busItem.bus = bb; busItem.b.x = bb.c.position.x; busItem.b.z = bb.c.position.z; busItem.yaw = bb.c.rotation.y; pick(busItem); return; } }
     if (Math.hypot(p.x - 6.5, p.z + 7.5) < 1.8 && p.y > 0.3) { pick(streets[0]); return; }
     const shop = shopItems.find((r) => !underShops.includes(r) && Math.abs(p.x - r.x) < 8.4 && p.z > -8.7 && p.z < -6 && p.y > 0.3);
     if (shop) { pick(shop); return; }
@@ -4122,6 +4457,14 @@ renderer.setAnimationLoop(() => {
   incense.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t * 2 + k * 6) * 0.06, m.userData.y + k * 1.1, m.userData.z); m.scale.setScalar(0.6 + k * 2.2); m.material.opacity = 0.45 * (1 - k); });
   chimSmoke.forEach((m) => { const k = (t * 0.35 + m.userData.k) % 1; m.position.set(m.userData.x + k * 1.5, 6.8 + k * 8, m.userData.z); m.scale.setScalar(0.5 + k * 1.4); m.material.opacity = 0.4 * (1 - k); });
   TR.tick(t, dt);
+  { const c = busItem.bus.c, px = busItem.b.x, pz = busItem.b.z, py = busItem.yaw ?? c.rotation.y; // follow the picked bus
+    busItem.b.x = c.position.x; busItem.b.z = c.position.z; busItem.yaw = c.rotation.y;
+    if (picked === busItem && !fly && !walk) {
+      const dx = busItem.b.x - px, dz = busItem.b.z - pz; camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz;
+      let dy = c.rotation.y - py; if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
+      if (dy) { const ox = camera.position.x - controls.target.x, oz = camera.position.z - controls.target.z, k = Math.cos(dy), s = Math.sin(dy); camera.position.x = controls.target.x + ox * k + oz * s; camera.position.z = controls.target.z - ox * s + oz * k; } } }
+  BUSV.led.color.set(Math.floor(t * 2) % 2 ? '#40c057' : BUSV.ledOff); // GPS light
+  if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) drawBusScreens();
   if (fallTex) fallTex.offset.y = (t * 0.9) % 1;
   natureFx.mist.forEach((m) => { const k = (t * 0.12 + m.userData.k) % 1; m.position.set(m.userData.x + Math.sin(t + m.userData.k * 9) * 1.5, 1 + k * 16, m.userData.z + k * 4); m.scale.setScalar(6 + k * 14); m.material.opacity = 0.55 * (1 - k); });
   natureFx.ripples.forEach((m) => { const k = (t * 0.25 + m.userData.k) % 1; m.scale.setScalar(4 + k * 22); m.material.opacity = 0.5 * (1 - k); });
