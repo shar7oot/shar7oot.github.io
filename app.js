@@ -2553,7 +2553,7 @@ let gasTick = null, gasNight = null, cashTick = null, doorTick = null;
     bx(w + 0.06, CT - 0.42, 0.04, FAS.white, x + nx * 0.03, CH + 0.42 + (CT - 0.42) / 2, z + nz * 0.03, G, ry); // the white fascia face (a lightbox at night)
     const sign = canvasTex(1024, 128, (c) => { c.clearRect(0, 0, 1024, 128); c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = NAVY; c.font = `900 92px ${FONT}`; c.fillText('محطة شرحوت', 560, 70);
       c.fillStyle = ORANGE; c.beginPath(); c.arc(250, 64, 46, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(250, 30); c.quadraticCurveTo(278, 70, 266, 84); c.arc(250, 80, 16, 0.3, Math.PI - 0.3); c.quadraticCurveTo(222, 70, 250, 30); c.fill(); });
-    pl(6.8, 0.85, sign, x + nx * 0.05, CH + 0.82, z + nz * 0.05, ry, G, true);
+    pl(6.8, 0.85, sign, x + nx * 0.1, CH + 0.82, z + nz * 0.1, ry, G, true);
   }
   // LED panels under the deck (they glow, day and night) + the white soffit
   for (let ix = 0; ix < 6; ix++) for (let iz = 0; iz < 4; iz++) bx(1.5, 0.04, 0.9, glow('#fffdf2'), CX0 + 3 + ix * 6, CH - 0.02, CZ0 + 2.75 + iz * 5.5);
@@ -2879,9 +2879,6 @@ let gasTick = null, gasNight = null, cashTick = null, doorTick = null;
     const pud = canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(80,110,140,0.45)'); r.addColorStop(1, 'rgba(80,110,140,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); });
     for (const [px, pz, sx] of [[b1, z1 + 1.2, 4], [b2, z1 + 1.0, 3.5]]) flat(sx, sx * 0.6, pud, px, pz);
     solid(cxw, z0 + 0.12, w, 0.3); for (const x of [x0 + 0.12, xm, x1 - 0.12]) solid(x, cz, 0.3, d);
-    // vacuum station by the exit
-    { const vx = 24, vz = -9.0; bx(0.6, 1.4, 0.6, '#f08c00', vx, GY + 0.7, vz); bx(0.62, 0.2, 0.62, '#1c7ed6', vx, GY + 1.5, vz);
-      tube([[vx, GY + 1.3, vz + 0.3], [vx - 0.4, GY + 0.7, vz + 0.9], [vx - 0.8, GY + 0.3, vz + 0.6]], 0.05, tm('#495057')); solid(vx, vz, 0.6, 0.6); }
     washTick = (t) => { washer(t); brushes[0].rotation.y = t * 6; brushes[1].rotation.y = -t * 6; brushes[2].rotation.x = t * 5; gantry.position.z = cz + 0.4 + Math.sin(t * 0.4) * 2.4; };
   }
   // air + water machine at the west side of the forecourt
@@ -2896,7 +2893,7 @@ let gasTick = null, gasNight = null, cashTick = null, doorTick = null;
     const face = canvasTex(256, 960, (c) => {
       c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, 256, 960); c.fillStyle = ORANGE; c.fillRect(0, 0, 256, 300); c.fillStyle = BLUE; c.fillRect(0, 300, 256, 16);
       c.fillStyle = '#fff'; c.beginPath(); c.arc(128, 110, 64, 0, 7); c.fill(); c.fillStyle = ORANGE; c.beginPath(); c.moveTo(128, 62); c.quadraticCurveTo(168, 116, 150, 136); c.arc(128, 128, 22, 0.3, Math.PI - 0.3); c.quadraticCurveTo(88, 116, 128, 62); c.fill();
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.font = `900 50px ${FONT}`; c.fillText('محطة شرحوت', 128, 240);
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.font = `900 36px ${FONT}`; c.fillText('محطة شرحوت', 128, 240, 236);
       GRADE.forEach(([g, col, pr], i) => { const y = 350 + i * 170; c.fillStyle = col; c.fillRect(14, y, 228, 52); c.fillStyle = '#fff'; c.font = `900 40px ${FONT}`; c.fillText(g === 'ديزل' ? 'ديزل' : 'بنزين ' + g, 128, y + 28);
         c.fillStyle = '#111'; c.fillRect(14, y + 58, 228, 96); c.fillStyle = '#ff4d3a'; c.shadowColor = '#ff4d3a'; c.shadowBlur = 14; c.font = '900 76px "Courier New", monospace'; c.direction = 'ltr'; c.fillText(pr, 128, y + 108); c.shadowBlur = 0; c.direction = 'rtl'; });
       c.fillStyle = '#495057'; c.font = `700 30px ${FONT}`; c.fillText('ريال / لتر', 128, 930); });
