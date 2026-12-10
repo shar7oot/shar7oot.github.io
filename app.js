@@ -52,9 +52,14 @@ const gradient = (() => { const t = new THREE.DataTexture(new Uint8Array([105, 1
 const toon = (o) => new THREE.MeshToonMaterial({gradientMap: gradient, ...o});
 const MATS = {};
 const tm = (c) => (MATS[c] || (MATS[c] = toon({color: c})));
+// phones: signs / boards / names are drawn full size then kept at half size (a quarter of the memory). With 500+ of them
+// the city outgrew the GPU memory of some phones, and a texture that cannot be uploaded renders black.
+const LOW_TEX = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
 const canvasTex = (w, h, draw, rep = false) => {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  let c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'));
+  if (LOW_TEX && w * h >= 256 * 128) { const s = document.createElement('canvas'); s.width = Math.ceil(w / 2); s.height = Math.ceil(h / 2);
+    const g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, s.width, s.height); c = s; }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
@@ -466,7 +471,15 @@ const UNDER = [];
 const CAND = [...blds].filter((b) => b.w > 9 && b.d > 7).sort((a, b) => Math.hypot(a.x, a.z + 14) - Math.hypot(b.x, b.z + 14));
 const bAt = (x, z) => CAND.find((b) => Math.abs(b.x - x) < 0.01 && Math.abs(b.z - z) < 0.01);
 const liveB = liveData.houses.map((r) => bAt(r.x, r.z)).filter(Boolean);
-const named = CAND.filter((b) => !liveB.includes(b)).slice(0, data.houses.length);
+// houses a follower asked to have next to something (handle → [x, z]); the rest fill plots from the centre out
+const NEAR_HOUSE = {'@mohazz3': [-12, 8.6]}; // فاطمة: next to her flag «علم فاطمة» (FLAG2)
+const named = (() => {
+  const pool = CAND.filter((b) => !liveB.includes(b)), pick = {};
+  data.houses.forEach((r, i) => { const p = NEAR_HOUSE[r.h]; if (!p) return;
+    const b = [...pool].sort((a, c) => Math.hypot(a.x - p[0], a.z - p[1]) - Math.hypot(c.x - p[0], c.z - p[1]))[0];
+    if (b) { pick[i] = b; pool.splice(pool.indexOf(b), 1); } });
+  return data.houses.map((r, i) => pick[i] ?? pool.shift()).filter(Boolean);
+})();
 const VIP_N = 6; // gift houses: the free houses closest to the main street, kept for people who send a gift in the live
 const spareB = () => CAND.filter((b) => !named.includes(b) && !liveB.includes(b));
 const vipB = () => [...CAND.filter((b) => !named.includes(b))].sort((a, b) => Math.hypot(a.x * 0.35, a.z) - Math.hypot(b.x * 0.35, b.z)).slice(0, VIP_N).filter((b) => !liveB.includes(b));
@@ -693,7 +706,7 @@ const twoSided = (geo, Mat, opts, tex) => { const g = new THREE.Group();
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 13, 10), tm('#ced4da')); pole.position.y = 7.4; pole.castShadow = true; g.add(pole);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), tm('#f5c343')); knob.position.y = 14; g.add(knob);
   const tex = canvasTex(768, 512, (c) => { c.fillStyle = '#fbb040'; c.fillRect(0, 0, 768, 512); });
-  const img = new Image(); let flag; img.onload = () => { const c = tex.image.getContext('2d'); c.drawImage(img, 128, 0, 512, 512); tex.needsUpdate = true; flag.userData.set(tex); }; img.src = './img/flag.jpg';
+  const img = new Image(); let flag; img.onload = () => { const c = tex.image.getContext('2d'), k = tex.image.width / 768; c.drawImage(img, 128 * k, 0, 512 * k, 512 * k); tex.needsUpdate = true; flag.userData.set(tex); }; img.src = './img/flag.jpg';
   flagGeo = new THREE.PlaneGeometry(6, 4, 32, 16); flagGeo.translate(3, 0, 0); flagGeo.userData.x = Float32Array.from(flagGeo.attributes.position.array);
   flag = twoSided(flagGeo, THREE.MeshLambertMaterial, {}, tex); flag.position.set(0.12, 11.6, 0); g.add(flag);
 }
@@ -5027,7 +5040,16 @@ if (LIVE) {
   let soundOn = false, backT = null, sayT = null;
   const added = []; // houses added in this session (for undo): {r, plate, home}
   const startBtn = $('liveStart'); startBtn.hidden = false;
-  startBtn.onclick = () => { soundOn = true; startBtn.hidden = true; sfx('pop/explainer-video-pops-whoosh-light-pop', 0.4); };
+  // ?live=1&auto=1 : for TikTok LIVE Studio's link source (nobody can click «ابدأ البث» there), sound starts by itself
+  const AUTO = new URLSearchParams(location.search).has('auto');
+  startBtn.onclick = () => { soundOn = true; startBtn.hidden = true; sfx('pop/explainer-video-pops-whoosh-light-pop', 0.4); if (bgOn) bgPlay(); send({id: 'sound', state: status()}); };
+  // background loop: birds + light traffic by day, crickets at night (switched by the control page)
+  const BG = {day: 'birds/urban-park-and-traffic', night: 'ambience/summer-night-crickets-loop'};
+  let bgOn = false, bgVol = 0.25; const bgA = new Audio(); bgA.loop = true;
+  const isNightNow = () => $('nightBtn').textContent.includes('☀');
+  const bgPlay = () => { if (!bgOn || !soundOn) { bgA.pause(); return; } const src = '/sfx/' + BG[isNightNow() ? 'night' : 'day'] + '.mp3';
+    if (!bgA.src.endsWith(encodeURI(src))) bgA.src = src; bgA.volume = bgVol; bgA.play().catch(() => {}); };
+  const bg = (on, v) => { if (on !== undefined) bgOn = !!on; if (v !== undefined) bgVol = Math.max(0, Math.min(1, v)); bgPlay(); return {ok: true, bg: bgOn, v: bgVol, sound: soundOn}; };
   const norm2 = (s) => (s || '').replace(/[\s@ـ]/g, '').toLowerCase();
   const free = () => ({normal: spareB().filter((b) => !vipB().includes(b)).length, vip: vipB().length});
   const showFree = () => { const f = free(); $('liveFree').textContent = f.normal + f.vip ? `🏠 باقي ${AR(f.normal)} بيت فاضي${f.vip ? ` • 🎁 ${AR(f.vip)} بيت مميز` : ''}` : '🏘️ الحي امتلى!'; return f; };
@@ -5065,20 +5087,25 @@ if (LIVE) {
     dayLine(); feed(); showFree(); if (picked === last.home) { picked = null; ring.visible = false; tag.style.display = 'none'; }
     return {ok: true, removed: last.r};
   };
+  // شرحوت's voice for the ready lines (sharhoot/live/voice/NN.mp3); the background dips while he talks
+  let voiceA = null;
+  const speak = (v) => { if (!soundOn || !v) return false; if (voiceA) voiceA.pause(); voiceA = new Audio('/voice/' + v + '.mp3'); voiceA.volume = 1;
+    bgA.volume = bgVol * 0.35; voiceA.onended = voiceA.onerror = () => { bgA.volume = bgVol; }; voiceA.play().catch(() => { bgA.volume = bgVol; }); return true; };
   const say = (text) => { const b = $('liveSay'); clearTimeout(sayT); if (!text) { b.classList.remove('show'); return; } $('liveSayT').textContent = text; b.classList.add('show'); sayT = setTimeout(() => b.classList.remove('show'), Math.max(4000, text.length * 160)); };
   const go = (q) => { const v = norm2(q); const r = everyone.find((x) => norm2(x.n + x.h) === v) ?? everyone.find((x) => norm2(x.n + x.h).includes(v)); if (r) { pick(r); goHomeLater(10000); } return {ok: !!r, n: r?.n}; };
   const tour = () => { clearTimeout(backT); picked = null; ring.visible = false; tag.style.display = 'none'; flyTo(HOME.pos.clone(), HOME.tgt.clone()); setTimeout(() => { controls.autoRotate = true; }, 1900); return {ok: true}; };
-  const night = (on) => { const btn = $('nightBtn'); const isNight = btn.textContent.includes('☀'); if (on === undefined || on !== isNight) btn.click(); return {ok: true}; };
+  const night = (on) => { const btn = $('nightBtn'); const isNight = btn.textContent.includes('☀'); if (on === undefined || on !== isNight) btn.click(); setTimeout(bgPlay, 50); return {ok: true}; };
   feed(); showFree();
+  if (AUTO) setTimeout(() => startBtn.onclick(), 300);
   // link to the control page (server-sent events in, results posted back)
   const send = (body) => fetch('/live/ack', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).catch(() => {});
-  const status = () => ({houses: homes.length, free: free(), last: homes.slice(-6).reverse().map((r) => ({n: r.n, h: r.h, vip: r.vip}))});
+  const status = () => ({sound: soundOn, bg: bgOn, houses: homes.length, free: free(), last: homes.slice(-6).reverse().map((r) => ({n: r.n, h: r.h, vip: r.vip}))});
   const connect = () => {
     const es = new EventSource('/live/events?role=stage');
     es.onopen = () => { $('liveDot').className = 'on'; send({id: 'hello', res: status()}); };
     es.onerror = () => { $('liveDot').className = ''; };
     es.onmessage = (e) => { const c = JSON.parse(e.data); let res;
-      try { res = c.type === 'add' ? add(c) : c.type === 'undo' ? undo() : c.type === 'say' ? (say(c.text), {ok: true}) : c.type === 'go' ? go(c.q) : c.type === 'tour' ? tour() : c.type === 'night' ? night(c.on) : c.type === 'sfx' ? (sfx(c.f, c.v ?? 0.6), {ok: true}) : {ok: true}; }
+      try { res = c.type === 'add' ? add(c) : c.type === 'undo' ? undo() : c.type === 'say' ? (say(c.text), {ok: true, voice: c.voice ? speak(c.voice) : undefined}) : c.type === 'go' ? go(c.q) : c.type === 'tour' ? tour() : c.type === 'night' ? night(c.on) : c.type === 'sfx' ? (sfx(c.f, c.v ?? 0.6), {ok: soundOn, why: soundOn ? undefined : 'muted'}) : c.type === 'bg' ? bg(c.on, c.v) : {ok: true}; }
       catch (err) { res = {ok: false, why: String(err)}; }
       send({id: c.id, type: c.type, res, state: status()}); };
   };
