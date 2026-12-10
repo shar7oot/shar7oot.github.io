@@ -2482,7 +2482,7 @@ const drawBusScreens = () => {
 // Cars stand at the pumps with the nozzle in their tank (the screens count up), attendants in station overalls.
 const GS = {x: -201, z: -26}, GY = 0.2;                       // plot centre (world) and the forecourt level
 const GAS_SOLIDS = [];                                         // walk-mode blocks (world x, z, w, d)
-let gasTick = null;
+let gasTick = null, gasNight = null;
 {
   const G = new THREE.Group(); G.position.set(GS.x, 0, GS.z); city.add(G);
   const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 18);
@@ -2527,11 +2527,15 @@ let gasTick = null;
 
   // ---- canopy: deck, fascia with the name, LED panels, columns on the islands ----
   const CX0 = -18, CX1 = 18, CZ0 = -7, CZ1 = 15, CH = 5.6, CT = 1.25, ccz = (CZ0 + CZ1) / 2;
+  // the fascia lights up at night (backlit like a real station canopy): emissive faces faded in by the night mode
+  const FAS = {white: toon({color: WHITE, emissive: '#fffaf0', emissiveIntensity: 0}), orange: toon({color: ORANGE, emissive: ORANGE, emissiveIntensity: 0}), blue: toon({color: BLUE, emissive: '#3b82f6', emissiveIntensity: 0})};
+  gasNight = (on) => { FAS.white.emissiveIntensity = on * 0.95; FAS.orange.emissiveIntensity = on * 0.9; FAS.blue.emissiveIntensity = on * 0.8; };
   bx(CX1 - CX0, CT, CZ1 - CZ0, WHITE, 0, CH + CT / 2, ccz);
   for (const [w, x, z, ry] of [[CX1 - CX0, 0, CZ1, 0], [CX1 - CX0, 0, CZ0, Math.PI], [CZ1 - CZ0, CX1, ccz, Math.PI / 2], [CZ1 - CZ0, CX0, ccz, -Math.PI / 2]]) {
     const nx = Math.sin(ry), nz = Math.cos(ry);
-    bx(w + 0.06, 0.34, 0.06, ORANGE, x + nx * 0.02, CH + 0.17, z + nz * 0.02, G, ry);                   // orange band along the bottom
-    bx(w + 0.06, 0.08, 0.06, BLUE, x + nx * 0.02, CH + 0.38, z + nz * 0.02, G, ry);                     // thin blue line
+    bx(w + 0.06, 0.34, 0.06, FAS.orange, x + nx * 0.02, CH + 0.17, z + nz * 0.02, G, ry);               // orange band along the bottom
+    bx(w + 0.06, 0.08, 0.06, FAS.blue, x + nx * 0.02, CH + 0.38, z + nz * 0.02, G, ry);                 // thin blue line
+    bx(w + 0.06, CT - 0.42, 0.04, FAS.white, x + nx * 0.03, CH + 0.42 + (CT - 0.42) / 2, z + nz * 0.03, G, ry); // the white fascia face (a lightbox at night)
     const sign = canvasTex(1024, 128, (c) => { c.clearRect(0, 0, 1024, 128); c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = NAVY; c.font = `900 92px ${FONT}`; c.fillText('محطة شرحوت', 560, 70);
       c.fillStyle = ORANGE; c.beginPath(); c.arc(250, 64, 46, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(250, 30); c.quadraticCurveTo(278, 70, 266, 84); c.arc(250, 80, 16, 0.3, Math.PI - 0.3); c.quadraticCurveTo(222, 70, 250, 30); c.fill(); });
     pl(6.8, 0.85, sign, x + nx * 0.05, CH + 0.82, z + nz * 0.05, ry, G, true);
@@ -2577,8 +2581,7 @@ let gasTick = null;
     for (const s of [-1, 1]) {
       const ry = s > 0 ? 0 : Math.PI;
       pl(1.4, 0.35, crown, 0, 2.74, s * 0.335, ry, g, true);
-      const active = (idx === 0 && s > 0) || (idx === 4 && s < 0) || (idx === 2 && s > 0);
-      pl(0.78, 0.6, screenTex(active ? (idx === 4 ? 2 : idx === 2 ? 1 : 0) : idx % 3, active), -0.12, 2.04, s * 0.285, ry, g);
+      pl(0.78, 0.6, screenTex(idx % 3, false), -0.12, 2.04, s * 0.285, ry, g); screens[screens.length - 1].key = idx + ':' + s;
       for (let k = 0; k < 3; k++) { bx(0.14, 0.1, 0.02, glow(GRADE[k][1]), -0.4 + k * 0.28, 1.62, s * 0.29, g); }
       pl(0.3, 0.42, canvasTex(64, 96, (c) => { c.fillStyle = '#1d2229'; c.fillRect(0, 0, 64, 96); c.fillStyle = '#adb5bd'; for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) c.fillRect(6 + q * 19, 8 + r * 22, 14, 16); }), 0.44, 1.98, s * 0.285, ry, g); // keypad
       // three nozzles in holsters on this face, price tags above
@@ -2597,30 +2600,64 @@ let gasTick = null;
   const HOSE = toon({color: '#1d1f23'});
   const nozzle = (x, y, z, s, k, ry = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; G.add(g);
     bx(0.08, 0.22, 0.1, GRADE[k][1], 0, 0, s * 0.05, g); bx(0.06, 0.05, 0.26, '#adb5bd', 0, 0.09, s * 0.17, g); bx(0.06, 0.1, 0.02, '#343a40', 0, -0.05, s * 0.12, g); return g; };
-  const busy = [];                                                                                       // [holster, car target] filled below
-  // ---- cars at the pumps ----
-  const carAt = (make, col, x, z, flip) => { const c = VEH.make[make](col); c.position.set(x, GY, z); c.rotation.y = flip ? Math.PI : 0; G.add(c); solid(x, z, 4.8, 2.0); return c; };
-  // car side facing the island: its left (−z) side; filler cap ≈ 1.6 m behind the centre at 0.95 m
-  const cars = [
-    ['camry', '#f4f4f0', ISL[0] - 0.6, 2.45, false, 0, 1],   // island 0 (row 0), +z face, 91
-    ['shas', '#cdbb98', ISL[2] - 0.6, 2.6, false, 2, 1],     // island 2, +z face, 95
-    ['accent', '#2f4f7f', ISL[1] - 0.2, 6.55, true, 4, -1],  // island 4 (row 9), −z face, diesel
-    ['datsun', '#f4f4f0', ISL[0] - 0.4, 11.4, false, 3, 1],  // waiting at island 3
+  // ---- cars that come in from the city, stop at a pump, fill up for a few seconds and drive back out ----
+  // one car per lane; lanes on the +z side of an island drive east (+x, island on the car's left), lanes on the −z side
+  // drive west. Each stop: the attendant walks to the tank, the nozzle leaves its holster and goes into the car, the
+  // screen counts riyals + litres, then the nozzle goes back and the car leaves by the other driveway.
+  const holsterSet = new Map();                                                                          // 'idx:s:grade' → [nozzle, hose]
+  holsters.forEach((h) => { const [x, y, z, s, k, idx] = h; const nz = nozzle(x, y + 0.04, z, s, k);
+    const hs = tube([[x, GY + 2.6, z - s * 0.08], [x + 0.08, GY + 1.5, z + s * 0.32], [x + 0.12, GY + 0.62, z + s * 0.36], [x + 0.04, GY + 0.88, z + s * 0.24], [x, y - 0.02, z + s * 0.12]], 0.03, HOSE);
+    holsterSet.set(`${idx}:${s}:${k}`, [nz, hs]); });
+  const V3 = (x, z) => new THREE.Vector3(x, GY, z);
+  const LANES = [
+    {z: 2.45, row: 0, dir: 1, mk: 'camry', col: '#f4f4f0', off: 0},
+    {z: 11.4, row: 1, dir: 1, mk: 'shas', col: '#cdbb98', off: 9},
+    {z: -2.45, row: 0, dir: -1, mk: 'accent', col: '#a61e22', off: 4},
+    {z: 6.55, row: 1, dir: -1, mk: 'datsun', col: '#9cc3e6', off: 14},
   ];
-  cars.forEach(([mk, col, x, z, flip, isl, face], i) => {
-    const c = carAt(mk, col, x, z, flip);
-    if (i === 3) return;
-    const cap = [x + (flip ? 1.55 : -1.55), GY + (mk === 'shas' ? 1.15 : 0.95), z - face * (mk === 'shas' ? 0.98 : 0.92)];
-    const hol = holsters.find((h) => h[5] === isl && h[3] === face && h[4] === (isl === 0 ? 0 : isl === 2 ? 1 : 2));
-    busy.push(hol);
-    const top = [hol[0] + 0.0, GY + 2.6, hol[2] - face * 0.05];
-    tube([top, [hol[0] + (cap[0] - hol[0]) * 0.3, GY + 1.1, hol[2] + face * 0.35], [cap[0] - (flip ? -0.5 : 0.5), GY + 0.55, cap[2] - face * 0.3], [cap[0] - (flip ? -0.15 : 0.15), cap[1] - 0.05, cap[2] - face * 0.2]], 0.035, HOSE);
-    nozzle(cap[0], cap[1], cap[2] - face * 0.12, -face, hol[4], flip ? Math.PI : 0).rotation.x = face * 0.5;
-    // the attendant standing by the car's tank
-    person('fuel', 'gsa' + i, cap[0] + (flip ? 0.7 : -0.7), cap[2] - face * 0.5, face > 0 ? 0 : Math.PI);
+  const VMAX = 7, FILL = 7, movers = [];
+  LANES.forEach((L, li) => {
+    const s = L.dir, car = VEH.make[L.mk](L.col); car.visible = false; G.add(car);
+    const capY = GY + (L.mk === 'shas' ? 1.15 : L.mk === 'datsun' ? 0.95 : 0.95), capZ = L.z - s * (L.mk === 'shas' ? 0.98 : 0.92);
+    // in from the city on the westbound lane of the road, out on the eastbound lane
+    const inPts = s > 0 ? [[46, 24.2], [-8, 24.2], [-16, 22], [-17.5, 16], [-17.5, L.z + 4], [-14, L.z]] : [[46, 24.2], [26, 24.2], [22.5, 21], [22.5, L.z + 3.5], [19, L.z]];
+    const outPts = s > 0 ? [[20, L.z], [22.5, L.z + 3.5], [22.5, 19], [25, 23.6], [31, 27.8], [46, 27.8]] : [[-19, L.z], [-22, L.z + 3.5], [-22, 19], [-19, 24], [-12, 27.8], [46, 27.8]];
+    const stops = [0, 1, 2].map((i) => [0, 1, 2].map((k) => { const hx = ISL[i] - 0.4 + (-0.45 + k * 0.45); return s > 0 ? hx + 1.55 + 0.3 : hx - 1.55 - 0.3; }));
+    const curve = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V3(x, z)), false, 'centripetal'); return {c, len: c.getLength()}; };
+    // a hose + nozzle into the car for every island and grade this lane can stop at (shown only while filling)
+    const fills = new Map();
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) {
+      const cx = stops[i][k], cap = [cx - s * 1.55, capY, capZ], idx = L.row * 3 + i, h = holsters.find((q) => q[5] === idx && q[3] === s && q[4] === k);
+      const flip = s < 0, face = s;
+      const hs = tube([[h[0], GY + 2.6, h[2] - face * 0.05], [h[0] + (cap[0] - h[0]) * 0.3, GY + 1.1, h[2] + face * 0.35], [cap[0] - (flip ? -0.5 : 0.5), GY + 0.55, cap[2] - face * 0.3], [cap[0] - (flip ? -0.15 : 0.15), cap[1] - 0.05, cap[2] - face * 0.2]], 0.035, HOSE);
+      const nz = nozzle(cap[0], cap[1], cap[2] - face * 0.12, -face, k, flip ? Math.PI : 0); nz.rotation.x = face * 0.5;
+      hs.visible = nz.visible = false; fills.set(`${i}:${k}`, {hs, nz, cap, idx});
+    }
+    const att = person('fuel', 'gsa' + li, ISL[1] - 1, L.z - s * 1.45, s > 0 ? 0 : Math.PI);
+    movers.push({L, s, car, stops, curve, outPts, inPts, fills, att, n: 0, ph: 'wait', t: -L.off, cur: null, ax: ISL[1] - 1, aph: 0});
   });
-  holsters.forEach((h) => { if (busy.includes(h)) return; nozzle(h[0], h[1] + 0.04, h[2], h[3], h[4]);
-    const [x, y, z, s] = h; tube([[x, GY + 2.6, z - s * 0.08], [x + 0.08, GY + 1.5, z + s * 0.32], [x + 0.12, GY + 0.62, z + s * 0.36], [x + 0.04, GY + 0.88, z + s * 0.24], [x, y - 0.02, z + s * 0.12]], 0.03, HOSE); });
+  const TAN = new THREE.Vector3();
+  const place = (m, cv, u) => { const p = cv.c.getPointAt(u); cv.c.getTangentAt(u, TAN); m.car.position.copy(p); m.car.rotation.y = Math.atan2(-TAN.z, TAN.x); };
+  const moveCars = (dt) => { for (const m of movers) {
+    m.t += dt; const {L, s} = m;
+    if (m.ph === 'wait' && m.t > 0) {                                    // a new car comes in: pick the island + fuel
+      const i = [1, 0, 2][m.n % 3], k = Math.floor(random('gk' + L.z + m.n) * 3); m.n++;
+      const cx = m.stops[i][k], inC = m.curve([...m.inPts.slice(0, -1), [cx, L.z]]);
+      m.cur = {i, k, cx, inC, outC: m.curve([[cx, L.z], ...m.outPts]), f: m.fills.get(`${i}:${k}`)};
+      m.cur.T = 2 * inC.len / VMAX; m.ph = 'in'; m.t = 0; m.car.visible = true; }
+    if (m.ph === 'in') { const p = Math.min(1, m.t / m.cur.T); place(m, m.cur.inC, 1 - (1 - p) * (1 - p));
+      if (p >= 1) { m.ph = 'fill'; m.t = 0; const {f, k} = m.cur; const hol = holsterSet.get(`${f.idx}:${s}:${k}`); hol[0].visible = hol[1].visible = false; f.hs.visible = f.nz.visible = true;
+        const sc = screens.find((o) => o.key === f.idx + ':' + s); sc.grade = k; sc.l = 0; m.sc = sc; } }
+    else if (m.ph === 'fill') { m.sc.l += dt * (3.5 + random('gr' + m.n) * 1.5); m.sc.dirty = true;
+      if (m.t > FILL) { m.ph = 'out'; m.t = 0; const {f, k} = m.cur; const hol = holsterSet.get(`${f.idx}:${s}:${k}`); hol[0].visible = hol[1].visible = true; f.hs.visible = f.nz.visible = false; m.cur.T = 2 * m.cur.outC.len / VMAX; } }
+    else if (m.ph === 'out') { const p = Math.min(1, m.t / m.cur.T); place(m, m.cur.outC, p * p);
+      if (p >= 1) { m.ph = 'wait'; m.car.visible = false; m.t = -(2 + random('gw' + L.z + m.n) * 5); } }
+    // the attendant walks to the tank while the car pulls in / fills, back to the middle when it leaves
+    const tx = m.ph === 'fill' || (m.ph === 'in' && m.t > m.cur.T * 0.6) ? m.cur.f.cap[0] - s * 0.7 : ISL[1] - 1, d = tx - m.ax;
+    if (Math.abs(d) > 0.05) { m.ax += Math.sign(d) * Math.min(Math.abs(d), 1.4 * dt); m.aph += dt * 8; m.att.g.rotation.y = d > 0 ? Math.PI / 2 : -Math.PI / 2; m.att.g.position.y = GY + animatePerson(m.att, m.aph, true); }
+    else { m.att.g.rotation.y = s > 0 ? 0 : Math.PI; animatePerson(m.att, 0, false); m.att.g.position.y = GY; }
+    m.att.g.position.x = m.ax;
+  } };
   // island kit: bin, paper towels, squeegee bucket, extinguisher on a stand, «أطفئ المحرك» plate
   for (const zr of ROWS) for (const xi of ISL) {
     const x = xi + 1.7;
@@ -2743,29 +2780,48 @@ let gasTick = null;
     person('fuel', 'gsoil', cxo + 2.4, bzc + 1.2, -Math.PI / 2);
     solid(cxo, bzc - 2.5, w, BD - 5);
   }
-  // car wash (x 15..29): drive-through bay along x, blue roof with the sign, two upright brushes + an overhead one,
-  // gantry rails, puddles, a car inside, the vacuum station outside
-  { const x0 = 14.6, x1 = 29.6, w = x1 - x0, cxw = (x0 + x1) / 2, h = 4.6, z0 = BZ0, z1 = BZ1 + 0.8, cz = (z0 + z1) / 2, d = z1 - z0;
-    for (const z of [z0 + 0.15, z1 - 0.15]) bx(w, h, 0.3, '#dee2e6', cxw, GY + h / 2, z);
-    bx(w + 0.4, 0.4, d + 0.4, '#1c7ed6', cxw, GY + h + 0.2, cz); bx(w + 0.42, 0.1, d + 0.42, WHITE, cxw, GY + h - 0.02, cz);
-    for (const s of [-1, 1]) pl(8, 0.8, word('مغسلة سيارات 🚿', '#ffffff', 1024, 130, `900 90px ${FONT}`), cxw, GY + h + 0.2, s > 0 ? z1 + 0.22 : z0 - 0.22, s > 0 ? 0 : Math.PI, G, true);
-    pl(4.6, 0.75, word('مغسلة سيارات 🚿', '#ffffff', 1024, 170, `900 100px ${FONT}`, '#1c7ed6'), x0 - 0.02, GY + h - 0.4, cz, -Math.PI / 2);
-    bx(0.4, 0.02, d - 0.8, '#868e96', cxw - 3, GY + 0.01, cz); bx(0.4, 0.02, d - 0.8, '#868e96', cxw + 3, GY + 0.01, cz);  // guide rails
-    const gantry = new THREE.Group(); gantry.position.set(cxw + 2.2, GY, cz); G.add(gantry);
-    for (const s of [-1, 1]) bx(0.3, 3.3, 0.3, '#adb5bd', 0, 1.65, s * (d / 2 - 0.6), gantry);
-    bx(0.3, 0.3, d - 0.9, '#adb5bd', 0, 3.3, 0, gantry);
+  // car wash (x 15..29): two bays that open onto the forecourt like the oil-change bay (blue header with the sign, the
+  // shutter rolled up): bay ١ an automatic wash, a car inside and a gantry with two upright brushes + a top brush that
+  // rolls front to back; bay ٢ a hand wash, a worker with a pressure lance, foam on the car; puddles, vacuum outside
+  let washTick = null;
+  { const x0 = 14.6, x1 = 29.6, xm = (x0 + x1) / 2, w = x1 - x0, cxw = xm, h = 4.8, z0 = BZ0, z1 = BZ1, cz = (z0 + z1) / 2, d = z1 - z0;
+    bx(w, h, 0.25, '#dee2e6', cxw, GY + h / 2, z0 + 0.12);                                                  // back wall
+    for (const x of [x0 + 0.12, xm, x1 - 0.12]) bx(0.25, h, d, '#dee2e6', x, GY + h / 2, cz);               // side walls + the middle wall
+    bx(w, 0.3, d, '#ced4da', cxw, GY + h - 0.15, cz);                                                      // roof slab
+    bx(w, 1.4, 0.3, '#1c7ed6', cxw, GY + h - 0.6, z1);                                                     // blue header over both openings
+    bx(w + 0.04, 0.12, 0.32, WHITE, cxw, GY + h - 1.36, z1);
+    const sh = canvasTex(64, 64, (c) => { c.fillStyle = '#adb5bd'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#868e96'; for (let y = 0; y < 64; y += 8) c.fillRect(0, y, 64, 3); }, true); sh.repeat.set(3, 2);
+    for (const bxm of [(x0 + xm) / 2, (xm + x1) / 2]) bx(w / 2 - 0.6, 0.9, 0.08, toon({map: sh}), bxm, GY + h - 1.85, z1 - 0.05); // shutters rolled up
+    pl(7.5, 0.9, word('مغسلة سيارات 🚿', '#ffffff', 1024, 130, `900 90px ${FONT}`), cxw, GY + h - 0.6, z1 + 0.17, 0, G, true);
+    pl(1.2, 0.4, word('آلي ١', '#ffffff', 256, 90, `900 64px ${FONT}`, '#1864ab'), (x0 + xm) / 2, GY + h - 1.62, z1 + 0.17);
+    pl(1.2, 0.4, word('يدوي ٢', '#ffffff', 256, 90, `900 64px ${FONT}`, '#1864ab'), (xm + x1) / 2, GY + h - 1.62, z1 + 0.17);
+    for (const bxm of [(x0 + xm) / 2, (xm + x1) / 2]) { bx(w / 2 - 0.8, 0.02, d - 0.6, '#9aa3ad', bxm, GY + 0.01, cz); bx(0.5, 0.03, d - 1, '#495057', bxm, GY + 0.025, cz); } // wet floor + drain
+    // bay ١: car nose-in, gantry rolling over it
+    const b1 = (x0 + xm) / 2;
+    { const car = VEH.make.camry('#2c2f34'); car.position.set(b1, GY, cz + 0.4); car.rotation.y = Math.PI / 2; G.add(car); }
+    const gantry = new THREE.Group(); gantry.position.set(b1, GY, cz); G.add(gantry);
+    for (const s of [-1, 1]) bx(0.3, 3.3, 0.3, '#adb5bd', s * 3.0, 1.65, 0, gantry);
+    bx(6.3, 0.3, 0.3, '#adb5bd', 0, 3.3, 0, gantry);
     const brush = new THREE.MeshLambertMaterial({color: '#4dabf7', emissive: '#1c7ed6', emissiveIntensity: 0.15});
     const brushes = [];
-    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.5, 14), brush); b.position.set(-0.6, 1.45, s * 1.75); gantry.add(b); brushes.push(b); }
-    { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.8, 14), brush); b.rotation.x = Math.PI / 2; b.position.set(-0.6, 2.4, 0); gantry.add(b); brushes.push(b); }
-    const car = VEH.make.accent('#f4f4f0'); car.position.set(cxw, GY, cz); G.add(car);
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 2.4, 14), brush); b.position.set(s * 1.75, 1.4, 0.5); gantry.add(b); brushes.push(b); }
+    { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 2.9, 14), brush); b.rotation.z = Math.PI / 2; b.position.set(0, 2.25, 0.5); gantry.add(b); brushes.push(b); }
+    // bay ٢: hand wash
+    const b2 = (xm + x1) / 2;
+    { const car = VEH.make.camry('#f4f4f0'); car.position.set(b2, GY, cz + 0.4); car.rotation.y = Math.PI / 2; G.add(car);
+      const foam = toon({color: '#ffffff'});
+      for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 + random('fo' + k) * 0.18, 1), foam); m.position.set(b2 + (random('fx' + k) - 0.5) * 1.7, GY + 1.0 + random('fy' + k) * 0.5, cz + 0.4 + (random('fz' + k) - 0.5) * 3.6); G.add(m); }
+      const wk = person('fuel', 'gswash', b2 + 1.55, cz + 2.4, -Math.PI / 2);
+      cy(0.025, 1.0, '#495057', b2 + 1.2, GY + 1.0, cz + 2.4, G, 0, 1.1);
+      tube([[b2 + 1.5, GY + 0.9, cz + 2.4], [b2 + 2.2, GY + 0.1, cz + 3.2], [x1 - 0.6, GY + 0.1, z1 - 1], [x1 - 0.6, GY + 0.6, z0 + 1.2]], 0.03, tm('#f59f00'));
+      bx(0.8, 0.9, 0.6, '#d9480f', x1 - 0.7, GY + 0.45, z0 + 1.0); }                                  // pressure washer
     const pud = canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(80,110,140,0.45)'); r.addColorStop(1, 'rgba(80,110,140,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); });
-    for (const [px, pz, sx] of [[cxw - 4, cz + 1, 4], [cxw + 1, cz - 1.5, 3], [x1 - 1, cz, 3.5]]) flat(sx, sx * 0.6, pud, px, pz);
-    for (const z of [z0 + 0.15, z1 - 0.15]) solid(cxw, z, w, 0.3);
+    for (const [px, pz, sx] of [[b1, z1 + 1.2, 4], [b2, z1 + 1.0, 3.5]]) flat(sx, sx * 0.6, pud, px, pz);
+    solid(cxw, z0 + 0.12, w, 0.3); for (const x of [x0 + 0.12, xm, x1 - 0.12]) solid(x, cz, 0.3, d);
     // vacuum station by the exit
     { const vx = 24, vz = -9.0; bx(0.6, 1.4, 0.6, '#f08c00', vx, GY + 0.7, vz); bx(0.62, 0.2, 0.62, '#1c7ed6', vx, GY + 1.5, vz);
       tube([[vx, GY + 1.3, vz + 0.3], [vx - 0.4, GY + 0.7, vz + 0.9], [vx - 0.8, GY + 0.3, vz + 0.6]], 0.05, tm('#495057')); solid(vx, vz, 0.6, 0.6); }
-    gasTick = ((brushT) => (t) => { for (const b of brushes) b.rotation.y = t * 6; gantry.position.x = cxw + Math.sin(t * 0.35) * 3; })();
+    washTick = (t) => { brushes[0].rotation.y = t * 6; brushes[1].rotation.y = -t * 6; brushes[2].rotation.x = t * 5; gantry.position.z = cz + 0.4 + Math.sin(t * 0.4) * 2.4; };
   }
   // air + water machine at the west side of the forecourt
   { const ax = -26.5, az = 3; bx(0.7, 1.6, 0.5, '#1c7ed6', ax, GY + 0.8, az); bx(0.5, 0.35, 0.03, glow('#d0ebff'), ax, GY + 1.25, az + 0.26);
@@ -2788,15 +2844,16 @@ let gasTick = null;
   // lamp poles around the edge (double heads), palms are added with the city palms (GAS_PALMS)
   for (const [x, z] of [[-30, 19], [-30, -2], [30, -2], [-30, -14.5]]) { cy(0.12, 8, '#adb5bd', x, GY + 4, z); bx(1.6, 0.12, 0.25, '#adb5bd', x + (x < 0 ? 0.7 : -0.7), GY + 8, z); bx(0.6, 0.1, 0.35, glow('#fff8e6'), x + (x < 0 ? 1.3 : -1.3), GY + 7.94, z); }
   // a waiting driver and a family going to the mosque / shop
-  person('shemagh', 'gsdrv', ISL[0] + 1.5, 13.0, Math.PI);
+  person('shemagh', 'gsdrv', ISL[0] + 1.5, 14.3, Math.PI);
   person('abaya', 'gsab', -9, -10.8, Math.PI);
   person('boy', 'gsboy', -8.2, -10.6, Math.PI);
   person('thobe', 'gsmos', -22, -10.4, Math.PI * 0.9);
-  // live screens on the busy pumps: they count up; a fill-up ends at ~40 l and starts again
-  const live = screens.filter((o) => o.rate > 0);
-  const tick0 = gasTick;
+  // night: warm light pools under the canopy, at the lamp poles and in front of the shops (the city's night mode fades them in)
+  for (const x of [-13.5, -4.5, 4.5, 13.5]) for (const z of [-3, 4, 11]) LAMPS.push([GS.x + x, GS.z + z]);
+  for (const [x, z] of [[-28.7, 19], [-28.7, -2], [28.7, -2], [-28.7, -14.5], [-7.5, -9.5], [8.7, -9.5], [22, -9.5], [-24.8, -9.8]]) LAMPS.push([GS.x + x, GS.z + z]);
+  // every frame: cars, attendants, car wash; the pump screens redraw 4× a second
   let acc = 0;
-  gasTick = (t, dt) => { tick0(t); acc += dt; if (acc < 0.25) return; for (const o of live) { o.l += o.rate * acc * 1.6; if (o.l > 42) o.l = 0; drawScreen(o); } acc = 0; };
+  gasTick = (t, dt) => { moveCars(Math.min(dt, 0.1)); washTick(t); acc += dt; if (acc < 0.25) return; acc = 0; for (const o of screens) if (o.dirty) { o.dirty = false; drawScreen(o); } };
 }
 // ---------- مستشفى عمرو (Day 11): on the empty frontage west of the cross street, same place as the episode ----------
 // x -106..-67, z 13..25, three floors (11.4 m): glass ground floor showing the clinic, X-ray, emergency, operating room and
@@ -4739,6 +4796,7 @@ const NIGHT = (() => {
     facadeMats.forEach((m) => { m.emissiveIntensity = on * 0.95; });
     lampGlow.color.lerpColors(DAY.lamp, NGT.lamp, on);
     poolMat.opacity = on * 0.9; pools.visible = on > 0;
+    if (gasNight) gasNight(on);
     starMat.opacity = on; stars.visible = on > 0;
     const sk = Math.min(1, k * 2), mk = Math.max(0, k * 2 - 1); // sun goes down in the first half, moon comes up in the second
     sunRise = 1 - sk; sunS.visible = sk < 1; sunMat.color.lerpColors(DAY.sunDisc, DUSK.sunDisc, sk);
