@@ -2482,7 +2482,7 @@ const drawBusScreens = () => {
 // Cars stand at the pumps with the nozzle in their tank (the screens count up), attendants in station overalls.
 const GS = {x: -201, z: -26}, GY = 0.2;                       // plot centre (world) and the forecourt level
 const GAS_SOLIDS = [];                                         // walk-mode blocks (world x, z, w, d)
-let gasTick = null, gasNight = null;
+let gasTick = null, gasNight = null, cashTick = null, doorTick = null;
 {
   const G = new THREE.Group(); G.position.set(GS.x, 0, GS.z); city.add(G);
   const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 18);
@@ -2497,6 +2497,21 @@ let gasTick = null, gasNight = null;
   const solid = (x, z, w, d) => GAS_SOLIDS.push({x: GS.x + x, z: GS.z + z, w, d});
   const word = (txt, col, w = 512, h = 128, font = `900 80px ${FONT}`, bg = null) => canvasTex(w, h, (c) => { if (bg) { c.fillStyle = bg; c.fillRect(0, 0, w, h); } else c.clearRect(0, 0, w, h); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = col; c.fillText(txt, w / 2, h / 2 + 4); });
   const person = (kind, seed, x, z, ry) => { const p = PEOPLE(kind, seed); p.g.position.set(x, GY, z); p.g.rotation.y = ry; animatePerson(p, 0, false); G.add(p.g); return p; };
+  // people who walk a loop: pts = [x, z, wait s, hidden while waiting (inside a door), face angle while waiting]
+  const walkers = [];
+  const walker = (p, pts, v = 1.15, once = null) => {
+    const ev = []; let T = 0;
+    pts.forEach((a, i) => { if (once && i === pts.length - 1) return; const b = pts[(i + 1) % pts.length];
+      if (a[2]) { ev.push({t0: T, dur: a[2], wait: a, face: a[4]}); T += a[2]; }
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len > 0.01) { ev.push({t0: T, dur: len / v, a, b, ry: Math.atan2(b[0] - a[0], b[1] - a[1])}); T += len / v; } });
+    walkers.push({p, ev, T, ry: 0, once}); return p; };
+  const walkTick = (t) => { for (const w of [...walkers]) {
+    if (w.once && w.once.t0 === undefined) w.once.t0 = t;
+    if (w.once && t - w.once.t0 >= w.T) { w.p.g.removeFromParent(); walkers.splice(walkers.indexOf(w), 1); if (w.once.end) w.once.end(t); continue; }
+    const tt = w.once ? t - w.once.t0 : t % w.T, e = w.ev.find((q) => tt >= q.t0 && tt < q.t0 + q.dur) ?? w.ev[0], g = w.p.g;
+    if (e.wait) { g.position.set(e.wait[0], GY, e.wait[1]); g.visible = !e.wait[3]; if (e.face !== undefined && e.face !== null) w.ry = e.face; animatePerson(w.p, 0, false); }
+    else { const u = (tt - e.t0) / e.dur; g.visible = true; w.ry = e.ry; g.position.set(e.a[0] + (e.b[0] - e.a[0]) * u, GY + animatePerson(w.p, (tt - e.t0) * 7, true), e.a[1] + (e.b[1] - e.a[1]) * u); }
+    g.rotation.y = w.ry; } };
   const tube = (pts, r, mat) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, r, 7), mat); m.castShadow = true; G.add(m); return m; };
 
   // ---- the road: the main street carries on west past the ring road to the station and the farm ----
@@ -2724,14 +2739,38 @@ let gasTick = null, gasNight = null;
     bx(w, 0.3, BD, '#dee2e6', cxs, GY + h - 0.15, bzc, shell);                                               // roof slab
     bx(w + 0.4, 1.1, 0.4, ORANGE, cxs, GY + h + 0.2, fz + 0.1, shell); bx(w + 0.4, 0.12, 0.42, BLUE, cxs, GY + h - 0.38, fz + 0.1, shell);
     pl(10, 0.95, word('سوبرماركت المحطة', '#ffffff', 1024, 120, `900 84px ${FONT}`), cxs, GY + h + 0.22, fz + 0.31, 0, G, true);
-    bx(w, 0.5, 0.2, '#495057', cxs, GY + 0.25, fz - 0.1, shell);                                              // plinth under the glass
-    const gl = new THREE.Mesh(B, glassM); gl.scale.set(w - 0.3, h - 1.3, 0.05); gl.position.set(cxs, GY + 0.5 + (h - 1.3) / 2, fz - 0.1); G.add(gl);
-    for (let x = x0 + 0.15; x <= x1; x += w / 7) bx(0.1, h - 1.1, 0.12, '#adb5bd', x, GY + (h - 0.6) / 2 + 0.05, fz - 0.08);
+    // shop front: plinth + glass on both sides of a real doorway (x DX0..DX1) with automatic sliding doors
+    const DX0 = -6.8, DX1 = -4.2, dcx = (DX0 + DX1) / 2, DH = 2.5;
+    for (const [a, b] of [[x0, DX0], [DX1, x1]]) { const pw = b - a, pc = (a + b) / 2;
+      bx(pw, 0.5, 0.2, '#495057', pc, GY + 0.25, fz - 0.1, shell);                                            // plinth under the glass
+      const gl = new THREE.Mesh(B, glassM); gl.scale.set(pw - 0.1, h - 1.35, 0.05); gl.position.set(pc, GY + 0.5 + (h - 1.35) / 2, fz - 0.1); G.add(gl);
+      const n = Math.max(1, Math.round(pw / 3)); for (let k = 1; k < n; k++) bx(0.1, h - 1.1, 0.12, '#adb5bd', a + (pw * k) / n, GY + (h - 0.6) / 2 + 0.05, fz - 0.08); }
+    for (const x of [x0 + 0.05, DX0, DX1, x1 - 0.05]) bx(0.16, h - 0.85, 0.16, '#adb5bd', x, GY + (h - 0.85) / 2, fz - 0.08);     // posts (the two at the doorway carry the door)
     bx(w, 0.1, 0.12, '#adb5bd', cxs, GY + h - 0.85, fz - 0.08);
-    bx(2.4, 0.05, 0.6, '#adb5bd', -5.5, GY + 3.0, fz + 0.2);                                                 // door canopy + sensor
-    pl(1.2, 0.3, word('مفتوح ٢٤ ساعة', '#ffffff', 512, 128, `900 64px ${FONT}`, '#2b8a3e'), -5.5, GY + 2.7, fz - 0.06);
-    // floor + ceiling lights inside
-    bx(w - 0.5, 0.02, BD - 0.4, '#f1ede6', cxs, GY + 0.01, bzc);
+    bx(DX1 - DX0, 0.2, 0.2, '#868e96', dcx, GY + DH + 0.1, fz - 0.08);                                      // door head with the track
+    { const tg = new THREE.Mesh(B, glassM); tg.scale.set(DX1 - DX0 - 0.1, h - 0.85 - DH - 0.2, 0.05); tg.position.set(dcx, GY + DH + 0.2 + (h - 0.85 - DH - 0.2) / 2, fz - 0.1); G.add(tg); } // transom glass
+    bx(0.36, 0.12, 0.14, '#343a40', dcx, GY + DH + 0.3, fz + 0.02); bx(0.08, 0.04, 0.02, glow('#ff6b6b'), dcx + 0.1, GY + DH + 0.3, fz + 0.1); // motion sensor
+    bx(DX1 - DX0, 0.02, 0.18, '#868e96', dcx, GY + 0.01, fz - 0.1);                                         // floor track
+    const welcome = word('أهلاً وسهلاً', '#ffffff', 512, 128, `900 72px ${FONT}`, '#1f5fbf');
+    const leaves = [-1, 1].map((sd) => { const g = new THREE.Group(); G.add(g);
+      const lg = new THREE.Mesh(B, glassM); lg.scale.set(1.28, DH - 0.1, 0.04); lg.position.y = DH / 2; g.add(lg);
+      for (const [lw, lh, lx, ly] of [[1.3, 0.07, 0, DH - 0.06], [1.3, 0.12, 0, 0.06], [0.07, DH, -0.62, DH / 2], [0.07, DH, 0.62, DH / 2]]) bx(lw, lh, 0.06, '#ced4da', lx, ly, 0, g);
+      bx(0.04, 0.5, 0.05, '#adb5bd', -sd * 0.52, 1.1, 0.05, g);                                                 // handle strip
+      pl(0.9, 0.22, welcome, 0, 1.55, 0.035, 0, g); return {g, sd}; });
+    let door = 0;
+    doorTick = (dt) => { const near = walkers.some((w) => w.p.g.visible && Math.abs(w.p.g.position.x - dcx) < 1.8 && Math.abs(w.p.g.position.z - fz) < 2.6);
+      door = Math.max(0, Math.min(1, door + (near ? 2.2 : -1.2) * dt));
+      const o = door * door * (3 - 2 * door) * 1.2; for (const {g, sd} of leaves) g.position.set(dcx + sd * (0.65 + o), GY, fz - 0.16); };
+    doorTick(0);
+    for (const z of [fz + 0.8, fz - 1.0]) bx(2.4, 0.02, 1.2, '#343a40', dcx, GY + 0.01, z);               // door mats
+    bx(2.6, 0.05, 1.4, '#adb5bd', dcx, GY + 3.0, fz + 0.75);                                                  // door canopy
+    pl(1.3, 0.32, word('مفتوح ٢٤ ساعة', '#ffffff', 512, 128, `900 64px ${FONT}`, '#2b8a3e'), DX0 - 0.9, GY + 2.2, fz - 0.06);
+    const promo = (t1, t2, col) => canvasTex(256, 360, (c) => { c.fillStyle = col; c.fillRect(0, 0, 256, 360); c.fillStyle = '#fff'; c.textAlign = 'center'; c.direction = 'rtl'; c.font = `900 70px ${FONT}`; c.fillText(t1, 128, 120); c.font = `800 40px ${FONT}`; c.fillText(t2, 128, 220); c.fillStyle = '#ffd43b'; c.beginPath(); c.arc(128, 300, 34, 0, 7); c.fill(); c.fillStyle = col; c.font = `900 30px ${FONT}`; c.fillText('٪', 128, 312); });
+    pl(0.9, 1.25, promo('عروض', 'قهوة + كيك', '#e03131'), -9.2, GY + 1.5, fz - 0.04, 0, G); pl(0.9, 1.25, promo('جديد', 'مشروب بارد', '#1971c2'), -1.8, GY + 1.5, fz - 0.04, 0, G);
+    // floor tiles + ceiling lights inside
+    const tile = canvasTex(256, 256, (c) => { c.fillStyle = '#f4f1ea'; c.fillRect(0, 0, 256, 256); c.fillStyle = '#e9e4da'; c.fillRect(0, 0, 128, 128); c.fillRect(128, 128, 128, 128); c.strokeStyle = '#d6d0c4'; c.lineWidth = 3; c.strokeRect(0, 0, 128, 128); c.strokeRect(128, 128, 128, 128); c.strokeRect(128, 0, 128, 128); c.strokeRect(0, 128, 128, 128); }, true);
+    tile.repeat.set((w - 0.5) / 1.2, (BD - 0.4) / 1.2);
+    { const f = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.5, BD - 0.4), toon({map: tile})); f.rotation.x = -Math.PI / 2; f.position.set(cxs, GY + 0.015, bzc); f.receiveShadow = true; G.add(f); }
     for (let x = x0 + 2.5; x < x1 - 1; x += 4) for (const z of [bzc - 2.5, bzc + 2.5]) bx(2.2, 0.04, 0.3, glow('#fffdf2'), x, GY + h - 0.32, z);
     // drinks fridges along the back wall: glass doors, lit shelves of bottles and cans
     const fridgeTex = canvasTex(256, 512, (c) => { c.fillStyle = '#e7f5ff'; c.fillRect(0, 0, 256, 512); const cols = ['#c92a2a', '#1c7ed6', '#f59f00', '#2b8a3e', '#e64980', '#fab005', '#7048e8', '#f8f9fa'];
@@ -2748,14 +2787,36 @@ let gasTick = null, gasNight = null;
     bx(0.45, 0.32, 0.36, '#343a40', -2.4, GY + 1.22, bzc + 1.55); bx(0.4, 0.28, 0.03, glow('#a5d8ff'), -2.4, GY + 1.44, bzc + 1.38);
     bx(0.12, 0.2, 0.08, '#212529', -3.4, GY + 1.16, bzc + 1.95);
     bx(1.2, 0.5, 0.4, '#f08c00', -4.3, GY + 1.3, bzc + 1.75);
-    person('suit', 'gscash', -3.0, bzc + 0.6, 0);
+    const cashier = person('suit', 'gscash', -3.0, bzc + 0.6, 0);
+    cashTick = (t) => { cashier.g.rotation.y = Math.sin(t * 0.45) * 0.5; const a = Math.max(0, Math.sin(t * 1.3)) * 0.6; cashier.arms[1].rotation.x = -a; };
     // coffee corner: counter, two machines, cups, «قهوة» sign
     bx(2.6, 1.0, 0.7, '#7a4a26', 0.8, GY + 0.5, BZ0 + 0.7 + 1.0); bx(0.5, 0.6, 0.45, '#343a40', 0.2, GY + 1.3, BZ0 + 1.7); bx(0.5, 0.6, 0.45, '#c92a2a', 1.0, GY + 1.3, BZ0 + 1.7);
     for (let k = 0; k < 5; k++) cy(0.05, 0.12, WHITE, 1.6 + (k % 3) * 0.12, GY + 1.07 + Math.floor(k / 3) * 0.12, BZ0 + 1.6);
     // ice-cream chest freezer
     bx(1.6, 0.85, 0.8, WHITE, -7.8, GY + 0.43, bzc + 2.6); bx(1.5, 0.04, 0.7, glassM, -7.8, GY + 0.87, bzc + 2.6);
+    // aisle signs hanging over the gondolas and the fridges, end-cap offers, baskets, bread rack, oil shelf, checkout
+    // impulse rack, card machine screen, CCTV dome, wall clock
+    const hang = (txt, col, x, z, wdt = 2.2) => { const t = word(txt, '#ffffff', 512, 128, `900 78px ${FONT}`, col);
+      for (const s2 of [1, -1]) pl(wdt, 0.5, t, x, GY + h - 1.15, z + s2 * 0.01, s2 > 0 ? 0 : Math.PI);
+      for (const dx of [-wdt / 2 + 0.15, wdt / 2 - 0.15]) bx(0.02, 0.6, 0.02, '#868e96', x + dx, GY + h - 0.6, z); };
+    hang('سناكات', '#e8590c', -14.5, -14.2); hang('مواد غذائية', '#2b8a3e', -10.5, -14.2, 2.6); hang('مشروبات باردة', '#1971c2', -9.5, BZ0 + 1.6, 3.2); hang('قهوة ☕', '#7a4a26', 0.8, BZ0 + 2.6, 1.8);
+    for (const [gx, col] of [[-14.5, '#c92a2a'], [-10.5, '#f59f00']]) { bx(0.9, 1.3, 0.5, col, gx, GY + 0.65, -13.85); bx(0.95, 0.12, 0.55, '#ffffff', gx, GY + 1.32, -13.85);
+      pl(0.8, 0.45, word('عرض', '#ffffff', 256, 128, `900 86px ${FONT}`), gx, GY + 1.0, -13.59, 0, G, true); }
+    for (let k = 0; k < 6; k++) { bx(0.5, 0.2, 0.36, '#e03131', -3.55, GY + 0.12 + k * 0.08, -12.95); }                       // stacked shopping baskets
+    { const bx0 = -0.6, bz0 = -13.4; bx(1.1, 1.5, 0.5, '#ced4da', bx0, GY + 0.75, bz0);
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.14, 3, 8), tm(r === 1 ? '#c08552' : '#d9a066')); m.rotation.z = Math.PI / 2; m.position.set(bx0 - 0.36 + k * 0.24, GY + 0.45 + r * 0.45, bz0 + 0.05); G.add(m); }
+      pl(1.0, 0.25, word('خبز طازج', '#ffffff', 512, 128, `900 74px ${FONT}`, '#c08552'), bx0, GY + 1.62, bz0 + 0.26); }
+    { const oilTex = canvasTex(512, 256, (c) => { c.fillStyle = '#f1f3f5'; c.fillRect(0, 0, 512, 256); const cols = ['#f59f00', '#1971c2', '#2b8a3e', '#c92a2a', '#212529'];
+        for (let r = 0; r < 3; r++) { c.fillStyle = '#868e96'; c.fillRect(0, 80 + r * 84, 512, 6); for (let i = 0; i < 12; i++) { c.fillStyle = cols[(i + r) % 5]; c.beginPath(); c.roundRect(8 + i * 42, 18 + r * 84, 32, 62, 6); c.fill(); c.fillStyle = '#fff'; c.fillRect(14 + i * 42, 40 + r * 84, 20, 12); } } });
+      bx(0.4, 1.8, 3.0, '#ced4da', x0 + 0.45, GY + 0.9, -17.2); pl(2.9, 1.6, new THREE.MeshBasicMaterial({map: oilTex}), x0 + 0.66, GY + 0.95, -17.2, Math.PI / 2);
+      hang('زيوت السيارات', '#495057', x0 + 1.4, -15.5, 2.4); }
+    { for (let k = 0; k < 3; k++) bx(1.0, 0.05, 0.2, '#ced4da', -2.2, GY + 0.35 + k * 0.28, -15.32);                          // impulse rack on the counter front
+      for (let k = 0; k < 15; k++) bx(0.12, 0.16, 0.06, ['#e03131', '#f59f00', '#7048e8', '#2b8a3e', '#1c7ed6'][k % 5], -2.6 + (k % 5) * 0.2, GY + 0.46 + Math.floor(k / 5) * 0.28, -15.3);
+      bx(0.04, 0.3, 0.22, '#212529', -4.4, GY + 1.25, bzc + 1.4); bx(0.02, 0.24, 0.18, glow('#74c0fc'), -4.37, GY + 1.25, bzc + 1.4); // customer screen
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), tm('#212529')); dome.rotation.x = Math.PI; dome.position.set(-1.5, GY + h - 0.31, -13.4); G.add(dome);
+      const clock = canvasTex(128, 128, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill(); c.strokeStyle = '#212529'; c.lineWidth = 6; c.stroke(); c.lineWidth = 5; c.beginPath(); c.moveTo(64, 64); c.lineTo(64, 24); c.moveTo(64, 64); c.lineTo(92, 70); c.stroke(); });
+      pl(0.5, 0.5, clock, -9.5, GY + 3.05, BZ0 + 0.27, 0, G, true); }
     // a customer shopping
-    person('ghutra', 'gscust', -12.5, bzc + 2.2, Math.PI / 2);
     // outside: ATM in the wall, gas cylinder cage, ice chest
     { const ax = x1 - 0.9; bx(1.0, 1.9, 0.5, '#495057', ax, GY + 0.95, fz + 0.22); bx(0.6, 0.45, 0.03, glow('#a5d8ff'), ax, GY + 1.45, fz + 0.48); bx(0.5, 0.06, 0.18, '#212529', ax, GY + 1.08, fz + 0.52);
       pl(0.95, 0.3, word('صراف آلي', '#fff', 512, 160, `900 90px ${FONT}`, '#1c7ed6'), ax, GY + 2.05, fz + 0.48); }
@@ -2777,13 +2838,13 @@ let gasTick = null, gasNight = null;
     const c = VEH.make.camry('#8d939a'); c.position.set(cxo, GY, bzc); G.add(c);
     for (let k = 0; k < 3; k++) { cy(0.3, 0.9, ['#1c7ed6', '#e03131', '#2b8a3e'][k], x1 - 0.8, GY + 0.45, BZ0 + 0.8 + k * 0.7); cy(0.31, 0.04, '#212529', x1 - 0.8, GY + 0.9, BZ0 + 0.8 + k * 0.7); }
     for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.12, 8, 18), tm('#1b1b1d')); t.rotation.x = Math.PI / 2; t.position.set(x0 + 0.8, GY + 0.12 + k * 0.24, BZ0 + 1.0); G.add(t); }
-    person('fuel', 'gsoil', cxo + 2.4, bzc + 1.2, -Math.PI / 2);
+    walker(person('fuel', 'gsoil', cxo + 2.4, bzc + 1.2, 0), [[cxo + 2.6, bzc + 1.8, 3, false, -Math.PI / 2], [cxo - 2.6, bzc + 1.8, 2, false, Math.PI / 2], [cxo - 2.6, bzc - 2.0, 2.5, false, Math.PI / 2], [cxo + 2.6, bzc - 2.0, 2, false, -Math.PI / 2]], 0.9);
     solid(cxo, bzc - 2.5, w, BD - 5);
   }
   // car wash (x 15..29): two bays that open onto the forecourt like the oil-change bay (blue header with the sign, the
   // shutter rolled up): bay ١ an automatic wash, a car inside and a gantry with two upright brushes + a top brush that
   // rolls front to back; bay ٢ a hand wash, a worker with a pressure lance, foam on the car; puddles, vacuum outside
-  let washTick = null;
+  let washTick = null, washer = null;
   { const x0 = 14.6, x1 = 29.6, xm = (x0 + x1) / 2, w = x1 - x0, cxw = xm, h = 4.8, z0 = BZ0, z1 = BZ1, cz = (z0 + z1) / 2, d = z1 - z0;
     bx(w, h, 0.25, '#dee2e6', cxw, GY + h / 2, z0 + 0.12);                                                  // back wall
     for (const x of [x0 + 0.12, xm, x1 - 0.12]) bx(0.25, h, d, '#dee2e6', x, GY + h / 2, cz);               // side walls + the middle wall
@@ -2811,8 +2872,8 @@ let gasTick = null, gasNight = null;
     { const car = VEH.make.camry('#f4f4f0'); car.position.set(b2, GY, cz + 0.4); car.rotation.y = Math.PI / 2; G.add(car);
       const foam = toon({color: '#ffffff'});
       for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 + random('fo' + k) * 0.18, 1), foam); m.position.set(b2 + (random('fx' + k) - 0.5) * 1.7, GY + 1.0 + random('fy' + k) * 0.5, cz + 0.4 + (random('fz' + k) - 0.5) * 3.6); G.add(m); }
-      const wk = person('fuel', 'gswash', b2 + 1.55, cz + 2.4, -Math.PI / 2);
-      cy(0.025, 1.0, '#495057', b2 + 1.2, GY + 1.0, cz + 2.4, G, 0, 1.1);
+      const wk = person('fuel', 'gswash', b2 + 1.55, cz + 2.4, -Math.PI / 2); const lance = cy(0.025, 1.0, '#495057', b2 + 1.2, GY + 1.0, cz + 2.4, G, 0, 1.1);
+      washer = (t) => { const z = cz + 0.4 + Math.sin(t * 0.5) * 2.0, mv = Math.abs(Math.cos(t * 0.5)) > 0.25; wk.g.position.set(b2 + 1.55, GY + animatePerson(wk, t * 6, mv), z); wk.g.rotation.y = -Math.PI / 2; lance.position.set(b2 + 1.2, GY + 1.0, z); lance.rotation.z = 1.1 + Math.sin(t * 3) * 0.15; };
       tube([[b2 + 1.5, GY + 0.9, cz + 2.4], [b2 + 2.2, GY + 0.1, cz + 3.2], [x1 - 0.6, GY + 0.1, z1 - 1], [x1 - 0.6, GY + 0.6, z0 + 1.2]], 0.03, tm('#f59f00'));
       bx(0.8, 0.9, 0.6, '#d9480f', x1 - 0.7, GY + 0.45, z0 + 1.0); }                                  // pressure washer
     const pud = canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(80,110,140,0.45)'); r.addColorStop(1, 'rgba(80,110,140,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); });
@@ -2821,7 +2882,7 @@ let gasTick = null, gasNight = null;
     // vacuum station by the exit
     { const vx = 24, vz = -9.0; bx(0.6, 1.4, 0.6, '#f08c00', vx, GY + 0.7, vz); bx(0.62, 0.2, 0.62, '#1c7ed6', vx, GY + 1.5, vz);
       tube([[vx, GY + 1.3, vz + 0.3], [vx - 0.4, GY + 0.7, vz + 0.9], [vx - 0.8, GY + 0.3, vz + 0.6]], 0.05, tm('#495057')); solid(vx, vz, 0.6, 0.6); }
-    washTick = (t) => { brushes[0].rotation.y = t * 6; brushes[1].rotation.y = -t * 6; brushes[2].rotation.x = t * 5; gantry.position.z = cz + 0.4 + Math.sin(t * 0.4) * 2.4; };
+    washTick = (t) => { washer(t); brushes[0].rotation.y = t * 6; brushes[1].rotation.y = -t * 6; brushes[2].rotation.x = t * 5; gantry.position.z = cz + 0.4 + Math.sin(t * 0.4) * 2.4; };
   }
   // air + water machine at the west side of the forecourt
   { const ax = -26.5, az = 3; bx(0.7, 1.6, 0.5, '#1c7ed6', ax, GY + 0.8, az); bx(0.5, 0.35, 0.03, glow('#d0ebff'), ax, GY + 1.25, az + 0.26);
@@ -2844,16 +2905,33 @@ let gasTick = null, gasNight = null;
   // lamp poles around the edge (double heads), palms are added with the city palms (GAS_PALMS)
   for (const [x, z] of [[-30, 19], [-30, -2], [30, -2], [-30, -14.5]]) { cy(0.12, 8, '#adb5bd', x, GY + 4, z); bx(1.6, 0.12, 0.25, '#adb5bd', x + (x < 0 ? 0.7 : -0.7), GY + 8, z); bx(0.6, 0.1, 0.35, glow('#fff8e6'), x + (x < 0 ? 1.3 : -1.3), GY + 7.94, z); }
   // a waiting driver and a family going to the mosque / shop
-  person('shemagh', 'gsdrv', ISL[0] + 1.5, 14.3, Math.PI);
-  person('abaya', 'gsab', -9, -10.8, Math.PI);
-  person('boy', 'gsboy', -8.2, -10.6, Math.PI);
-  person('thobe', 'gsmos', -22, -10.4, Math.PI * 0.9);
+  walker(person('shemagh', 'gsdrv', ISL[0] + 1.5, 14.3, Math.PI), [[-9.5, 14.6, 4, false, Math.PI], [-20, 15.2], [-25.6, 4.6, 5, false, Math.PI], [-20, 15.2]]);  // driver to the air machine and back
+  // shoppers: a party (a man alone, a mother with a child, a father with his son…) walks in from the city along the road,
+  // crosses the forecourt to the minimarket, goes in through the sliding doors, picks something from the fridges or the
+  // shelves, pays at the till, comes out and walks off back towards the city; then a different party comes.
+  const PARTIES = [['ghutra'], ['abaya', 'girl'], ['shemagh', 'boy'], ['suit'], ['abaya', 'boy'], ['taqiyah'], ['thobe', 'girl'], ['shemagh'], ['abaya', 'abaya'], ['ghutra', 'boy']];
+  const ROUTES = [
+    [[-12.5, -13.0], [-12.5, -20.3, 3, false, Math.PI], [-9, -20.9, 2.5, false, Math.PI]],                         // snacks aisle → fridges
+    [[-6.2, -17.8], [-8.6, -20.4, 4, false, Math.PI]],                                                              // straight to the drinks
+    [[-8.6, -13.2], [-8.6, -13.9, 3, false, Math.PI], [-6.2, -17.8], [-0.2, -19.2, 3, false, Math.PI]],              // offers, then the coffee
+  ];
+  let partyN = 0;
+  const party = (t) => {
+    const kinds = PARTIES[partyN % PARTIES.length], route = ROUTES[partyN % ROUTES.length], n = partyN++;
+    const pts = [[46, 19.9], [25.6, 19.9], [25.6, -7.4], [-2, -9.5], [-5.5, -10.2], [-5.5, -13.4], ...route, [-6.2, -17.6], [-5.9, -14.6], [-3.2, -14.7, 4, false, Math.PI], [-5.5, -13.4], [-5.5, -10.2], [-2, -9.8], [26.2, -7.8], [26.2, 19.6], [46, 19.6]]; // a footpath along the front edge + east side, clear of the cars' lanes
+    let left = kinds.length;
+    kinds.forEach((k, i) => { const dx = i ? -0.5 : 0, dz = i ? 0.35 : 0;
+      walker(person(k, 'gsp' + n + '_' + i, 46, 19.9, 0), pts.map(([x, z, ...r]) => [x + dx, z + dz, ...r]), k === 'girl' || k === 'boy' || kinds.length > 1 ? 0.95 : 1.15,
+        {end: () => { if (--left === 0) setTimeout(() => party(), 2500 + Math.random() * 5000); }}); });
+  };
+  party(); setTimeout(party, 26000);
+  walker(person('thobe', 'gsmos', -22, -10.4, Math.PI * 0.9), [[-12, -7.2, 2], [-21, -9.4], [-24.8, -11.7], [-24.8, -12.0, 9, true], [-24.8, -11.7], [-18, -8.2]]);     // to the mosque, inside, out again
   // night: warm light pools under the canopy, at the lamp poles and in front of the shops (the city's night mode fades them in)
   for (const x of [-13.5, -4.5, 4.5, 13.5]) for (const z of [-3, 4, 11]) LAMPS.push([GS.x + x, GS.z + z]);
   for (const [x, z] of [[-28.7, 19], [-28.7, -2], [28.7, -2], [-28.7, -14.5], [-7.5, -9.5], [8.7, -9.5], [22, -9.5], [-24.8, -9.8]]) LAMPS.push([GS.x + x, GS.z + z]);
   // every frame: cars, attendants, car wash; the pump screens redraw 4× a second
   let acc = 0;
-  gasTick = (t, dt) => { moveCars(Math.min(dt, 0.1)); washTick(t); acc += dt; if (acc < 0.25) return; acc = 0; for (const o of screens) if (o.dirty) { o.dirty = false; drawScreen(o); } };
+  gasTick = (t, dt) => { moveCars(Math.min(dt, 0.1)); washTick(t); walkTick(t); cashTick(t); doorTick(Math.min(dt, 0.1)); acc += dt; if (acc < 0.25) return; acc = 0; for (const o of screens) if (o.dirty) { o.dirty = false; drawScreen(o); } };
 }
 // ---------- مستشفى عمرو (Day 11): on the empty frontage west of the cross street, same place as the episode ----------
 // x -106..-67, z 13..25, three floors (11.4 m): glass ground floor showing the clinic, X-ray, emergency, operating room and
