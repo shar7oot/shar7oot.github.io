@@ -143,8 +143,17 @@ const nameTag = (name, handle, role, color = '#1f6f43') => {
 const roleItems = [];
 const addRole = (p, tg, n, h, icon, role, side = 1.4) => { p.g.traverse((m) => { m.userData.noBake = true; }); roleItems.push({n, h, kind: 'دور', icon, role, obj: p.g, tag: tg, b: {x: 0, z: 0, w: 1, d: 1, f: 0}, noRing: true, side}); };
 const VEH = (() => {
-  const ext = (pts, depth, bevel = 0.04) => { const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); const g = new THREE.ExtrudeGeometry(s, {depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4}); g.translate(0, 0, -(depth - bevel * 2) / 2); return g; };
-  const paint = (c) => new THREE.MeshPhongMaterial({color: c, shininess: 70, specular: '#555'});
+  // profile with rounded corners (r = corner radius, clamped to the edges), extruded with a rounded bevel that stays
+  // inside the outline (bevelOffset), so lamps and grilles on the old outline still sit on the surface
+  const rshape = (pts, r) => { const s = new THREE.Shape(), n = pts.length;
+    if (!r) { pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return s; }
+    for (let i = 0; i < n; i++) { const [px, py] = pts[i], [ax, ay] = pts[(i + n - 1) % n], [bx, by] = pts[(i + 1) % n];
+      const da = Math.hypot(ax - px, ay - py), db = Math.hypot(bx - px, by - py), rr = Math.min(r, da * 0.45, db * 0.45);
+      const x1 = px + (ax - px) / da * rr, y1 = py + (ay - py) / da * rr, x2 = px + (bx - px) / db * rr, y2 = py + (by - py) / db * rr;
+      if (i) s.lineTo(x1, y1); else s.moveTo(x1, y1); s.quadraticCurveTo(px, py, x2, y2); }
+    return s; };
+  const ext = (pts, depth, bevel = 0.04, r = 0) => { const g = new THREE.ExtrudeGeometry(rshape(pts, r), {depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: r ? -bevel : 0, bevelSegments: r ? 4 : 2, curveSegments: r ? 6 : 4}); g.translate(0, 0, -(depth - bevel * 2) / 2); return g; };
+  const paint = (c) => new THREE.MeshPhongMaterial({color: c, shininess: 110, specular: '#8a8a8a'});
   const glass = new THREE.MeshPhongMaterial({color: '#1c2733', shininess: 120, specular: '#888'}), dark = tm('#1f2126'), black = tm('#0f1012'), chrome = new THREE.MeshPhongMaterial({color: '#d5d9de', shininess: 120, specular: '#fff'}), tyre = tm('#151618');
   const head = new THREE.MeshBasicMaterial({color: '#f4f8ff'}), amber = new THREE.MeshBasicMaterial({color: '#ffa94d'}), tail = new THREE.MeshBasicMaterial({color: '#d6232d'}), plate = tm('#f8f9fa');
   const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 18);
@@ -157,27 +166,42 @@ const VEH = (() => {
     if (text) { c.font = `900 ${Math.round(h * 0.56)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = ink; c.fillText(text, w / 2, h * 0.4); }
   });
   const decal = (g, tex, w, h, p, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tex, transparent: true, depthWrite: false})); m.position.set(...p); m.rotation.y = ry; g.add(m); return m; };
+  // tyre: a lathe with a rounded shoulder and sidewall (not a flat cylinder); rim: dished disc, 5 spokes, centre cap
+  const TYRE = new THREE.LatheGeometry([[0.6, -0.5], [0.84, -0.5], [0.94, -0.46], [0.99, -0.36], [1, -0.2], [1, 0.2], [0.99, 0.36], [0.94, 0.46], [0.84, 0.5], [0.6, 0.5]].map(([a, b]) => new THREE.Vector2(a, b)), 22);
   const wheel = (g, x, z, r, w, rim = chrome, hubcap = false) => {
-    P(CYL, tyre, [x, r, z], [r, w, r], [Math.PI / 2, 0, 0], g);
-    P(CYL, rim, [x, r, z + Math.sign(z) * 0.005], [r * (hubcap ? 0.7 : 0.62), w + 0.01, r * (hubcap ? 0.7 : 0.62)], [Math.PI / 2, 0, 0], g);
-    if (!hubcap) for (let k = 0; k < 5; k++) P(B, dark, [x + Math.cos(k * 1.257) * r * 0.32, r + Math.sin(k * 1.257) * r * 0.32, z + Math.sign(z) * (w / 2 + 0.006)], [r * 0.12, r * 0.12, 0.01], null, g);
+    const sd = Math.sign(z) || 1;
+    P(TYRE, tyre, [x, r, z], [r, w, r], [Math.PI / 2, 0, 0], g);
+    P(CYL, hubcap ? rim : dark, [x, r, z + sd * 0.004], [r * (hubcap ? 0.7 : 0.62), w * 0.9, r * (hubcap ? 0.7 : 0.62)], [Math.PI / 2, 0, 0], g);
+    if (hubcap) return;
+    P(CYL, rim, [x, r, z + sd * (w * 0.45)], [r * 0.62, 0.03, r * 0.62], [Math.PI / 2, 0, 0], g);          // rim lip
+    P(CYL, dark, [x, r, z + sd * (w * 0.46)], [r * 0.54, 0.03, r * 0.54], [Math.PI / 2, 0, 0], g);          // dark dish behind the spokes
+    for (let k = 0; k < 5; k++) { const a = k * 1.2566 + 0.3; P(B, rim, [x + Math.cos(a) * r * 0.29, r + Math.sin(a) * r * 0.29, z + sd * (w * 0.47 + 0.012)], [r * 0.54, r * 0.13, 0.025], [0, 0, a], g); }
+    P(CYL, rim, [x, r, z + sd * (w * 0.47 + 0.02)], [r * 0.13, 0.03, r * 0.13], [Math.PI / 2, 0, 0], g);  // centre cap
   };
   const plates = (g, front, back, yf, yb) => { P(B, plate, [front + 0.02, yf, 0], [0.02, 0.11, 0.4], null, g); P(B, plate, [back - 0.02, yb, 0], [0.02, 0.11, 0.4], null, g); };
   const mirrors = (g, x, y, W, mat) => { for (const s of [-1, 1]) { P(B, mat, [x, y, s * (W / 2 + 0.1)], [0.1, 0.1, 0.16], null, g); P(B, black, [x - 0.02, y - 0.06, s * (W / 2 + 0.03)], [0.05, 0.03, 0.06], null, g); } };
   // passenger cars: lower body + greenhouse + roof, pillars, door gaps, bumpers, lights
   const car = (col, d) => {
     const g = new THREE.Group(), body = paint(col), W = d.W;
-    P(ext(d.body, W, 0.06), body, [0, 0, 0], null, null, g);
-    P(ext(d.cab, W - 0.14, 0.04), glass, [0, 0, 0], null, null, g);
+    P(ext(d.body, W, 0.12, 0.22), body, [0, 0, 0], null, null, g);
+    P(ext(d.cab, W - 0.2, 0.09, 0.14), glass, [0, 0, 0], null, null, g);
     const [a, r0, r1, c] = d.cab;
-    P(ext([[a[0] - 0.02, a[1]], [r0[0], r0[1] + 0.035], [r1[0], r1[1] + 0.035], [c[0] + 0.02, c[1]], [r1[0] - 0.02, r1[1] - 0.03], [r0[0] + 0.02, r0[1] - 0.03]], W - 0.1, 0.03), body, [0, 0, 0], null, null, g); // roof + A/C pillars band
+    P(ext([[a[0] - 0.02, a[1]], [r0[0], r0[1] + 0.035], [r1[0], r1[1] + 0.035], [c[0] + 0.02, c[1]], [r1[0] - 0.02, r1[1] - 0.03], [r0[0] + 0.02, r0[1] - 0.03]], W - 0.16, 0.07, 0.12), body, [0, 0, 0], null, null, g); // roof + A/C pillars band
+    // black wheel arches, side skirt, beltline chrome under the windows, shark-fin aerial, front lower lip
+    for (const s of [-1, 1]) {
+      for (const wx of [d.wf, d.wb]) P(new THREE.TorusGeometry(d.wr + 0.06, 0.045, 6, 20, Math.PI), black, [wx, d.wr + 0.02, s * (W / 2 - 0.06)], [1, 1, 1.4], null, g);
+      P(B, black, [(d.wf + d.wb) / 2, d.low + 0.03, s * (W / 2 - 0.05)], [d.wf - d.wb - 2 * d.wr - 0.2, 0.07, 0.06], null, g);
+      P(B, chrome, [(a[0] + c[0]) / 2, a[1] + 0.005, s * (W / 2 - 0.1)], [a[0] - c[0], 0.025, 0.02], null, g);
+    }
+    P(B, black, [r1[0] + 0.15, r1[1] + 0.07, 0], [0.18, 0.07, 0.05], null, g);
+    P(B, black, [d.front - 0.06, d.low + 0.03, 0], [0.12, 0.06, W - 0.4], null, g);
     P(B, body, [d.bpX, (a[1] + r0[1]) / 2 + 0.02, 0], [0.1, r0[1] - a[1], W - 0.11], null, g);                               // B-pillar
     for (const s of [-1, 1]) { P(B, dark, [d.bpX, d.low + 0.32, s * (W / 2 + 0.002)], [0.012, 0.5, 0.01], null, g); P(B, dark, [d.door2, d.low + 0.32, s * (W / 2 + 0.002)], [0.012, 0.5, 0.01], null, g); P(B, chrome, [d.bpX + 0.35, d.low + 0.52, s * (W / 2 + 0.01)], [0.14, 0.025, 0.02], null, g); } // door gaps + handles
     // front: headlights, grille, lower intake; rear: tail lights
     const F = d.front, R = d.rear;
     for (const s of [-1, 1]) {
-      P(B, head, [F - 0.06, d.low + 0.5, s * (W / 2 - 0.27)], [0.12, 0.09, 0.38], [0, s * 0.25, 0], g);
-      P(B, tail, [R + 0.05, d.low + 0.56, s * (W / 2 - 0.22)], [0.1, 0.1, 0.36], [0, -s * 0.2, 0], g);
+      P(B, head, [F - 0.2, d.low + 0.47, s * (W / 2 - 0.36)], [0.14, 0.09, 0.36], [0, s * 0.12, 0], g);
+      P(B, tail, [R + 0.1, d.low + 0.56, s * (W / 2 - 0.26)], [0.1, 0.1, 0.38], [0, -s * 0.28, 0], g);
     }
     P(B, d.grille === 'big' ? black : dark, [F + 0.01, d.low + 0.24, 0], [0.04, d.grille === 'big' ? 0.24 : 0.14, W - 0.5], null, g);
     P(B, dark, [F - 0.02, d.low + 0.48, 0], [0.04, 0.06, W - 0.95], null, g);
@@ -236,15 +260,17 @@ const VEH = (() => {
   };
   // «شاص»: boxy single cab, long flat hood with a raised centre, separate flat fenders, tall grille, steel bumper,
   // high tub with tall sides, big tyres with black flares and the snorkel up the right A-pillar
+  // rounded box: a rectangle profile with rounded corners, extruded with a rounded bevel (for the boxy pickups)
+  const RB = (mat, [x, y, z], [w, h, d], g, r = 0.07) => P(ext([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], d, Math.min(r, d * 0.3), Math.min(r * 1.6, w * 0.3, h * 0.3)), mat, [0, 0, z], null, null, g);
   const shas = (col) => { // matched to the customer's photos (champagne single-cab 79 pickup)
     const g = new THREE.Group(), body = paint(col), W = 1.87, steel = tm('#2a2b2e');
     P(B, black, [0, 0.62, 0], [4.8, 0.22, 1.2], null, g);                                                   // ladder frame
-    P(B, body, [1.8, 1.05, 0], [1.55, 0.5, W - 0.26], null, g);                                             // engine bay
-    P(ext([[1.02, 1.28], [2.56, 1.28], [2.6, 1.33], [1.05, 1.36]], W - 0.26, 0.02), body, [0, 0, 0], null, null, g); // flat bonnet
-    P(ext([[1.15, 1.34], [2.45, 1.32], [2.42, 1.4], [1.2, 1.43]], 0.95, 0.03), body, [0, 0, 0], null, null, g);      // raised bulge
-    for (const s of [-1, 1]) P(ext([[1.0, 0.86], [2.6, 0.86], [2.6, 1.2], [1.12, 1.23]], 0.26, 0.03), body, [0, 0, s * (W / 2 - 0.13)], null, null, g); // fenders
-    P(ext([[-0.2, 0.84], [1.05, 0.84], [1.05, 1.36], [0.9, 1.95], [-0.2, 1.97]], W, 0.05), body, [0, 0, 0], null, null, g); // cab
-    P(ext([[-0.06, 1.44], [0.95, 1.44], [0.83, 1.87], [-0.06, 1.88]], W + 0.02, 0.01), glass, [0, 0, 0], null, null, g);  // door windows
+    RB(body, [1.8, 1.05, 0], [1.55, 0.5, W - 0.26], g);                                             // engine bay
+    P(ext([[1.02, 1.28], [2.56, 1.28], [2.6, 1.33], [1.05, 1.36]], W - 0.26, Math.max(0.02, 0.05), 0.12), body, [0, 0, 0], null, null, g); // flat bonnet
+    P(ext([[1.15, 1.34], [2.45, 1.32], [2.42, 1.4], [1.2, 1.43]], 0.95, Math.max(0.03, 0.05), 0.12), body, [0, 0, 0], null, null, g);      // raised bulge
+    for (const s of [-1, 1]) P(ext([[1.0, 0.86], [2.6, 0.86], [2.6, 1.2], [1.12, 1.23]], 0.26, Math.max(0.03, 0.05), 0.12), body, [0, 0, s * (W / 2 - 0.13)], null, null, g); // fenders
+    P(ext([[-0.2, 0.84], [1.05, 0.84], [1.05, 1.36], [0.9, 1.95], [-0.2, 1.97]], W, Math.max(0.05, 0.05), 0.12), body, [0, 0, 0], null, null, g); // cab
+    P(ext([[-0.06, 1.44], [0.95, 1.44], [0.83, 1.87], [-0.06, 1.88]], W + 0.02, Math.max(0.01, 0.05), 0.12), glass, [0, 0, 0], null, null, g);  // door windows
     P(B, glass, [0.99, 1.65, 0], [0.03, 0.5, W - 0.22], [0, 0, 0.22], g);                                    // upright windscreen
     P(B, glass, [-0.21, 1.68, 0], [0.02, 0.3, W - 0.6], null, g);                                            // small rear window
     for (const s of [-1, 1]) { P(B, dark, [0.47, 1.12, s * (W / 2 + 0.005)], [0.012, 0.62, 0.01], null, g); P(B, black, [0.78, 1.3, s * (W / 2 + 0.012)], [0.15, 0.03, 0.02], null, g); }
@@ -253,15 +279,15 @@ const VEH = (() => {
     for (let k = 0; k < 5; k++) P(B, dark, [2.635, 0.95 + k * 0.075, 0], [0.01, 0.025, 1.02], null, g);
     P(B, chrome, [2.645, 1.12, 0], [0.02, 0.05, 1.04], null, g);
     for (const s of [-1, 1]) { P(B, chrome, [2.615, 1.12, s * 0.72], [0.035, 0.27, 0.31], null, g); P(B, head, [2.635, 1.12, s * 0.72], [0.03, 0.21, 0.25], null, g); }
-    P(B, steel, [2.72, 0.74, 0], [0.18, 0.26, W + 0.08], null, g);
+    RB(steel, [2.72, 0.74, 0], [0.18, 0.26, W + 0.08], g);
     for (const s of [-1, 1]) P(B, amber, [2.815, 0.76, s * (W / 2 - 0.12)], [0.01, 0.09, 0.2], null, g);
     // tub with tall sides, vertical tail lamps, black step bumper
-    P(B, body, [-1.45, 1.03, 0], [2.4, 0.08, W - 0.08], null, g);
-    for (const s of [-1, 1]) P(B, body, [-1.45, 1.3, s * (W / 2 - 0.04)], [2.4, 0.52, 0.07], null, g);
-    P(B, body, [-2.62, 1.3, 0], [0.07, 0.52, W - 0.05], null, g); P(B, body, [-0.28, 1.3, 0], [0.07, 0.52, W - 0.05], null, g);
-    P(B, body, [-1.45, 0.83, 0], [2.4, 0.36, W - 0.25], null, g);
+    RB(body, [-1.45, 1.03, 0], [2.4, 0.08, W - 0.08], g);
+    for (const s of [-1, 1]) RB(body, [-1.45, 1.3, s * (W / 2 - 0.04)], [2.4, 0.52, 0.07], g);
+    RB(body, [-2.62, 1.3, 0], [0.07, 0.52, W - 0.05], g); RB(body, [-0.28, 1.3, 0], [0.07, 0.52, W - 0.05], g);
+    RB(body, [-1.45, 0.83, 0], [2.4, 0.36, W - 0.25], g);
     for (const s of [-1, 1]) { P(B, tail, [-2.665, 1.36, s * (W / 2 - 0.1)], [0.03, 0.22, 0.13], null, g); P(B, amber, [-2.665, 1.18, s * (W / 2 - 0.1)], [0.03, 0.1, 0.13], null, g); }
-    P(B, steel, [-2.72, 0.72, 0], [0.14, 0.16, W - 0.1], null, g);
+    RB(steel, [-2.72, 0.72, 0], [0.14, 0.16, W - 0.1], g);
     plates(g, 2.82, -2.79, 0.74, 0.95);
     mirrors(g, 0.95, 1.6, W, black);
     // black steel wheels under big black flares
@@ -287,9 +313,9 @@ const VEH = (() => {
   const datsun = (col) => {
     const g = new THREE.Group(), body = paint(col), W = 1.65;
     P(B, black, [0, 0.5, 0], [4.3, 0.16, 1.0], null, g);
-    P(ext([[0.75, 0.6], [2.3, 0.6], [2.33, 0.95], [2.25, 1.02], [0.8, 1.06]], W, 0.04), body, [0, 0, 0], null, null, g); // front + hood
-    P(ext([[-0.25, 0.6], [0.8, 0.6], [0.8, 1.06], [0.62, 1.56], [-0.25, 1.58]], W, 0.04), body, [0, 0, 0], null, null, g); // cab
-    P(ext([[-0.14, 1.1], [0.72, 1.1], [0.58, 1.5], [-0.14, 1.51]], W + 0.02, 0.01), glass, [0, 0, 0], null, null, g);
+    P(ext([[0.75, 0.6], [2.3, 0.6], [2.33, 0.95], [2.25, 1.02], [0.8, 1.06]], W, Math.max(0.04, 0.05), 0.12), body, [0, 0, 0], null, null, g); // front + hood
+    P(ext([[-0.25, 0.6], [0.8, 0.6], [0.8, 1.06], [0.62, 1.56], [-0.25, 1.58]], W, Math.max(0.04, 0.05), 0.12), body, [0, 0, 0], null, null, g); // cab
+    P(ext([[-0.14, 1.1], [0.72, 1.1], [0.58, 1.5], [-0.14, 1.51]], W + 0.02, Math.max(0.01, 0.05), 0.12), glass, [0, 0, 0], null, null, g);
     P(B, glass, [0.73, 1.31, 0], [0.03, 0.42, W - 0.18], [0, 0, 0.35], g);
     for (const s of [-1, 1]) { P(B, dark, [0.22, 0.85, s * (W / 2 + 0.003)], [0.012, 0.45, 0.01], null, g); P(B, chrome, [0.5, 1.0, s * (W / 2 + 0.01)], [0.12, 0.025, 0.02], null, g); }
     P(B, dark, [2.33, 0.82, 0], [0.03, 0.18, 0.75], null, g);
@@ -297,9 +323,9 @@ const VEH = (() => {
     for (const s of [-1, 1]) { P(B, head, [2.34, 0.83, s * 0.58], [0.03, 0.14, 0.24], null, g); P(B, amber, [2.34, 0.7, s * 0.6], [0.03, 0.06, 0.16], null, g); }
     P(B, chrome, [2.4, 0.6, 0], [0.08, 0.12, W + 0.04], null, g); P(B, chrome, [-2.32, 0.62, 0], [0.08, 0.1, W], null, g);
     // bed with low sides
-    P(B, body, [-1.3, 0.78, 0], [2.0, 0.35, W - 0.1], null, g);
-    for (const s of [-1, 1]) P(B, body, [-1.3, 1.08, s * (W / 2 - 0.035)], [2.0, 0.3, 0.06], null, g);
-    P(B, body, [-2.27, 1.08, 0], [0.06, 0.3, W - 0.05], null, g); P(B, body, [-0.33, 1.08, 0], [0.06, 0.3, W - 0.05], null, g);
+    RB(body, [-1.3, 0.78, 0], [2.0, 0.35, W - 0.1], g);
+    for (const s of [-1, 1]) RB(body, [-1.3, 1.08, s * (W / 2 - 0.035)], [2.0, 0.3, 0.06], g);
+    RB(body, [-2.27, 1.08, 0], [0.06, 0.3, W - 0.05], g); RB(body, [-0.33, 1.08, 0], [0.06, 0.3, W - 0.05], g);
     for (const s of [-1, 1]) P(B, tail, [-2.31, 0.9, s * (W / 2 - 0.15)], [0.03, 0.14, 0.2], null, g);
     plates(g, 2.42, -2.36, 0.62, 0.78);
     mirrors(g, 0.7, 1.18, W, chrome);
@@ -318,7 +344,19 @@ const VEH = (() => {
     ['shas', ['#cdbb98', '#cdbb98', '#f4f4f0', '#f4f4f0', '#d6c7a6']],   // champagne / beige like the photos, and white
     ['datsun', ['#f4f4f0', '#f4f4f0', '#9cc3e6', '#b8322c', '#d9cdb1']],
   ];
-  const make = {camry, accent, taxi, shas, datsun, police};
+  const mergeCar = (g) => {
+    g.updateMatrixWorld(true); const by = new Map(), keep = [];
+    g.traverse((m) => { if (!m.isMesh) return; const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
+      if (!geo.attributes.uv) { keep.push(m); return; } (by.get(m.material) ?? by.set(m.material, []).get(m.material)).push(geo); });
+    const out = new THREE.Group();
+    for (const [mat, list] of by) { let n = 0; for (const q of list) n += q.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
+      for (const q of list) { pos.set(q.attributes.position.array, o * 3); nor.set(q.attributes.normal.array, o * 3); uv.set(q.attributes.uv.array, o * 2); o += q.attributes.position.count; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const m = new THREE.Mesh(geo, mat); m.castShadow = !mat.transparent; m.receiveShadow = true; out.add(m); }
+    keep.forEach((m) => { m.removeFromParent(); out.add(m); });
+    return out; };
+  const make = Object.fromEntries(Object.entries({camry, accent, taxi, shas, datsun, police}).map(([k, f]) => [k, (...a) => mergeCar(f(...a))]));
   return {make, siren, paint, P, ext, wheel, glass, head, tail, amber, black, dark, chrome,
     random: (seed) => { const [k, cols] = KINDS[Math.floor(random('vk' + seed) * KINDS.length)]; return make[k](cols[Math.floor(random('vc' + seed) * cols.length)]); }};
 })();
@@ -492,6 +530,8 @@ for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] 
   for (const L of SWL) for (const ax of ['x', 'z']) { if (ax === 'x' && L === 0) continue; // the other streets (same spots as the night lamps)
     SW_SEGS.forEach(([a, b], si) => [a + 7, (a + b) / 2, b - 7].forEach((u, k) => { const off = L + ((k + si) % 2 ? 1 : -1) * (L === 0 ? 8.3 : 7.5); lamps.push(ax === 'x' ? [u, off] : [off, u]); })); }
   for (let i = palms.length - 1; i >= 0; i--) if (lamps.some(([x, z]) => Math.hypot(palms[i][0] - x, palms[i][1] - z) < 2.5)) palms.splice(i, 1); }
+for (let x = -227; x <= -175; x += 8) palms.push([x, -50.4, random('gp' + x)]); // محطة شرحوت (Day 15): palms behind the back row and along the sides
+for (const x of [-233.4, -168.6]) for (let z = -44; z <= -12; z += 8) palms.push([x, z, random('gq' + x + z)]);
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
@@ -683,6 +723,7 @@ const natureFx = {mist: [], ripples: []};
     if (Math.abs(x) < 40 && z < -176 && z > -200) continue; // clearing around the welcome sign posts
     if (x < -164 && x > -246 && z > -8 && z < 62) continue; // clearing for مزرعة أمين للدواجن (FARM, west of the main street's end)
     if (x > 163 && x < 234 && Math.abs(z) < 38) continue;   // محطة باصات شرحوت (Day 14, past the east end of the main street)
+    if (x > -242 && x < -160 && z > -58 && z < 6) continue;  // محطة شرحوت (Day 15) + the road west to it
     if (Math.abs(x) < 34 && z < -330) continue;             // the lake / waterfall
     const s = 0.8 + random('fs' + n) * 0.9;
     (random('ft' + n) < 0.6 ? pines : rounds).push([x, z, s, random('fc' + n)]);
@@ -828,12 +869,12 @@ const PEOPLE = (() => {
     const sport = kind.startsWith('sport'); // school football kit: sport1 = green team, sport2 = blue team
     const kid = kind === 'boy' || kind === 'girl' || sport;
     const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
-    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' ? tm('#1971c2') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'police' || kind === 'traffic' ? tm('#b9a37b') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
+    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' ? tm('#1971c2') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'fuel' ? tm('#1f3b63') : kind === 'police' || kind === 'traffic' ? tm('#b9a37b') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
     const legs = [], arms = [];
     const body = new THREE.Group(); g.add(body);
     // body
-    if (kind === 'cd') { // civil-defence firefighter: navy coverall, lime + silver reflective bands, boots
-      const LIME = tm('#d8f5a2'), SIL = tm('#dee2e6');
+    if (kind === 'cd' || kind === 'fuel') { // civil-defence firefighter: navy coverall, lime + silver reflective bands, boots (fuel attendant: same coverall in station blue with orange bands)
+      const LIME = tm(kind === 'fuel' ? '#f39a2b' : '#d8f5a2'), SIL = tm('#dee2e6');
       part(G.jacket, robe, [0, 0, 0], [1, 1, 0.74], [0, 0, 0], body);
       part(G.limb, robe, [0, 0.83, 0], [0.205, 0.12, 0.152], [0, 0, 0], body);
       part(G.limb, LIME, [0, 1.0, 0], [0.208, 0.05, 0.156], [0, 0, 0], body); part(G.limb, SIL, [0, 1.06, 0], [0.21, 0.025, 0.157], [0, 0, 0], body);
@@ -925,7 +966,7 @@ const PEOPLE = (() => {
       part(G.limb, ['nurse', 'surgeon', 'patient'].includes(kind) || sport ? skin : sleeve, [0, -0.13, 0], [0.045, 0.27, 0.045], [0, 0, 0], el); // scrubs + gowns: short sleeves
       if (['nurse', 'surgeon', 'patient'].includes(kind) || sport) part(G.limb, sleeve, [0, 0.0, 0], [0.051, 0.06, 0.051], [0, 0, 0], el);
       if (kind === 'thobe' || kind === 'shemagh' || kind === 'ghutra' || kind === 'taqiyah' || kind === 'boy') part(G.limb, M.white, [0, -0.255, 0], [0.047, 0.03, 0.047], [0, 0, 0], el); // cuff
-      if (kind === 'cd') part(G.limb, tm('#d8f5a2'), [0, -0.18, 0], [0.05, 0.035, 0.05], [0, 0, 0], el);
+      if (kind === 'cd' || kind === 'fuel') part(G.limb, tm(kind === 'fuel' ? '#f39a2b' : '#d8f5a2'), [0, -0.18, 0], [0.05, 0.035, 0.05], [0, 0, 0], el);
       hand(el, kind === 'surgeon' ? tm('#74c0fc') : skin, -0.27).scale.x = s; // surgeons: blue gloves
       sh.rotation.z = s * 0.06; arms.push(sh);
     }
@@ -944,7 +985,7 @@ const PEOPLE = (() => {
       part(G.cone, skin, [0, -0.008, 0.115], [0.017, 0.045, 0.018], [-0.25, 0, 0], head);                        // nose
       part(G.sph, M.lip, [0, -0.052, 0.098], [0.026, 0.007, 0.007], [0, 0, 0], head);                            // lips
     }
-    const man = ['shemagh', 'ghutra', 'taqiyah', 'thobe', 'suit', 'cd', 'doctor', 'patient'].includes(kind);
+    const man = ['shemagh', 'ghutra', 'taqiyah', 'thobe', 'suit', 'cd', 'fuel', 'doctor', 'patient'].includes(kind);
     if (man) {
       const full = r('bd') < 0.6;
       if (full) part(G.beard, M.hair, [0, -0.01, 0.01], [0.108, 0.128, 0.12], [0, 0, 0], head);
@@ -989,6 +1030,10 @@ const PEOPLE = (() => {
       part(G.limb, robe, [0, 0.155, -0.015], [0.14, 0.012, 0.15], [-0.12, 0, 0], head);
       part(G.box, tm('#111317'), [0, 0.07, 0.115], [0.16, 0.012, 0.085], [0.3, 0, 0], head);
       part(G.sph, tm('#d4af37'), [0, 0.12, 0.125], [0.026, 0.03, 0.008], [0, 0, 0], head);
+    }
+    if (kind === 'fuel') { // orange station cap with a navy visor
+      part(G.cap, tm('#f39a2b'), [0, 0.035, -0.01], [0.122, 0.11, 0.13], [-0.12, 0, 0], head);
+      part(G.box, tm('#1f3b63'), [0, 0.04, 0.12], [0.2, 0.012, 0.1], [0.12, 0, 0], head);
     }
     if (kind === 'cd') { // yellow fire helmet with a brim and a lime band
       const HY = tm('#fcc419');
@@ -2425,6 +2470,334 @@ const drawBusScreens = () => {
     sc.t.needsUpdate = true;
   }
 };
+// ---------- محطة شرحوت (Day 15): the fuel station at the west entrance, on the main street across from مزرعة أمين ----------
+// Same station as the episode, in full detail: a paved road continues the main street west; the forecourt has a canopy
+// (white deck, orange + blue fascia with «محطة شرحوت», LED panels underneath) over two rows of three islands, each
+// island with a dispenser (screens for riyals / litres / price per litre on both faces, 91 green, 95 red, diesel yellow
+// nozzles in holsters, hoses from the risers), crash posts, bin, paper towels, squeegee bucket and an extinguisher.
+// Safety: no-smoking signs and an emergency stop on the columns. Underground tanks show as coloured manhole lids + fill
+// points, with the vent stack in the corner. Behind: the station mosque (dome + minaret, toilets), the minimarket with
+// a glass front (gondolas, lit drinks fridges, cashier, coffee corner), ATM, gas-cylinder cage and ice chest outside,
+// an oil-change bay and a drive-through car wash. A price pylon on the corner, an air + water machine, palms and lamps.
+// Cars stand at the pumps with the nozzle in their tank (the screens count up), attendants in station overalls.
+const GS = {x: -201, z: -26}, GY = 0.2;                       // plot centre (world) and the forecourt level
+const GAS_SOLIDS = [];                                         // walk-mode blocks (world x, z, w, d)
+let gasTick = null;
+{
+  const G = new THREE.Group(); G.position.set(GS.x, 0, GS.z); city.add(G);
+  const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 18);
+  const steel = new THREE.MeshPhongMaterial({color: '#c9ced4', shininess: 90, specular: '#e9ecef'});
+  const glassM = new THREE.MeshPhongMaterial({color: '#9fc6de', shininess: 140, specular: '#ffffff', transparent: true, opacity: 0.32, depthWrite: false});
+  const glow = (c) => new THREE.MeshBasicMaterial({color: c});
+  const ORANGE = '#f39a2b', BLUE = '#1f5fbf', NAVY = '#1f3b63', WHITE = '#f8f9fa';
+  const bx = (w, h, d, mat, x, y, z, par = G, ry = 0) => { const m = new THREE.Mesh(B, typeof mat === 'string' ? tm(mat) : mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; par.add(m); return m; };
+  const cy = (r, h, mat, x, y, z, par = G, rx = 0, rz = 0) => { const m = new THREE.Mesh(CYL, typeof mat === 'string' ? tm(mat) : mat); m.scale.set(r, h, r); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; par.add(m); return m; };
+  const pl = (w, h, map, x, y, z, ry = 0, par = G, tr = false) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), map.isMaterial ? map : new THREE.MeshBasicMaterial({map, transparent: tr, depthWrite: !tr})); m.position.set(x, y, z); m.rotation.y = ry; par.add(m); return m; };
+  const flat = (w, h, map, x, z, rz = 0, y = GY + 0.012) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map, transparent: true, depthWrite: false})); m.rotation.set(-Math.PI / 2, 0, rz); m.position.set(x, y, z); G.add(m); return m; };
+  const solid = (x, z, w, d) => GAS_SOLIDS.push({x: GS.x + x, z: GS.z + z, w, d});
+  const word = (txt, col, w = 512, h = 128, font = `900 80px ${FONT}`, bg = null) => canvasTex(w, h, (c) => { if (bg) { c.fillStyle = bg; c.fillRect(0, 0, w, h); } else c.clearRect(0, 0, w, h); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = col; c.fillText(txt, w / 2, h / 2 + 4); });
+  const person = (kind, seed, x, z, ry) => { const p = PEOPLE(kind, seed); p.g.position.set(x, GY, z); p.g.rotation.y = ry; animatePerson(p, 0, false); G.add(p.g); return p; };
+  const tube = (pts, r, mat) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, r, 7), mat); m.castShadow = true; G.add(m); return m; };
+
+  // ---- the road: the main street carries on west past the ring road to the station and the farm ----
+  { const road = new THREE.Mesh(B, tm('#3a3d44')); road.scale.set(68, 0.2, 7.4); road.position.set(-234 + 34 - GS.x, 0.1, -GS.z); road.receiveShadow = true; G.add(road);
+    for (let x = -232; x < -168; x += 6) bx(3, 0.02, 0.18, glow('#f1f3f5'), x - GS.x, 0.205, -GS.z);
+    for (const s of [-1, 1]) bx(68, 0.02, 0.14, glow('#f1f3f5'), -200 - GS.x, 0.205, -GS.z + s * 3.45); }
+
+  // ---- the forecourt: concrete slab with saw-cut joints, kerbs, driveways onto the road ----
+  const slabTex = canvasTex(512, 512, (c) => { c.fillStyle = '#d3cfc6'; c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(${90 + Math.random() * 60},${85 + Math.random() * 60},${80 + Math.random() * 50},0.07)`; c.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 4, 2 + Math.random() * 4); }
+    c.strokeStyle = 'rgba(60,60,60,0.35)'; c.lineWidth = 3; c.strokeRect(0, 0, 512, 512);
+    c.fillStyle = 'rgba(70,60,50,0.10)'; c.beginPath(); c.ellipse(300, 220, 60, 30, 0.3, 0, 7); c.fill(); }, true);
+  slabTex.repeat.set(12, 9);
+  { const s = new THREE.Mesh(B, toon({map: slabTex})); s.scale.set(62, 0.25, 45.8); s.position.set(0, GY - 0.125, -0.5); s.receiveShadow = true; G.add(s); }
+  for (const z of [-23.3]) bx(62, 0.3, 0.3, '#bfb9ad', 0, GY + 0.05, z);
+  for (const x of [-31, 31]) bx(0.3, 0.3, 45.6, '#bfb9ad', x, GY + 0.05, -0.5);
+  // front planters between the two driveways and at the corners (kerbs + low shrubs + flowers)
+  const shrub = toon({color: '#3f8f3a'}), flower = toon({color: '#e64980'});
+  for (const [x0, x1] of [[-31, -25], [-9, 9], [25, 31]]) {
+    const w = x1 - x0, cxp = (x0 + x1) / 2; bx(w, 0.45, 1.6, '#e9e4da', cxp, GY + 0.22, 21.5); bx(w - 0.3, 0.1, 1.3, '#6b4f35', cxp, GY + 0.46, 21.5);
+    for (let x = x0 + 0.7; x < x1 - 0.4; x += 1.1) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), random('gsh' + x) > 0.75 ? flower : shrub); m.position.set(x, GY + 0.75, 21.5 + (random('gsz' + x) - 0.5) * 0.4); m.scale.y = 0.8; m.castShadow = true; G.add(m); }
+  }
+  // painted arrows + «دخول» / «خروج» on the driveways, white lane lines under the canopy
+  const arrow = canvasTex(128, 256, (c) => { c.clearRect(0, 0, 128, 256); c.fillStyle = '#f8f9fa'; c.beginPath(); c.moveTo(64, 8); c.lineTo(120, 92); c.lineTo(82, 92); c.lineTo(82, 248); c.lineTo(46, 248); c.lineTo(46, 92); c.lineTo(8, 92); c.closePath(); c.fill(); });
+  flat(1.4, 2.8, arrow, -17, 18.2, 0); flat(1.4, 2.8, arrow, 17, 18.2, Math.PI);
+  flat(4.2, 1.05, word('دخول', '#f8f9fa'), -17, 15.6); flat(4.2, 1.05, word('خروج', '#f8f9fa'), 17, 15.6, Math.PI);
+  for (const z of [-4.6, 4.3, 13.6]) bx(36, 0.01, 0.12, glow('#f1f3f5'), 0, GY + 0.006, z);
+
+  // ---- canopy: deck, fascia with the name, LED panels, columns on the islands ----
+  const CX0 = -18, CX1 = 18, CZ0 = -7, CZ1 = 15, CH = 5.6, CT = 1.25, ccz = (CZ0 + CZ1) / 2;
+  bx(CX1 - CX0, CT, CZ1 - CZ0, WHITE, 0, CH + CT / 2, ccz);
+  for (const [w, x, z, ry] of [[CX1 - CX0, 0, CZ1, 0], [CX1 - CX0, 0, CZ0, Math.PI], [CZ1 - CZ0, CX1, ccz, Math.PI / 2], [CZ1 - CZ0, CX0, ccz, -Math.PI / 2]]) {
+    const nx = Math.sin(ry), nz = Math.cos(ry);
+    bx(w + 0.06, 0.34, 0.06, ORANGE, x + nx * 0.02, CH + 0.17, z + nz * 0.02, G, ry);                   // orange band along the bottom
+    bx(w + 0.06, 0.08, 0.06, BLUE, x + nx * 0.02, CH + 0.38, z + nz * 0.02, G, ry);                     // thin blue line
+    const sign = canvasTex(1024, 128, (c) => { c.clearRect(0, 0, 1024, 128); c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = NAVY; c.font = `900 92px ${FONT}`; c.fillText('محطة شرحوت', 560, 70);
+      c.fillStyle = ORANGE; c.beginPath(); c.arc(250, 64, 46, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(250, 30); c.quadraticCurveTo(278, 70, 266, 84); c.arc(250, 80, 16, 0.3, Math.PI - 0.3); c.quadraticCurveTo(222, 70, 250, 30); c.fill(); });
+    pl(6.8, 0.85, sign, x + nx * 0.05, CH + 0.82, z + nz * 0.05, ry, G, true);
+  }
+  // LED panels under the deck (they glow, day and night) + the white soffit
+  for (let ix = 0; ix < 6; ix++) for (let iz = 0; iz < 4; iz++) bx(1.5, 0.04, 0.9, glow('#fffdf2'), CX0 + 3 + ix * 6, CH - 0.02, CZ0 + 2.75 + iz * 5.5);
+  const ISL = [-11, 0, 11], ROWS = [0, 9];
+  for (const zr of ROWS) for (const xi of ISL) {
+    const x = xi + 2.6;                                                                                 // column at the island's east end
+    bx(0.62, CH, 0.62, WHITE, x, GY + CH / 2, zr); bx(0.66, 0.9, 0.66, ORANGE, x, GY + 0.45 + 0.18, zr); bx(0.66, 0.12, 0.66, BLUE, x, GY + 1.12, zr);
+  }
+
+  // ---- islands + dispensers ----
+  const GRADE = [['91', '#2b8a3e', '2.18'], ['95', '#c92a2a', '2.33'], ['ديزل', '#f59f00', '1.66']];
+  const stripes = canvasTex(128, 64, (c) => { c.fillStyle = '#ffd43b'; c.fillRect(0, 0, 128, 64); c.fillStyle = '#212529'; for (let i = -64; i < 160; i += 32) { c.beginPath(); c.moveTo(i, 64); c.lineTo(i + 16, 64); c.lineTo(i + 80, 0); c.lineTo(i + 64, 0); c.closePath(); c.fill(); } });
+  const screens = [];                                                                                    // live dispenser screens: {cv, tex, grade, l, rate}
+  const screenTex = (grade, active) => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 200; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const o = {cv, tex, grade, l: active ? random('gl' + screens.length) * 30 : 0, rate: active ? 0.55 + random('gr' + screens.length) * 0.35 : 0};
+    screens.push(o); drawScreen(o); return tex; };
+  const drawScreen = (o) => { const c = o.cv.getContext('2d'), price = +GRADE[o.grade][2];
+    c.fillStyle = '#1d2229'; c.fillRect(0, 0, 256, 200); c.fillStyle = '#0c1a12'; c.fillRect(10, 10, 236, 180);
+    c.font = '700 22px ' + FONT; c.fillStyle = '#9fe6b8'; c.textAlign = 'right'; c.direction = 'rtl';
+    c.fillText('ريال', 238, 44); c.fillText('لتر', 238, 104); c.fillText('سعر اللتر', 238, 160);
+    c.direction = 'ltr'; c.textAlign = 'left'; c.fillStyle = '#7dff9e'; c.font = '700 44px "Courier New", monospace';
+    c.fillText((o.l * price).toFixed(2), 20, 52); c.fillText(o.l.toFixed(2), 20, 112); c.font = '700 34px "Courier New", monospace'; c.fillText(price.toFixed(2), 20, 168);
+    o.tex.needsUpdate = true; };
+  const holsters = [];                                                                                   // [x, y, z, face, grade] in G coords
+  const disp = (xi, zr, idx) => {
+    const g = new THREE.Group(); g.position.set(xi - 0.4, GY, zr); G.add(g);
+    // island: raised concrete with a steel edge, striped noses, crash posts at both ends
+    bx(6.6, 0.2, 1.5, '#e3ded4', 0.4, 0.1, 0, g); bx(6.66, 0.05, 1.56, steel, 0.4, 0.2, 0, g);
+    for (const s of [-1, 1]) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.2, 20, 1, false, 0, Math.PI), toon({map: stripes})); n.position.set(0.4 + s * 3.3, 0.1, 0); n.rotation.y = s > 0 ? 0 : Math.PI; g.add(n);
+      for (const z of [-0.45, 0.45]) { cy(0.08, 1.0, '#ffd43b', 0.4 + s * 3.75, 0.5, z, g); cy(0.085, 0.12, '#212529', 0.4 + s * 3.75, 0.75, z, g); } }
+    // dispenser: plinth, two hose risers, body with louvres, the screen head, the orange crown with the name
+    bx(1.5, 0.16, 0.8, '#6c757d', 0, 0.28, 0, g);
+    bx(1.3, 1.05, 0.62, steel, 0, 0.88, 0, g);
+    for (let k = 0; k < 5; k++) for (const s of [-1, 1]) bx(1.0, 0.03, 0.01, '#868e96', 0, 0.55 + k * 0.13, s * 0.315, g);
+    bx(1.36, 1.05, 0.56, WHITE, 0, 1.94, 0, g);
+    for (const s of [-1, 1]) bx(0.16, 2.5, 0.5, '#adb5bd', s * 0.76, 1.6, 0, g);
+    bx(1.7, 0.42, 0.66, ORANGE, 0, 2.72, 0, g); bx(1.72, 0.06, 0.68, BLUE, 0, 2.5, 0, g);
+    const crown = word('شرحوت', '#ffffff', 512, 128, `900 86px ${FONT}`);
+    for (const s of [-1, 1]) {
+      const ry = s > 0 ? 0 : Math.PI;
+      pl(1.4, 0.35, crown, 0, 2.74, s * 0.335, ry, g, true);
+      const active = (idx === 0 && s > 0) || (idx === 4 && s < 0) || (idx === 2 && s > 0);
+      pl(0.78, 0.6, screenTex(active ? (idx === 4 ? 2 : idx === 2 ? 1 : 0) : idx % 3, active), -0.12, 2.04, s * 0.285, ry, g);
+      for (let k = 0; k < 3; k++) { bx(0.14, 0.1, 0.02, glow(GRADE[k][1]), -0.4 + k * 0.28, 1.62, s * 0.29, g); }
+      pl(0.3, 0.42, canvasTex(64, 96, (c) => { c.fillStyle = '#1d2229'; c.fillRect(0, 0, 64, 96); c.fillStyle = '#adb5bd'; for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) c.fillRect(6 + q * 19, 8 + r * 22, 14, 16); }), 0.44, 1.98, s * 0.285, ry, g); // keypad
+      // three nozzles in holsters on this face, price tags above
+      for (let k = 0; k < 3; k++) {
+        const hx = -0.45 + k * 0.45, hz = s * 0.34;
+        bx(0.2, 0.22, 0.1, '#343a40', hx, 1.2, hz, g);                                                    // holster
+        bx(0.26, 0.1, 0.02, GRADE[k][1], hx, 1.4, s * 0.32, g);
+        pl(0.3, 0.13, word(GRADE[k][0], '#ffffff', 256, 110, `900 80px ${FONT}`, GRADE[k][1]), hx, 1.47, s * 0.332, ry, g);
+        holsters.push([xi - 0.4 + hx, GY + 1.2, zr + hz, s, k, idx]);
+      }
+    }
+    solid(xi, zr, 7.2, 1.6);
+  };
+  let n = 0; for (const zr of ROWS) for (const xi of ISL) disp(xi, zr, n++);
+  // nozzles + hoses: a hose loops from the riser top down to the nozzle in its holster; the busy pumps' hose goes to a car
+  const HOSE = toon({color: '#1d1f23'});
+  const nozzle = (x, y, z, s, k, ry = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; G.add(g);
+    bx(0.08, 0.22, 0.1, GRADE[k][1], 0, 0, s * 0.05, g); bx(0.06, 0.05, 0.26, '#adb5bd', 0, 0.09, s * 0.17, g); bx(0.06, 0.1, 0.02, '#343a40', 0, -0.05, s * 0.12, g); return g; };
+  const busy = [];                                                                                       // [holster, car target] filled below
+  // ---- cars at the pumps ----
+  const carAt = (make, col, x, z, flip) => { const c = VEH.make[make](col); c.position.set(x, GY, z); c.rotation.y = flip ? Math.PI : 0; G.add(c); solid(x, z, 4.8, 2.0); return c; };
+  // car side facing the island: its left (−z) side; filler cap ≈ 1.6 m behind the centre at 0.95 m
+  const cars = [
+    ['camry', '#f4f4f0', ISL[0] - 0.6, 2.45, false, 0, 1],   // island 0 (row 0), +z face, 91
+    ['shas', '#cdbb98', ISL[2] - 0.6, 2.6, false, 2, 1],     // island 2, +z face, 95
+    ['accent', '#2f4f7f', ISL[1] - 0.2, 6.55, true, 4, -1],  // island 4 (row 9), −z face, diesel
+    ['datsun', '#f4f4f0', ISL[0] - 0.4, 11.4, false, 3, 1],  // waiting at island 3
+  ];
+  cars.forEach(([mk, col, x, z, flip, isl, face], i) => {
+    const c = carAt(mk, col, x, z, flip);
+    if (i === 3) return;
+    const cap = [x + (flip ? 1.55 : -1.55), GY + (mk === 'shas' ? 1.15 : 0.95), z - face * (mk === 'shas' ? 0.98 : 0.92)];
+    const hol = holsters.find((h) => h[5] === isl && h[3] === face && h[4] === (isl === 0 ? 0 : isl === 2 ? 1 : 2));
+    busy.push(hol);
+    const top = [hol[0] + 0.0, GY + 2.6, hol[2] - face * 0.05];
+    tube([top, [hol[0] + (cap[0] - hol[0]) * 0.3, GY + 1.1, hol[2] + face * 0.35], [cap[0] - (flip ? -0.5 : 0.5), GY + 0.55, cap[2] - face * 0.3], [cap[0] - (flip ? -0.15 : 0.15), cap[1] - 0.05, cap[2] - face * 0.2]], 0.035, HOSE);
+    nozzle(cap[0], cap[1], cap[2] - face * 0.12, -face, hol[4], flip ? Math.PI : 0).rotation.x = face * 0.5;
+    // the attendant standing by the car's tank
+    person('fuel', 'gsa' + i, cap[0] + (flip ? 0.7 : -0.7), cap[2] - face * 0.5, face > 0 ? 0 : Math.PI);
+  });
+  holsters.forEach((h) => { if (busy.includes(h)) return; nozzle(h[0], h[1] + 0.04, h[2], h[3], h[4]);
+    const [x, y, z, s] = h; tube([[x, GY + 2.6, z - s * 0.08], [x + 0.08, GY + 1.5, z + s * 0.32], [x + 0.12, GY + 0.62, z + s * 0.36], [x + 0.04, GY + 0.88, z + s * 0.24], [x, y - 0.02, z + s * 0.12]], 0.03, HOSE); });
+  // island kit: bin, paper towels, squeegee bucket, extinguisher on a stand, «أطفئ المحرك» plate
+  for (const zr of ROWS) for (const xi of ISL) {
+    const x = xi + 1.7;
+    cy(0.22, 0.75, '#495057', x, GY + 0.58, zr - 0.35); cy(0.23, 0.05, '#343a40', x, GY + 0.97, zr - 0.35);
+    bx(0.26, 0.34, 0.16, '#dee2e6', x, GY + 1.3, zr + 0.2); bx(0.16, 0.05, 0.12, WHITE, x, GY + 1.1, zr + 0.2);
+    cy(0.17, 0.3, '#1c7ed6', x - 0.45, GY + 0.36, zr + 0.35); cy(0.012, 0.6, '#212529', x - 0.42, GY + 0.65, zr + 0.35, G, 0.2);
+    const ex = new THREE.Group(); ex.position.set(xi - 2.7, GY + 0.2, zr); G.add(ex);
+    cy(0.11, 0.55, '#e03131', 0, 0.47, 0, ex); cy(0.04, 0.08, '#212529', 0, 0.78, 0, ex); bx(0.12, 0.04, 0.04, '#212529', 0.06, 0.8, 0, ex); bx(0.4, 0.04, 0.3, '#495057', 0, 0.02, 0, ex);
+    for (const s of [-1, 1]) pl(0.5, 0.22, word('أطفئ المحرك', '#c92a2a', 512, 200, `900 90px ${FONT}`, '#fff'), xi + 2.6, GY + 2.1, zr + s * 0.315, s > 0 ? 0 : Math.PI);
+  }
+  // safety on the columns: no-smoking + no-phone signs, the red emergency-stop box on the first column
+  const noSmoke = canvasTex(256, 320, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 320); c.fillStyle = '#212529'; c.fillRect(54, 112, 130, 26); c.fillStyle = '#e8590c'; c.fillRect(184, 112, 18, 26);
+    c.strokeStyle = '#e03131'; c.lineWidth = 22; c.beginPath(); c.arc(128, 125, 92, 0, 7); c.stroke(); c.beginPath(); c.moveTo(63, 60); c.lineTo(193, 190); c.stroke();
+    c.fillStyle = '#e03131'; c.font = `900 40px ${FONT}`; c.textAlign = 'center'; c.direction = 'rtl'; c.fillText('ممنوع التدخين', 128, 280); });
+  const noPhone = canvasTex(256, 320, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 320); c.fillStyle = '#212529'; c.beginPath(); c.roundRect(98, 60, 60, 110, 10); c.fill(); c.fillStyle = '#74c0fc'; c.fillRect(106, 72, 44, 78);
+    c.strokeStyle = '#e03131'; c.lineWidth = 22; c.beginPath(); c.arc(128, 125, 92, 0, 7); c.stroke(); c.beginPath(); c.moveTo(63, 60); c.lineTo(193, 190); c.stroke();
+    c.fillStyle = '#e03131'; c.font = `900 40px ${FONT}`; c.textAlign = 'center'; c.direction = 'rtl'; c.fillText('ممنوع الجوال', 128, 280); });
+  for (const zr of ROWS) for (const xi of ISL) { const x = xi + 2.6;
+    pl(0.5, 0.62, noSmoke, x, GY + 3.2, zr + 0.315); pl(0.5, 0.62, noPhone, x, GY + 3.2, zr - 0.315, Math.PI);
+    pl(0.5, 0.62, noSmoke, x + 0.315, GY + 3.2, zr, Math.PI / 2); }
+  { const x = ISL[0] + 2.6, z = 0; bx(0.4, 0.5, 0.14, '#e03131', x - 0.38, GY + 1.6, z, G, Math.PI / 2); cy(0.11, 0.08, '#ffd43b', x - 0.46, GY + 1.62, z, G, 0, Math.PI / 2); cy(0.08, 0.1, '#c92a2a', x - 0.5, GY + 1.62, z, G, 0, Math.PI / 2);
+    pl(0.6, 0.22, word('إيقاف طوارئ', '#fff', 512, 180, `900 84px ${FONT}`, '#c92a2a'), x - 0.32, GY + 2.05, z, -Math.PI / 2); }
+
+  // ---- underground tanks: manhole lids (grade colours), fill points with caps, the vent stack in the corner ----
+  for (let k = 0; k < 3; k++) { const x = -6 + k * 6, z = -9.8;
+    cy(1.0, 0.04, '#868e96', x, GY + 0.02, z); cy(0.86, 0.05, GRADE[k][1], x, GY + 0.04, z); cy(0.6, 0.06, '#5c636a', x, GY + 0.05, z);
+    flat(1.3, 0.5, word(GRADE[k][0], '#fff', 256, 100, `900 70px ${FONT}`), x, z + 1.45, Math.PI);
+    bx(0.7, 0.06, 0.7, '#495057', x + 1.5, GY + 0.03, z); cy(0.12, 0.2, GRADE[k][1], x + 1.5, GY + 0.12, z); }
+  flat(6, 0.7, word('خزانات الوقود تحت الأرض', '#495057', 1024, 120, `900 74px ${FONT}`), 0, -11.6, Math.PI);
+  { const x = 29.6, z = -6; bx(1.6, 0.6, 1.0, '#adb5bd', x, GY + 0.3, z);
+    for (let k = 0; k < 3; k++) { cy(0.07, 5.2, steel, x - 0.5 + k * 0.5, GY + 2.9, z); cy(0.12, 0.25, '#343a40', x - 0.5 + k * 0.5, GY + 5.6, z); bx(0.12, 0.08, 0.04, GRADE[k][1], x - 0.5 + k * 0.5, GY + 1.2, z + 0.08); }
+    solid(x, z, 1.6, 1.0); }
+
+  // ---- back row: mosque, minimarket, oil change, car wash ----
+  const BZ0 = -22.6, BZ1 = -12.4, bzc = (BZ0 + BZ1) / 2, BD = BZ1 - BZ0;
+  // mosque (x -30..-19): white walls, green trim, arched windows, dome on a drum, a slim minaret, toilets at the side
+  { const x0 = -30.2, x1 = -19.4, w = x1 - x0, cxm = (x0 + x1) / 2, h = 4.4;
+    bx(w, h, BD, '#f6f2ea', cxm, GY + h / 2, bzc); bx(w + 0.3, 0.4, BD + 0.3, '#2b8a3e', cxm, GY + h + 0.2, bzc);
+    const arch = canvasTex(128, 192, (c) => { c.fillStyle = '#f6f2ea'; c.fillRect(0, 0, 128, 192); c.fillStyle = '#2b8a3e'; c.beginPath(); c.moveTo(14, 192); c.lineTo(14, 70); c.quadraticCurveTo(64, -6, 114, 70); c.lineTo(114, 192); c.fill(); c.fillStyle = '#3d5a6c'; c.beginPath(); c.moveTo(24, 182); c.lineTo(24, 74); c.quadraticCurveTo(64, 10, 104, 74); c.lineTo(104, 182); c.fill(); c.strokeStyle = '#d4c9a8'; c.lineWidth = 3; for (let y = 40; y < 182; y += 22) { c.beginPath(); c.moveTo(24, y); c.lineTo(104, y); c.stroke(); } c.beginPath(); c.moveTo(64, 20); c.lineTo(64, 182); c.stroke(); });
+    for (const wx of [x0 + 1.8, x0 + 8.8]) pl(1.3, 2.0, arch, wx, GY + 2.2, BZ1 + 0.02);
+    const door = canvasTex(128, 192, (c) => { c.fillStyle = '#7a4a26'; c.beginPath(); c.moveTo(4, 192); c.lineTo(4, 66); c.quadraticCurveTo(64, -10, 124, 66); c.lineTo(124, 192); c.fill(); c.strokeStyle = '#d4a373'; c.lineWidth = 4; c.beginPath(); c.moveTo(64, 20); c.lineTo(64, 192); c.stroke(); c.fillStyle = '#ffd43b'; c.fillRect(54, 110, 6, 18); c.fillRect(68, 110, 6, 18); });
+    pl(1.6, 2.6, door, x0 + 5.4, GY + 1.3, BZ1 + 0.03);
+    pl(4.6, 0.75, word('مسجد المحطة', '#2b8a3e', 1024, 170, `900 110px ${FONT}`, '#fff'), cxm, GY + 3.7, BZ1 + 0.03);
+    cy(1.9, 0.8, '#f6f2ea', cxm + 1, GY + h + 0.8, bzc);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.0, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), toon({color: '#2b8a3e'})); dome.position.set(cxm + 1, GY + h + 1.2, bzc); dome.scale.y = 1.15; dome.castShadow = true; G.add(dome);
+    cy(0.05, 0.9, '#d4af37', cxm + 1, GY + h + 3.9, bzc); { const m = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 16, Math.PI * 1.4), tm('#d4af37')); m.position.set(cxm + 1, GY + h + 4.5, bzc); m.rotation.z = 0.6; G.add(m); }
+    // minaret at the front-west corner
+    { const mx = x0 + 0.9, mz = BZ1 - 0.9;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 11, 8), tm('#f6f2ea')); shaft.position.set(mx, GY + 5.5, mz); shaft.castShadow = true; G.add(shaft);
+      for (const y of [4.6, 8.4]) cy(0.82, 0.25, '#2b8a3e', mx, GY + y, mz);
+      cy(0.95, 0.18, '#f6f2ea', mx, GY + 10.2, mz); cy(0.5, 1.2, '#f6f2ea', mx, GY + 11.4, mz);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.6, 8), tm('#2b8a3e')); tip.position.set(mx, GY + 12.8, mz); G.add(tip); cy(0.04, 0.7, '#d4af37', mx, GY + 13.9, mz); }
+    // toilets on the east side (sign + doors)
+    pl(2.6, 0.55, word('دورات مياه 🚻', NAVY, 1024, 200, `900 110px ${FONT}`, '#fff'), x1 + 0.02, GY + 3.1, bzc + 2, Math.PI / 2);
+    for (const dz of [-1.0, 1.0]) bx(0.05, 2.1, 0.95, '#adb5bd', x1 + 0.03, GY + 1.05, bzc + 2 + dz);
+    solid(cxm, bzc, w, BD); solid(x0 + 0.9, BZ1 - 0.9, 1.6, 1.6);
+  }
+  // minimarket (x -18..3): glass front with aluminium mullions, automatic doors, a lightbox sign; inside gondolas, lit
+  // drinks fridges, a cashier counter with the cashier, coffee machine, ice-cream freezer; ATM, gas cage, ice chest outside
+  { const x0 = -18, x1 = 3, w = x1 - x0, cxs = (x0 + x1) / 2, h = 4.8, fz = BZ1;
+    const shell = new THREE.Group(); G.add(shell);
+    bx(w, h, 0.25, '#ece7dd', cxs, GY + h / 2, BZ0 + 0.12, shell);                                         // back wall
+    for (const x of [x0 + 0.12, x1 - 0.12]) bx(0.25, h, BD, '#ece7dd', x, GY + h / 2, bzc, shell);           // side walls
+    bx(w, 0.3, BD, '#dee2e6', cxs, GY + h - 0.15, bzc, shell);                                               // roof slab
+    bx(w + 0.4, 1.1, 0.4, ORANGE, cxs, GY + h + 0.2, fz + 0.1, shell); bx(w + 0.4, 0.12, 0.42, BLUE, cxs, GY + h - 0.38, fz + 0.1, shell);
+    pl(10, 0.95, word('سوبرماركت المحطة', '#ffffff', 1024, 120, `900 84px ${FONT}`), cxs, GY + h + 0.22, fz + 0.31, 0, G, true);
+    bx(w, 0.5, 0.2, '#495057', cxs, GY + 0.25, fz - 0.1, shell);                                              // plinth under the glass
+    const gl = new THREE.Mesh(B, glassM); gl.scale.set(w - 0.3, h - 1.3, 0.05); gl.position.set(cxs, GY + 0.5 + (h - 1.3) / 2, fz - 0.1); G.add(gl);
+    for (let x = x0 + 0.15; x <= x1; x += w / 7) bx(0.1, h - 1.1, 0.12, '#adb5bd', x, GY + (h - 0.6) / 2 + 0.05, fz - 0.08);
+    bx(w, 0.1, 0.12, '#adb5bd', cxs, GY + h - 0.85, fz - 0.08);
+    bx(2.4, 0.05, 0.6, '#adb5bd', -5.5, GY + 3.0, fz + 0.2);                                                 // door canopy + sensor
+    pl(1.2, 0.3, word('مفتوح ٢٤ ساعة', '#ffffff', 512, 128, `900 64px ${FONT}`, '#2b8a3e'), -5.5, GY + 2.7, fz - 0.06);
+    // floor + ceiling lights inside
+    bx(w - 0.5, 0.02, BD - 0.4, '#f1ede6', cxs, GY + 0.01, bzc);
+    for (let x = x0 + 2.5; x < x1 - 1; x += 4) for (const z of [bzc - 2.5, bzc + 2.5]) bx(2.2, 0.04, 0.3, glow('#fffdf2'), x, GY + h - 0.32, z);
+    // drinks fridges along the back wall: glass doors, lit shelves of bottles and cans
+    const fridgeTex = canvasTex(256, 512, (c) => { c.fillStyle = '#e7f5ff'; c.fillRect(0, 0, 256, 512); const cols = ['#c92a2a', '#1c7ed6', '#f59f00', '#2b8a3e', '#e64980', '#fab005', '#7048e8', '#f8f9fa'];
+      for (let r = 0; r < 5; r++) { c.fillStyle = '#adb5bd'; c.fillRect(0, 96 + r * 96, 256, 6); for (let i = 0; i < 10; i++) { c.fillStyle = cols[(i * 3 + r * 5) % cols.length]; c.fillRect(8 + i * 24, 30 + r * 96, 18, 64); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(10 + i * 24, 34 + r * 96, 4, 52); } }
+      c.strokeStyle = '#868e96'; c.lineWidth = 8; c.strokeRect(4, 4, 248, 504); c.beginPath(); c.moveTo(128, 0); c.lineTo(128, 512); c.stroke(); });
+    for (let k = 0; k < 5; k++) { const x = x0 + 1.6 + k * 2.1; bx(2.0, 2.4, 0.8, '#dee2e6', x, GY + 1.2, BZ0 + 0.7); pl(1.86, 2.2, new THREE.MeshBasicMaterial({map: fridgeTex}), x, GY + 1.22, BZ0 + 1.11); }
+    // gondolas (three runs, packed shelves on both faces)
+    const shelfTex = canvasTex(512, 256, (c) => { c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, 512, 256); const cols = ['#e03131', '#fab005', '#1971c2', '#37b24d', '#f76707', '#ae3ec9', '#ffe066', '#a5d8ff', '#8d6e63'];
+      for (let r = 0; r < 4; r++) { c.fillStyle = '#868e96'; c.fillRect(0, 60 + r * 64, 512, 6); for (let i = 0; i < 22; i++) { const hh = 28 + ((i * 7 + r * 3) % 4) * 6; c.fillStyle = cols[(i * 5 + r * 2) % cols.length]; c.fillRect(4 + i * 23, 60 + r * 64 - hh, 19, hh); c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(7 + i * 23, 60 + r * 64 - hh + 6, 12, 5); } } });
+    for (const gx of [-14.5, -10.5]) for (const gz of [bzc + 0.6]) { bx(0.7, 1.7, 5.6, '#ced4da', gx, GY + 0.85, gz);
+      for (const s of [-1, 1]) pl(5.4, 1.5, new THREE.MeshBasicMaterial({map: shelfTex}), gx + s * 0.36, GY + 0.9, gz, s * Math.PI / 2); }
+    // cashier counter (east end, by the door) with till, card machine, cigarette-free snack stand, the cashier
+    bx(3.6, 1.0, 0.9, '#2A2D34', -3.2, GY + 0.5, bzc + 1.6); bx(3.7, 0.06, 1.0, '#f1f3f5', -3.2, GY + 1.03, bzc + 1.6);
+    bx(0.45, 0.32, 0.36, '#343a40', -2.4, GY + 1.22, bzc + 1.55); bx(0.4, 0.28, 0.03, glow('#a5d8ff'), -2.4, GY + 1.44, bzc + 1.38);
+    bx(0.12, 0.2, 0.08, '#212529', -3.4, GY + 1.16, bzc + 1.95);
+    bx(1.2, 0.5, 0.4, '#f08c00', -4.3, GY + 1.3, bzc + 1.75);
+    person('suit', 'gscash', -3.0, bzc + 0.6, 0);
+    // coffee corner: counter, two machines, cups, «قهوة» sign
+    bx(2.6, 1.0, 0.7, '#7a4a26', 0.8, GY + 0.5, BZ0 + 0.7 + 1.0); bx(0.5, 0.6, 0.45, '#343a40', 0.2, GY + 1.3, BZ0 + 1.7); bx(0.5, 0.6, 0.45, '#c92a2a', 1.0, GY + 1.3, BZ0 + 1.7);
+    for (let k = 0; k < 5; k++) cy(0.05, 0.12, WHITE, 1.6 + (k % 3) * 0.12, GY + 1.07 + Math.floor(k / 3) * 0.12, BZ0 + 1.6);
+    // ice-cream chest freezer
+    bx(1.6, 0.85, 0.8, WHITE, -7.8, GY + 0.43, bzc + 2.6); bx(1.5, 0.04, 0.7, glassM, -7.8, GY + 0.87, bzc + 2.6);
+    // a customer shopping
+    person('ghutra', 'gscust', -12.5, bzc + 2.2, Math.PI / 2);
+    // outside: ATM in the wall, gas cylinder cage, ice chest
+    { const ax = x1 - 0.9; bx(1.0, 1.9, 0.5, '#495057', ax, GY + 0.95, fz + 0.22); bx(0.6, 0.45, 0.03, glow('#a5d8ff'), ax, GY + 1.45, fz + 0.48); bx(0.5, 0.06, 0.18, '#212529', ax, GY + 1.08, fz + 0.52);
+      pl(0.95, 0.3, word('صراف آلي', '#fff', 512, 160, `900 90px ${FONT}`, '#1c7ed6'), ax, GY + 2.05, fz + 0.48); }
+    { const gx = x0 + 2.4, gz = fz + 1.4; bx(3.0, 0.08, 1.4, '#495057', gx, GY + 0.04, gz);
+      for (let k = 0; k < 10; k++) { const c = cy(0.2, 0.62, k % 3 ? '#e9ecef' : '#d9480f', gx - 1.2 + (k % 5) * 0.6, GY + 0.4, gz - 0.3 + Math.floor(k / 5) * 0.6); cy(0.06, 0.12, '#495057', c.position.x, GY + 0.77, c.position.z); }
+      const cage = new THREE.Mesh(B, new THREE.MeshBasicMaterial({color: '#495057', wireframe: true})); cage.scale.set(3.0, 1.3, 1.4); cage.position.set(gx, GY + 0.66, gz); G.add(cage);
+      pl(1.4, 0.35, word('غاز', '#fff', 256, 120, `900 84px ${FONT}`, '#d9480f'), gx, GY + 1.55, gz + 0.72); solid(gx, gz, 3.0, 1.4); }
+    { const ix = x0 + 5.6, iz = fz + 1.1; bx(1.6, 1.0, 0.85, '#1c7ed6', ix, GY + 0.5, iz); bx(1.65, 0.1, 0.9, '#d0ebff', ix, GY + 1.05, iz);
+      pl(1.0, 0.35, word('ثلج ❄️', '#fff', 512, 170, `900 100px ${FONT}`), ix, GY + 0.6, iz + 0.44, 0, G, true); solid(ix, iz, 1.6, 0.85); }
+    solid(cxs, bzc, w, BD);
+  }
+  // oil change bay (x 4..13): roller shutter half up, a car over the pit inside, oil drums, tyre stack, sign
+  { const x0 = 4.2, x1 = 13.2, w = x1 - x0, cxo = (x0 + x1) / 2, h = 4.8;
+    bx(w, h, 0.25, '#e3ded4', cxo, GY + h / 2, BZ0 + 0.12); for (const x of [x0 + 0.12, x1 - 0.12]) bx(0.25, h, BD, '#e3ded4', x, GY + h / 2, bzc); bx(w, 0.3, BD, '#ced4da', cxo, GY + h - 0.15, bzc);
+    bx(w, 1.4, 0.3, '#2A2D34', cxo, GY + h - 0.6, BZ1); const sh = canvasTex(64, 64, (c) => { c.fillStyle = '#adb5bd'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#868e96'; for (let y = 0; y < 64; y += 8) c.fillRect(0, y, 64, 3); }, true); sh.repeat.set(4, 2);
+    bx(w - 0.6, 1.1, 0.08, toon({map: sh}), cxo, GY + h - 1.85, BZ1 - 0.05);
+    pl(6.5, 0.9, word('تغيير زيوت 🛢️', '#ffd43b', 1024, 150, `900 96px ${FONT}`), cxo, GY + h - 0.6, BZ1 + 0.17, 0, G, true);
+    bx(w - 0.8, 0.02, 1.2, '#212529', cxo, GY + 0.012, bzc); bx(w - 0.8, 0.03, 0.1, '#ffd43b', cxo, GY + 0.02, bzc - 0.65); bx(w - 0.8, 0.03, 0.1, '#ffd43b', cxo, GY + 0.02, bzc + 0.65);
+    const c = VEH.make.camry('#8d939a'); c.position.set(cxo, GY, bzc); G.add(c);
+    for (let k = 0; k < 3; k++) { cy(0.3, 0.9, ['#1c7ed6', '#e03131', '#2b8a3e'][k], x1 - 0.8, GY + 0.45, BZ0 + 0.8 + k * 0.7); cy(0.31, 0.04, '#212529', x1 - 0.8, GY + 0.9, BZ0 + 0.8 + k * 0.7); }
+    for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.12, 8, 18), tm('#1b1b1d')); t.rotation.x = Math.PI / 2; t.position.set(x0 + 0.8, GY + 0.12 + k * 0.24, BZ0 + 1.0); G.add(t); }
+    person('fuel', 'gsoil', cxo + 2.4, bzc + 1.2, -Math.PI / 2);
+    solid(cxo, bzc - 2.5, w, BD - 5);
+  }
+  // car wash (x 15..29): drive-through bay along x, blue roof with the sign, two upright brushes + an overhead one,
+  // gantry rails, puddles, a car inside, the vacuum station outside
+  { const x0 = 14.6, x1 = 29.6, w = x1 - x0, cxw = (x0 + x1) / 2, h = 4.6, z0 = BZ0, z1 = BZ1 + 0.8, cz = (z0 + z1) / 2, d = z1 - z0;
+    for (const z of [z0 + 0.15, z1 - 0.15]) bx(w, h, 0.3, '#dee2e6', cxw, GY + h / 2, z);
+    bx(w + 0.4, 0.4, d + 0.4, '#1c7ed6', cxw, GY + h + 0.2, cz); bx(w + 0.42, 0.1, d + 0.42, WHITE, cxw, GY + h - 0.02, cz);
+    for (const s of [-1, 1]) pl(8, 0.8, word('مغسلة سيارات 🚿', '#ffffff', 1024, 130, `900 90px ${FONT}`), cxw, GY + h + 0.2, s > 0 ? z1 + 0.22 : z0 - 0.22, s > 0 ? 0 : Math.PI, G, true);
+    pl(4.6, 0.75, word('مغسلة سيارات 🚿', '#ffffff', 1024, 170, `900 100px ${FONT}`, '#1c7ed6'), x0 - 0.02, GY + h - 0.4, cz, -Math.PI / 2);
+    bx(0.4, 0.02, d - 0.8, '#868e96', cxw - 3, GY + 0.01, cz); bx(0.4, 0.02, d - 0.8, '#868e96', cxw + 3, GY + 0.01, cz);  // guide rails
+    const gantry = new THREE.Group(); gantry.position.set(cxw + 2.2, GY, cz); G.add(gantry);
+    for (const s of [-1, 1]) bx(0.3, 3.3, 0.3, '#adb5bd', 0, 1.65, s * (d / 2 - 0.6), gantry);
+    bx(0.3, 0.3, d - 0.9, '#adb5bd', 0, 3.3, 0, gantry);
+    const brush = new THREE.MeshLambertMaterial({color: '#4dabf7', emissive: '#1c7ed6', emissiveIntensity: 0.15});
+    const brushes = [];
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.5, 14), brush); b.position.set(-0.6, 1.45, s * 1.75); gantry.add(b); brushes.push(b); }
+    { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.8, 14), brush); b.rotation.x = Math.PI / 2; b.position.set(-0.6, 2.4, 0); gantry.add(b); brushes.push(b); }
+    const car = VEH.make.accent('#f4f4f0'); car.position.set(cxw, GY, cz); G.add(car);
+    const pud = canvasTex(128, 128, (c) => { const r = c.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(80,110,140,0.45)'); r.addColorStop(1, 'rgba(80,110,140,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); });
+    for (const [px, pz, sx] of [[cxw - 4, cz + 1, 4], [cxw + 1, cz - 1.5, 3], [x1 - 1, cz, 3.5]]) flat(sx, sx * 0.6, pud, px, pz);
+    for (const z of [z0 + 0.15, z1 - 0.15]) solid(cxw, z, w, 0.3);
+    // vacuum station by the exit
+    { const vx = 24, vz = -9.0; bx(0.6, 1.4, 0.6, '#f08c00', vx, GY + 0.7, vz); bx(0.62, 0.2, 0.62, '#1c7ed6', vx, GY + 1.5, vz);
+      tube([[vx, GY + 1.3, vz + 0.3], [vx - 0.4, GY + 0.7, vz + 0.9], [vx - 0.8, GY + 0.3, vz + 0.6]], 0.05, tm('#495057')); solid(vx, vz, 0.6, 0.6); }
+    gasTick = ((brushT) => (t) => { for (const b of brushes) b.rotation.y = t * 6; gantry.position.x = cxw + Math.sin(t * 0.35) * 3; })();
+  }
+  // air + water machine at the west side of the forecourt
+  { const ax = -26.5, az = 3; bx(0.7, 1.6, 0.5, '#1c7ed6', ax, GY + 0.8, az); bx(0.5, 0.35, 0.03, glow('#d0ebff'), ax, GY + 1.25, az + 0.26);
+    pl(0.66, 0.3, word('هواء · ماء', '#fff', 512, 160, `900 90px ${FONT}`, '#1864ab'), ax, GY + 1.78, az + 0.26);
+    tube([[ax + 0.2, GY + 1.2, az + 0.25], [ax + 0.6, GY + 0.5, az + 0.7], [ax + 0.2, GY + 0.3, az + 1.1], [ax - 0.2, GY + 0.9, az + 0.35]], 0.025, tm('#212529'));
+    tube([[ax - 0.2, GY + 1.2, az + 0.25], [ax - 0.6, GY + 0.4, az + 0.6], [ax - 0.3, GY + 0.6, az + 0.3]], 0.025, tm('#1971c2'));
+    solid(ax, az, 0.7, 0.5); }
+  // price pylon on the east front corner, facing the road both ways
+  { const px = 27.6, pz = 18.6, ph = 9;
+    bx(2.4, ph, 0.7, WHITE, px, GY + ph / 2, pz); bx(2.5, 0.6, 0.75, '#495057', px, GY + 0.3, pz);
+    const face = canvasTex(256, 960, (c) => {
+      c.fillStyle = '#f8f9fa'; c.fillRect(0, 0, 256, 960); c.fillStyle = ORANGE; c.fillRect(0, 0, 256, 300); c.fillStyle = BLUE; c.fillRect(0, 300, 256, 16);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(128, 110, 64, 0, 7); c.fill(); c.fillStyle = ORANGE; c.beginPath(); c.moveTo(128, 62); c.quadraticCurveTo(168, 116, 150, 136); c.arc(128, 128, 22, 0.3, Math.PI - 0.3); c.quadraticCurveTo(88, 116, 128, 62); c.fill();
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.font = `900 50px ${FONT}`; c.fillText('محطة شرحوت', 128, 240);
+      GRADE.forEach(([g, col, pr], i) => { const y = 350 + i * 170; c.fillStyle = col; c.fillRect(14, y, 228, 52); c.fillStyle = '#fff'; c.font = `900 40px ${FONT}`; c.fillText(g === 'ديزل' ? 'ديزل' : 'بنزين ' + g, 128, y + 28);
+        c.fillStyle = '#111'; c.fillRect(14, y + 58, 228, 96); c.fillStyle = '#ff4d3a'; c.shadowColor = '#ff4d3a'; c.shadowBlur = 14; c.font = '900 76px "Courier New", monospace'; c.direction = 'ltr'; c.fillText(pr, 128, y + 108); c.shadowBlur = 0; c.direction = 'rtl'; });
+      c.fillStyle = '#495057'; c.font = `700 30px ${FONT}`; c.fillText('ريال / لتر', 128, 930); });
+    for (const s of [-1, 1]) pl(2.3, 8.6, new THREE.MeshBasicMaterial({map: face}), px + s * 1.205, GY + ph / 2, pz, s * Math.PI / 2);
+    solid(px, pz, 2.5, 0.8); }
+  // lamp poles around the edge (double heads), palms are added with the city palms (GAS_PALMS)
+  for (const [x, z] of [[-30, 19], [-30, -2], [30, -2], [-30, -14.5]]) { cy(0.12, 8, '#adb5bd', x, GY + 4, z); bx(1.6, 0.12, 0.25, '#adb5bd', x + (x < 0 ? 0.7 : -0.7), GY + 8, z); bx(0.6, 0.1, 0.35, glow('#fff8e6'), x + (x < 0 ? 1.3 : -1.3), GY + 7.94, z); }
+  // a waiting driver and a family going to the mosque / shop
+  person('shemagh', 'gsdrv', ISL[0] + 1.5, 13.0, Math.PI);
+  person('abaya', 'gsab', -9, -10.8, Math.PI);
+  person('boy', 'gsboy', -8.2, -10.6, Math.PI);
+  person('thobe', 'gsmos', -22, -10.4, Math.PI * 0.9);
+  // live screens on the busy pumps: they count up; a fill-up ends at ~40 l and starts again
+  const live = screens.filter((o) => o.rate > 0);
+  const tick0 = gasTick;
+  let acc = 0;
+  gasTick = (t, dt) => { tick0(t); acc += dt; if (acc < 0.25) return; for (const o of live) { o.l += o.rate * acc * 1.6; if (o.l > 42) o.l = 0; drawScreen(o); } acc = 0; };
+}
 // ---------- مستشفى عمرو (Day 11): on the empty frontage west of the cross street, same place as the episode ----------
 // x -106..-67, z 13..25, three floors (11.4 m): glass ground floor showing the clinic, X-ray, emergency, operating room and
 // blood bank; pharmacy + lab signs on the 2nd floor, helipad with a medical helicopter on the roof; ER canopy with an
@@ -3992,12 +4365,13 @@ landmarks.push({n: 'مركز شرطة شرحوت', h: '', kind: 'معلم', icon
 landmarks.push(SHAR.item);
 landmarks.push({n: 'محطة باصات شرحوت', h: '', kind: 'معلم', icon: '🚏', note: '٣ أرصفة · شاشة الرحلات · تاكسي 🚕 · ادفع بالبطاقة بلمسة 💳', b: {x: 197, z: 0, w: 58, d: 60, f: 2.6}});
 landmarks.push(busItem);
+landmarks.push({n: 'محطة شرحوت', h: '', kind: 'معلم', icon: '⛽', note: '٦ مضخات: ٩١ · ٩٥ · ديزل · سوبرماركت · مسجد · مغسلة · تغيير زيوت · هواء وماء', b: {x: GS.x, z: GS.z, w: 62, d: 46, f: 2.6}, front: 52, up: 24, ty: 4});
 landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'المدير: جواد @JX7-e8 · فصول · مكتبة · مختبرات · مقصف · ملعب 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
 shopItems.push(...underShops); streets.push(...moreStreets);
 const everyone = [...homes, ...palmHomes, ...streets, ...shopItems, ...landmarks, ...mktShops, ...roleItems];
-if (window.__dbg) { window.__dbg.everyone = everyone; window.__dbg.TR = TR; window.__dbg.pick = (r) => pick(r); window.__dbg.busItem = busItem; }
+if (window.__dbg) { window.__dbg.everyone = everyone; window.__dbg.TR = TR; window.__dbg.pick = (r) => pick(r); window.__dbg.busItem = busItem; window.__dbg.VEH = VEH; }
 const norm = (s) => s.toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ً-ْ\s@_.]/g, '');
 const q = document.getElementById('q'), res = document.getElementById('res');
 const show = () => {
@@ -4105,6 +4479,7 @@ const marketStand = (x, z) => {
 const inMarket = (x, z) => x > 68.8 && x < 99.2 && z > -44.6 && z < -12.4;
 const cityStand = (x, z) => {
   if (inFarm(x, z)) return farmStand(x, z); // the farm west of the city and its track
+  if (x > -233 && x < -166 && z > -49 && z < 3.6) return !GAS_SOLIDS.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(z - b.z) < b.d / 2 + 0.3); // محطة شرحوت + its road
   if (Math.abs(x) > 166 || Math.abs(z) > 166) return false;
   if (inMarket(x, z)) return marketStand(x, z);
   if (Math.hypot(x, z) < RB + 0.4) return false;
@@ -4451,6 +4826,7 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   NIGHT.tick(dt);
   if (schoolTick) schoolTick(t, dt);
+  if (gasTick) gasTick(t, dt);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / 1.6);
     const e = fly.k < 0.5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2;
