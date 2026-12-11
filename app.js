@@ -3150,14 +3150,16 @@ const STD_INFO = {seats: 0};
   // ---- scoreboard under the west roof: the clock runs ----
   const scoreC = document.createElement('canvas'); scoreC.width = 1024; scoreC.height = 420;
   const scoreT = new THREE.CanvasTexture(scoreC); scoreT.colorSpace = THREE.SRGBColorSpace;
+  const crestS = new Image(), crestF = new Image(); crestS.src = './img/club-sharhoot.png'; crestF.src = './img/club-suqoor.png'; // نادي شرحوت (العنز) / نادي الصقور
   const drawScore = (sec) => { const c = scoreC.getContext('2d'), w = 1024, h = 420;
     c.fillStyle = '#05080d'; c.fillRect(0, 0, w, h); c.strokeStyle = ORANGE; c.lineWidth = 12; c.strokeRect(6, 6, w - 12, h - 12);
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.font = `900 82px ${FONT}`; c.fillText('شرحوت', w * 0.8, 120); c.fillText('الضيوف', w * 0.2, 120);
-    c.fillStyle = ORANGE; c.fillRect(w * 0.68, 180, w * 0.24, 10); c.fillStyle = '#4dabf7'; c.fillRect(w * 0.08, 180, w * 0.24, 10);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; if (crestS.complete && crestS.naturalWidth) c.drawImage(crestS, w * 0.8 - 100, 14, 200, 200); if (crestF.complete && crestF.naturalWidth) c.drawImage(crestF, w * 0.2 - 100, 14, 200, 200);
+    c.font = `900 46px ${FONT}`; c.fillText('شرحوت', w * 0.8, 252); c.fillText('الصقور', w * 0.2, 252);
+    c.fillStyle = ORANGE; c.fillRect(w * 0.68, 290, w * 0.24, 10); c.fillStyle = '#4dabf7'; c.fillRect(w * 0.08, 290, w * 0.24, 10);
     c.direction = 'ltr'; c.fillStyle = '#ffd84d'; c.font = `900 170px ${FONT}`; c.fillText('0 - 0', w / 2, 150);
     const m = Math.floor(sec / 60), s = Math.floor(sec % 60); c.fillStyle = '#7cff9b'; c.font = '900 84px Arial, sans-serif'; c.fillText(`${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`, w / 2, 330);
     scoreT.needsUpdate = true; };
-  drawScore(0);
+  drawScore(0); crestS.onload = crestF.onload = () => drawScore(0);
   { const g = new THREE.Group(); g.position.set(-END0 - 1.2, ROOFY - 6, 0); G.add(g);
     bx(1.0, 9.6, 23, '#1d1d1f', 0, 0, 0, g); pl(22.2, 9.1, new THREE.MeshBasicMaterial({map: scoreT, toneMapped: false}), 0.52, 0, 0, Math.PI / 2, g);
     for (const z of [-8, 8]) bx(0.15, 7, 0.15, steel, 0, 8, z, g); }
@@ -3233,7 +3235,7 @@ const STD_INFO = {seats: 0};
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 12), toon({map: ballTex})); ball.castShadow = true; ball.position.set(0, 0.35, 0); G.add(ball);
   const F433 = [[-50, 0], [-36, -22], [-38, -8], [-38, 8], [-36, 22], [-24, -14], [-26, 0], [-24, 14], [-10, -20], [-4, 0], [-10, 20]]; // GK, 4 defenders, 3 midfield, 3 forwards
   const stand1 = (kind, seed, x, z, ry) => { const p = PEOPLE(kind, seed); animatePerson(p, 0, false); p.g.position.set(x, 0.24, z); p.g.rotation.y = ry; G.add(p.g); return p; };
-  for (const s of [1, -1]) F433.forEach(([fx, fz], i) => {
+  for (const s of [1, -1]) F433.forEach(([fx0, fz0], i) => { const [fx, fz] = i === 9 ? (s > 0 ? [-0.5, 0.5] : [-10.5, 0]) : i === 8 && s > 0 ? [-3, -9] : i === 10 && s > 0 ? [-3, 9] : [fx0, fz0];
     const kind = i === 0 ? (s > 0 ? 'gk1' : 'gk2') : s > 0 ? 'pro1' : 'pro2';
     const p = stand1(kind, 'pl' + s + i, s * fx, s * fz, s > 0 ? Math.PI / 2 : -Math.PI / 2);
     if (i === 0) for (const arm of p.arms) { const gl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), tm(s > 0 ? '#f8f9fa' : '#1d1d1f')); gl.scale.set(1, 1.3, 0.7); gl.position.set(0, -0.6, 0); arm.add(gl); } // keeper gloves
@@ -3241,6 +3243,14 @@ const STD_INFO = {seats: 0};
   stand1('ref', 'ref', 1.2, 2.6, -2.6);
   const flagM = toon({color: '#ffd43b', side: THREE.DoubleSide});
   for (const [x, z, ry] of [[-HL / 2, -HW - 1, 0], [HL / 2, HW + 1, Math.PI]]) { const p = stand1('ref', 'ar' + x, x, z, ry); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.28), flagM); f.position.set(0.18, -0.55, 0.05); p.arms[0].add(f); }
+
+  // fourth official between the dugouts, holding the electronic substitution board
+  { const p = stand1('ref', 'ref4', -4.6, -HW - 1.6, 0.3); const bd = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.36, 0.05), [tm('#111'), tm('#111'), tm('#111'), tm('#111'), new THREE.MeshBasicMaterial({map: word('00', '#ff3b30', '#111', 256, 160, '900 120px Arial, sans-serif')}), tm('#111')]); bd.position.set(0.3, 1.25, 0.28); p.g.add(bd); }
+  // the two clubs' crests painted on the grass, one in each half (readable from the main stand)
+  for (const [x, src] of [[-27, './img/club-sharhoot.png'], [27, './img/club-suqoor.png']]) {
+    const t = new THREE.TextureLoader().load(src); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), new THREE.MeshLambertMaterial({map: t, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2}));
+    m.rotation.set(-Math.PI / 2, 0, Math.PI); m.position.set(x, 0.245, 0); m.userData.noBake = true; m.receiveShadow = true; G.add(m); }
 
   // ---- شرحوت flags on poles along the outer edge of every roof, flapping in the wind ----
   // flag cloth 3:2: the logo (not stretched) on the hoist side, «شرحوت» + the handle on the fly side; the back face gets a
