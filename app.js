@@ -3086,19 +3086,59 @@ const STD_INFO = {seats: 0};
   // seats: one instanced mesh per stand (seat + backrest), fans in ~70% of them (fewer on phones)
   const seatG = (() => { const a = new THREE.BoxGeometry(0.44, 0.08, 0.4).translate(0, 0.42, 0.04).toNonIndexed(), b = new THREE.BoxGeometry(0.44, 0.38, 0.05).translate(0, 0.62, 0.24).toNonIndexed();
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...a.attributes.position.array, ...b.attributes.position.array]), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([...a.attributes.normal.array, ...b.attributes.normal.array]), 3)); return g; })();
-  const fanG = new THREE.BoxGeometry(0.36, 0.62, 0.26).translate(0, 0.78, 0.06), headG = new THREE.IcosahedronGeometry(0.12, 1).translate(0, 1.22, 0.02);
-  const seatM = toon({color: '#ffffff'}), fanM = toon({color: '#ffffff'});
-  lit(seatM, 0.12); lit(fanM, 0.12);
-  const SEATC = ['#f39a2b', '#1f5fbf', '#f8f9fa'].map((c) => new THREE.Color(c)), SKIN = ['#d9a77a', '#c68e5f', '#e2b48c', '#b07a4f'].map((c) => new THREE.Color(c));
-  const FANC = ['#f8f9fa', '#f8f9fa', '#f8f9fa', '#f39a2b', '#f39a2b', '#1f5fbf', '#1d1d1f', '#c62828', '#f8f9fa', '#43a047'].map((c) => new THREE.Color(c));
-  const FILL = PHONE ? 0.45 : 0.72, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
+  // ---- the crowd: real proportions, seated with thighs + shins, Saudi fans in thobes with ghutra / red shemagh + black
+  // egal, home fans in orange شرحوت shirts, the away end (east stand, north half) in blue الصقور shirts, some standing,
+  // some with arms up cheering (they sway), empty seats thicker in the top rows. All instanced, one mesh per part per stand.
+  const seatM = toon({color: '#ffffff'}); lit(seatM, 0.12);
+  const SEATC = ['#f39a2b', '#1f5fbf', '#f8f9fa'].map((c) => new THREE.Color(c));
+  const mergeG = (list) => { const pos = [], nor = []; for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; };
+  const torsoG = (y) => new THREE.CylinderGeometry(0.19, 0.155, 0.5, 6).scale(1, 1, 0.68).translate(0, y, 0.07);
+  const armG = (x, y, z, rz, rx = 0) => new THREE.BoxGeometry(0.085, 0.42, 0.1).rotateX(rx).rotateZ(rz).translate(x, y, z);
+  const upperSit = mergeG([torsoG(0.86), armG(-0.225, 0.8, 0.0, 0.08, -0.35), armG(0.225, 0.8, 0.0, -0.08, -0.35)]);
+  const upperCheer = mergeG([torsoG(0.86), armG(-0.25, 1.28, 0.05, -0.32), armG(0.25, 1.28, 0.05, 0.32)]);
+  const legsSit = mergeG([new THREE.BoxGeometry(0.34, 0.15, 0.44).translate(0, 0.53, -0.1), new THREE.BoxGeometry(0.3, 0.46, 0.13).translate(0, 0.28, -0.3), new THREE.BoxGeometry(0.3, 0.07, 0.22).translate(0, 0.04, -0.36)]);
+  const legsStand = mergeG([new THREE.BoxGeometry(0.32, 0.82, 0.15).translate(0, 0.42, -0.12), new THREE.BoxGeometry(0.3, 0.07, 0.24).translate(0, 0.04, -0.17)]);
+  const headG = new THREE.IcosahedronGeometry(0.108, 0).scale(0.95, 1.08, 1).translate(0, 1.25, 0.03);
+  const ghutraG = mergeG([new THREE.SphereGeometry(0.124, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.27, 0.035), new THREE.CylinderGeometry(0.124, 0.2, 0.3, 7, 1, true).translate(0, 1.13, 0.07)]);
+  const egalG = new THREE.TorusGeometry(0.112, 0.017, 3, 8).rotateX(Math.PI / 2).translate(0, 1.32, 0.035);
+  const fanM = toon({color: '#ffffff', side: THREE.DoubleSide}), egalM = tm('#141414'); lit(fanM, 0.12);
+  const C = (h) => new THREE.Color(h);
+  const SKIN = ['#d9a77a', '#c68e5f', '#e2b48c', '#b07a4f', '#8d5a3b', '#edc39c'].map(C);
+  const CASUAL = ['#1d1d1f', '#495057', '#2b3a55', '#6c757d', '#f1f3f5', '#7a4b2a', '#2f9e44'].map(C), PANTS = ['#2b3a55', '#1d1d1f', '#3d4652', '#5c4a3a'].map(C);
+  const WHITE = C('#f8f9fa'), ORG = C('#f39a2b'), BLU = C('#1971c2'), RED = C('#d62828'), SHM = C('#f1f3f5');
+  const FILLB = PHONE ? 0.5 : 0.88, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), SC = new THREE.Vector3(), BACK = new THREE.Vector3();
+  const cheerers = [];
   for (let side = 0; side < 4; side++) {
-    const slots = seatSlots.filter((s) => s[3] === side), fans = slots.filter((s, i) => random('fan' + side + '_' + i) < FILL);
-    const S = new THREE.InstancedMesh(seatG, seatM, slots.length), F = new THREE.InstancedMesh(fanG, fanM, fans.length), H = new THREE.InstancedMesh(headG, fanM, fans.length);
-    slots.forEach(([p, rot, r, sd, x], i) => { Q.setFromAxisAngle(Y, rot); M4.compose(p, Q, ONE); S.setMatrixAt(i, M4); S.setColorAt(i, SEATC[r > 15 ? 2 : (Math.floor((x + 60) / 12) + sd) % 2]); });
-    fans.forEach(([p, rot], i) => { Q.setFromAxisAngle(Y, rot); M4.compose(p, Q, ONE); F.setMatrixAt(i, M4); H.setMatrixAt(i, M4); F.setColorAt(i, FANC[Math.floor(random('fc' + side + i) * FANC.length)]); H.setColorAt(i, SKIN[Math.floor(random('fs' + side + i) * 4)]); });
-    for (const im of [S, F, H]) { im.castShadow = false; im.receiveShadow = true; im.position.y = 0; G.add(im); }
-    S.computeBoundingSphere(); F.boundingSphere = S.boundingSphere.clone(); F.boundingSphere.radius += 2; H.boundingSphere = F.boundingSphere.clone();
+    const slots = seatSlots.filter((s) => s[3] === side);
+    const fans = slots.filter(([, , r], i) => random('fan' + side + '_' + i) < FILLB - (r > 17 ? (r - 17) * 0.06 : 0));
+    const S = new THREE.InstancedMesh(seatG, seatM, slots.length);
+    slots.forEach(([p, rot, r, sd, x], i) => { Q.setFromAxisAngle(Y, rot); M4.compose(p, Q, SC.set(1, 1, 1)); S.setMatrixAt(i, M4); S.setColorAt(i, SEATC[r > 15 ? 2 : (Math.floor((x + 60) / 12) + sd) % 2]); });
+    const looks = fans.map(([p, rot, r, sd, x], i) => { const R = (k) => random(k + side + '_' + i);
+      const away = side === 2 && x < -4; // the visitors' end
+      const thobe = R('look') < (away ? 0.3 : 0.42), jersey = !thobe && R('jer') < (away ? 0.85 : 0.6);
+      const top = thobe ? WHITE : jersey ? (away ? BLU : ORG) : CASUAL[Math.floor(R('cas') * CASUAL.length)];
+      const legs = thobe ? WHITE : PANTS[Math.floor(R('pan') * PANTS.length)];
+      const head = thobe ? (R('gh') < 0.88 ? (R('red') < 0.45 ? RED : SHM) : null) : null;
+      const stand = R('st') < (away || r < 3 ? 0.3 : 0.07), cheer = R('ch') < (away ? 0.25 : 0.12);
+      return {p, rot, top, legs, head, stand, cheer, sc: 0.93 + R('sc') * 0.14, yaw: (R('yw') - 0.5) * 0.35, skin: SKIN[Math.floor(R('sk') * SKIN.length)]}; });
+    const n = (f) => looks.filter(f).length;
+    const mk = (g, m, cnt) => { const im = new THREE.InstancedMesh(g, m, Math.max(1, cnt)); im.count = cnt; im.castShadow = false; im.receiveShadow = true; G.add(im); return im; };
+    const UP = mk(upperSit, fanM, n((l) => !l.cheer)), UC = mk(upperCheer, fanM, n((l) => l.cheer)), LS = mk(legsSit, fanM, n((l) => !l.stand)), LT = mk(legsStand, fanM, n((l) => l.stand));
+    const HD = mk(headG, fanM, looks.length), GH = mk(ghutraG, fanM, n((l) => l.head)), EG = mk(egalG, egalM, n((l) => l.head));
+    const k = {UP: 0, UC: 0, LS: 0, LT: 0, GH: 0, EG: 0};
+    looks.forEach((l, i) => {
+      Q.setFromAxisAngle(Y, l.rot + l.yaw); SC.set(l.sc, l.sc, l.sc);
+      V.copy(l.p); M4.compose(V, Q, SC);
+      if (l.stand) { LT.setMatrixAt(k.LT, M4); LT.setColorAt(k.LT++, l.legs); V.y += 0.37 * l.sc; V.add(BACK.set(0, 0, -0.1).applyAxisAngle(Y, l.rot)); M4.compose(V, Q, SC); }
+      else { LS.setMatrixAt(k.LS, M4); LS.setColorAt(k.LS++, l.legs); }
+      if (l.cheer) { UC.setMatrixAt(k.UC, M4); UC.setColorAt(k.UC, l.top); cheerers.push({im: UC, i: k.UC++, pos: V.clone(), q: Q.clone(), sc: l.sc, ph: random('cp' + side + '_' + i) * 6.28}); }
+      else { UP.setMatrixAt(k.UP, M4); UP.setColorAt(k.UP++, l.top); }
+      HD.setMatrixAt(i, M4); HD.setColorAt(i, l.skin);
+      if (l.head) { GH.setMatrixAt(k.GH, M4); GH.setColorAt(k.GH++, l.head); EG.setMatrixAt(k.EG++, M4); }
+    });
+    S.castShadow = false; S.receiveShadow = true; G.add(S); S.computeBoundingSphere();
+    for (const im of [UP, UC, LS, LT, HD, GH, EG]) { im.boundingSphere = S.boundingSphere.clone(); im.boundingSphere.radius += 3; }
     STD_INFO.seats += slots.length;
   }
 
@@ -3273,6 +3313,7 @@ const STD_INFO = {seats: 0};
     const geo = new THREE.PlaneGeometry(3.3, 2.2, 10, 3); geo.translate(1.65, 0, 0); const f = new THREE.Mesh(geo, stFlagM); f.position.y = 5.8; f.rotation.y = -0.5; f.castShadow = true; f.userData.noBake = true; g.add(f); const fb = new THREE.Mesh(geo, stFlagMB); fb.position.copy(f.position); fb.rotation.copy(f.rotation); fb.userData.noBake = true; g.add(fb);
     roofFlags.push({geo, ph: i * 0.7}); });
   stadTick = (t) => { if (camera.position.distanceTo(new THREE.Vector3(STD.x, 20, STD.z)) > (PHONE ? 300 : 420)) return;
+    if (!PHONE && (stadTick.f = (stadTick.f || 0) + 1) % 2 === 0) { const ims = new Set(); const E = new THREE.Euler(), q2 = new THREE.Quaternion(), m = new THREE.Matrix4(), sv = new THREE.Vector3(); for (const c of cheerers) { E.set(0, 0, Math.sin(t * 4 + c.ph) * 0.12); q2.setFromEuler(E).premultiply(c.q); m.compose(c.pos, q2, sv.set(c.sc, c.sc, c.sc)); c.im.setMatrixAt(c.i, m); ims.add(c.im); } for (const im of ims) im.instanceMatrix.needsUpdate = true; } // the cheering fans sway
     for (const {geo, ph} of roofFlags) { const pos = geo.attributes.position; for (let k = 0; k < pos.count; k++) { const x = pos.getX(k), y = pos.getY(k); pos.setZ(k, (Math.sin(x * 1.9 - t * 5 + ph) * 0.32 + Math.sin(x * 3.1 - t * 7.3 + ph + y) * 0.08) * x / 3.3); } pos.needsUpdate = true; } };
 
   // ---- night: floodlights on (lamp faces, beams, the pitch lit), name + ads + rig lamps glow ----
