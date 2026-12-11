@@ -884,10 +884,10 @@ const PEOPLE = (() => {
   const hand = (parent, skin, y) => { const h = new THREE.Group(); h.position.y = y; parent.add(h); part(G.sph, skin, [0, -0.05, 0.005], [0.038, 0.07, 0.022], [0, 0, 0], h); part(G.sph, skin, [0.03, -0.03, 0.015], [0.014, 0.03, 0.014], [0, 0, 0.5], h); return h; };
   return (kind, seed) => {
     const g = new THREE.Group(), r = (k) => random('pp' + seed + k);
-    const sport = kind.startsWith('sport') || kind.startsWith('pro') || kind === 'ref'; // football kit: sport1/2 = school teams (kids); pro1 = شرحوت (orange), pro2 = visitors (blue), ref = referee (Day 16)
+    const sport = kind.startsWith('sport') || kind.startsWith('pro') || kind.startsWith('gk') || kind === 'ref'; // football kit: sport1/2 = school teams (kids); pro1 = شرحوت (orange), pro2 = visitors (blue), ref = referee (Day 16)
     const kid = kind === 'boy' || kind === 'girl' || kind.startsWith('sport');
     const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
-    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' || kind === 'pro2' ? tm('#1971c2') : kind === 'pro1' ? tm('#f39a2b') : kind === 'ref' ? tm('#17171b') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'fuel' ? tm('#1f3b63') : kind === 'police' || kind === 'traffic' ? tm('#b9a37b') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
+    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' || kind === 'pro2' ? tm('#1971c2') : kind === 'pro1' ? tm('#f39a2b') : kind === 'gk1' ? tm('#2f9e44') : kind === 'gk2' ? tm('#fab005') : kind === 'ref' ? tm('#17171b') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'fuel' ? tm('#1f3b63') : kind === 'police' || kind === 'traffic' ? tm('#b9a37b') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
     const legs = [], arms = [];
     const body = new THREE.Group(); g.add(body);
     // body
@@ -950,7 +950,7 @@ const PEOPLE = (() => {
         part(G.limb, pants, [0, -0.4, 0], [kind === 'patient' ? 0.05 : 0.074, 0.8, kind === 'patient' ? 0.05 : 0.074], [0, 0, 0], hip);
         part(G.box, shoe, [0, -0.81, 0.04], [0.095, 0.07, 0.24], [0, 0, 0], hip); legs.push(hip); }
     } else if (sport) { // jersey with a white collar + back number, shorts, white socks, trainers
-      const JER = tm(kind === 'sport1' ? '#2b8a3e' : kind === 'pro1' ? '#f39a2b' : kind === 'ref' ? '#17171b' : '#1971c2'), SH = tm(kind === 'sport1' || kind === 'pro1' ? '#f8f9fa' : kind === 'ref' ? '#17171b' : '#0b2e59'), SOCK = tm(kind === 'ref' ? '#17171b' : '#f8f9fa');
+      const JER = tm(kind === 'sport1' ? '#2b8a3e' : kind === 'pro1' ? '#f39a2b' : kind === 'gk1' ? '#2f9e44' : kind === 'gk2' ? '#fab005' : kind === 'ref' ? '#17171b' : '#1971c2'), SH = tm(kind === 'sport1' || kind === 'pro1' ? '#f8f9fa' : kind === 'ref' || kind.startsWith('gk') ? '#17171b' : '#0b2e59'), SOCK = tm(kind === 'ref' ? '#17171b' : kind === 'gk1' ? '#2f9e44' : kind === 'gk2' ? '#fab005' : '#f8f9fa');
       part(G.jacket, robe, [0, 0, 0], [1, 1, 0.72], [0, 0, 0], body);
       part(G.limb, JER, [0, 0.83, 0], [0.205, 0.08, 0.15], [0, 0, 0], body); // hem tucked over the shorts
       part(G.ring, M.white, [0, 1.44, 0.01], [0.085, 0.085, 0.07], [Math.PI / 2, 0, 0], body); // collar
@@ -1084,7 +1084,7 @@ const sitDown = (p, drop) => {
   p.body.children.forEach((c, i) => { if (i && c.position.y < hipY - 0.06) c.visible = false; });
   p.legs.forEach((l) => { l.visible = false; });
   const thighM = long || p.kind === 'girl' ? p.robe : p.legs[0].children[0]?.material ?? p.robe;
-  const shinM = long ? p.robe : p.kind === 'girl' || p.kind === 'patient' || p.kind.startsWith('sport') || p.kind.startsWith('pro') || p.kind === 'ref' ? p.skin : thighM;
+  const shinM = long ? p.robe : p.kind === 'girl' || p.kind === 'patient' || p.kind.startsWith('sport') || p.kind.startsWith('pro') || p.kind.startsWith('gk') || p.kind === 'ref' ? p.skin : thighM;
   const knee = 0.44, top = hipY - 0.02, bot = Math.max(0.04, hipY - (drop ? drop / p.g.scale.y : hipY));
   const add = (geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; p.g.add(o); return o; };
   const BOX = SIT_GEO.get('box') ?? SIT_GEO.set('box', new THREE.BoxGeometry(1, 1, 1)).get('box'), CY = SIT_GEO.get('cyl') ?? SIT_GEO.set('cyl', new THREE.CylinderGeometry(1, 0.9, 1, 10)).get('cyl');
@@ -2948,16 +2948,18 @@ let gasTick = null, gasNight = null, cashTick = null, doorTick = null;
   let acc = 0;
   gasTick = (t, dt) => { moveCars(Math.min(dt, 0.1)); washTick(t); walkTick(t); cashTick(t); doorTick(Math.min(dt, 0.1)); acc += dt; if (acc < 0.25) return; acc = 0; for (const o of screens) if (o.dirty) { o.dirty = false; drawScreen(o); } };
 }
-// ---------- ملعب مدينة شرحوت (Day 16): south of the city, past the ring road, same stadium as the episode ----------
+// ---------- استاد شرحوت الدولي (Day 16 «ملعب مدينة شرحوت»): south of the city, past the ring road, same stadium as the episode ----------
 // Real sizes: pitch 105 × 68 m with full FIFA markings (box 40.32 × 16.5, six-yard box, D, spots, 9.15 m circle, corner
 // arcs + flags), goals 7.32 × 2.44 with nets, a linear drain around the pitch. Four stands of 22 stepped rows (0.8 m tread,
 // 0.4 m rise) with seats in orange / blue sections, white top rows, yellow aisle stairs and fans in their seats; ad boards
 // on the front wall. A cantilever roof on steel trusses at 24 m over every stand, four 45 m floodlight towers in the
 // corners (light beams + a lit pitch at night), 7 goal-line cameras under the roof behind each goal, a scoreboard whose
-// match clock runs, the players' tunnel «غرف التبديل», two dugouts with subs and coaches, grow-light rigs parked behind
+// clock at 00:00, the players' tunnel «غرف التبديل», two dugouts with subs and coaches, grow-light rigs parked behind
 // the east goal (they glow at night). Outside: the façade with 8 numbered gates, turnstiles, ticket booths, the big lit
-// name «ملعب مدينة شرحوت», a plaza with lamps and palms, two car parks, and the approach road off the ring road.
-// A match is on: شرحوت (orange) vs the visitors (blue), referee + two assistants following the ball.
+// name «استاد شرحوت الدولي» on a lit signboard (+ an entrance board at the road), ad boards with شرحوت's TikTok / YouTube /
+// Snapchat accounts, a plaza with lamps and palms, two car parks, and the approach road off the ring road.
+// Before kick-off: شرحوت (orange) and the visitors (blue) lined up 4-3-3 with their keepers (green / yellow), the referee
+// at the centre spot, the board at 0 - 0.
 let stadTick = null, stadNight = null;
 const STD_INFO = {seats: 0};
 {
@@ -3050,8 +3052,10 @@ const STD_INFO = {seats: 0};
   const profile = () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0, WALL);
     for (let r = 0; r < ROWS; r++) { s.lineTo(r * TREAD, WALL + r * RISE); s.lineTo((r + 1) * TREAD, WALL + r * RISE); }
     s.lineTo(DEPTH, WALL + (ROWS - 1) * RISE + 1.2); s.lineTo(DEPTH + 0.4, WALL + (ROWS - 1) * RISE + 1.2); s.lineTo(DEPTH + 0.4, 0); s.closePath(); return s; };
-  const ADS = [['مدينة شرحوت', ORANGE], ['محطة شرحوت', BLUE], ['سوق الفهم', '#2b2d33'], ['باصات شرحوت', '#2e7d32'], ['مستشفى عمرو', '#c62828'], ['مدرسة شرحوت', ORANGE]];
-  const adTex = canvasTex(2048, 128, (c) => { ADS.forEach(([t, col], i) => { c.fillStyle = col; c.fillRect(i * 2048 / 6, 0, 2048 / 6, 128); c.fillStyle = '#fff'; c.font = `900 62px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText(t, i * 2048 / 6 + 2048 / 12, 68); }); }, true);
+  const ADS = [['تيك توك', '@shar7oot', '#111111', '#ffffff', '#25f4ee', '#fe2c55'], ['يوتيوب', '@شرحوت', '#ff0000', '#ffffff', '#ffffff', '#cc0000'], ['سناب', '@shar7oot', '#fffc00', '#111111', '#111111', '#e6e300']]; // شرحوت's accounts: TikTok, YouTube, Snapchat
+  const adTex = canvasTex(2048, 128, (c) => { for (let i = 0; i < 6; i++) { const [name, handle, bg, fg, a1, a2] = ADS[i % 3], x0 = i * 2048 / 6, w = 2048 / 6;
+    c.fillStyle = bg; c.fillRect(x0, 0, w, 128); c.fillStyle = a1; c.fillRect(x0, 0, w, 7); c.fillStyle = a2; c.fillRect(x0, 121, w, 7);
+    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.font = `900 46px ${FONT}`; c.fillText(name, x0 + w / 2, 40); c.direction = 'ltr'; c.font = `800 40px ${FONT}`; c.fillText(handle, x0 + w / 2, 92); } }, true);
   const adM = toon({map: adTex, emissive: '#ffffff', emissiveMap: adTex, emissiveIntensity: 0}); lit(adM, 0.9);
   const facTex = canvasTex(1024, 256, (c) => { c.fillStyle = '#e9e4da'; c.fillRect(0, 0, 1024, 256); c.fillStyle = '#d6cfc2'; for (let x = 0; x < 1024; x += 48) c.fillRect(x, 0, 5, 256); c.fillStyle = 'rgba(40,50,60,0.35)'; for (let x = 18; x < 1024; x += 96) c.fillRect(x, 40, 34, 60); c.fillStyle = ORANGE; c.fillRect(0, 210, 1024, 18); c.fillStyle = BLUE; c.fillRect(0, 230, 1024, 8); }, true);
   const cladTex = canvasTex(256, 512, (c) => { c.fillStyle = '#b8c0c7'; c.fillRect(0, 0, 256, 512); for (let y = 0; y < 512; y += 24) { c.fillStyle = '#9aa3ab'; c.fillRect(0, y, 256, 8); c.fillStyle = '#d0d6db'; c.fillRect(0, y + 8, 256, 3); } c.fillStyle = '#8a939b'; c.fillRect(0, 0, 6, 512); }, true);
@@ -3150,14 +3154,14 @@ const STD_INFO = {seats: 0};
     c.fillStyle = '#05080d'; c.fillRect(0, 0, w, h); c.strokeStyle = ORANGE; c.lineWidth = 12; c.strokeRect(6, 6, w - 12, h - 12);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.font = `900 82px ${FONT}`; c.fillText('شرحوت', w * 0.8, 120); c.fillText('الضيوف', w * 0.2, 120);
     c.fillStyle = ORANGE; c.fillRect(w * 0.68, 180, w * 0.24, 10); c.fillStyle = '#4dabf7'; c.fillRect(w * 0.08, 180, w * 0.24, 10);
-    c.direction = 'ltr'; c.fillStyle = '#ffd84d'; c.font = `900 170px ${FONT}`; c.fillText('1 - 2', w / 2, 150);
+    c.direction = 'ltr'; c.fillStyle = '#ffd84d'; c.font = `900 170px ${FONT}`; c.fillText('0 - 0', w / 2, 150);
     const m = Math.floor(sec / 60), s = Math.floor(sec % 60); c.fillStyle = '#7cff9b'; c.font = '900 84px Arial, sans-serif'; c.fillText(`${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`, w / 2, 330);
     scoreT.needsUpdate = true; };
   drawScore(0);
   { const g = new THREE.Group(); g.position.set(-END0 - 1.2, ROOFY - 6, 0); G.add(g);
     bx(1.0, 9.6, 23, '#1d1d1f', 0, 0, 0, g); pl(22.2, 9.1, new THREE.MeshBasicMaterial({map: scoreT, toneMapped: false}), 0.52, 0, 0, Math.PI / 2, g);
     for (const z of [-8, 8]) bx(0.15, 7, 0.15, steel, 0, 8, z, g); }
-  pl(9, 3.7, word('ملعب مدينة شرحوت', '#fff', '#1f3b63', 1024, 420, `900 120px ${FONT}`), END0 + 1.0, ROOFY - 6, 0, -Math.PI / 2, G); // matching panel on the east end
+  pl(9, 3.7, word('استاد شرحوت الدولي', '#fff', '#1f3b63', 1024, 420, `900 110px ${FONT}`), END0 + 1.0, ROOFY - 6, 0, -Math.PI / 2, G); // matching panel on the east end
 
   // ---- players' tunnel «غرف التبديل» + two dugouts with subs and coaches (north side, in front of the main stand) ----
   { const g = new THREE.Group(); g.position.set(0, 0.2, -SIDE0 + 0.3); g.rotation.y = Math.PI; G.add(g);
@@ -3198,9 +3202,22 @@ const STD_INFO = {seats: 0};
     const g = new THREE.Group(); g.position.set(x, 0.2, -SIDE1 - 9); G.add(g);
     bx(4, 2.8, 2.4, '#f8f9fa', 0, 1.4, 0, g); bx(4.4, 0.25, 2.8, ORANGE, 0, 2.92, 0, g); bx(3.2, 1.0, 0.05, toon({color: '#9fc6de'}), 0, 1.7, -1.22, g);
     pl(3.4, 0.7, word('التذاكر 🎟️', '#fff', NAVY, 512, 104, `900 64px ${FONT}`), 0, 3.4, -1.25, Math.PI, g); }
-  const nameT = canvasTex(2048, 300, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 2048, 300); c.fillStyle = ORANGE; c.fillRect(0, 260, 2048, 40); c.fillStyle = '#2A2D34'; c.font = `900 170px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText('ملعب مدينة شرحوت', 1024, 140); });
+  // the name on a big lit signboard over the gates: steel frame, white face, orange band, Arabic + English
+  const nameT = canvasTex(2048, 420, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 2048, 420); c.fillStyle = ORANGE; c.fillRect(0, 360, 2048, 60); c.fillStyle = BLUE; c.fillRect(0, 348, 2048, 12);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#2A2D34'; c.font = `900 178px ${FONT}`; c.fillText('استاد شرحوت الدولي', 1024, 150);
+    c.direction = 'ltr'; c.fillStyle = '#495057'; c.font = '800 62px Arial, sans-serif'; c.fillText('SHARHOOT INTERNATIONAL STADIUM', 1024, 290); });
   const nameM = toon({map: nameT, emissive: '#ffffff', emissiveMap: nameT, emissiveIntensity: 0}); lit(nameM, 1.0);
-  { const n = new THREE.Mesh(B, [concrete, concrete, concrete, concrete, concrete, nameM]); n.scale.set(46, 6.6, 0.4); n.position.set(0, TOPH + 4.6, -SIDE1 - 0.9); G.add(n); n.castShadow = true; }
+  { const g = new THREE.Group(); g.position.set(0, 0.2, -SIDE1 - 3.4); G.add(g); const W = 48, H = 9.8, Y = TOPH + 5.6; // in front of the roof columns
+    bx(W + 0.8, H + 0.8, 0.5, '#343a40', 0, Y, 0.2, g); // frame
+    pl(W, H, nameM, 0, Y, -0.08, Math.PI, g);
+    for (const x of [-W / 2 + 3, -W / 6, W / 6, W / 2 - 3]) for (const dy of [-H / 3, H / 3]) bx(0.35, 0.35, 3.0, '#343a40', x, Y + dy, 1.9, g); // steel arms back to the façade
+    for (let x = -W / 2 + 2; x <= W / 2 - 2; x += 4) bx(0.25, 0.25, 0.8, '#212529', x, Y + H / 2 + 0.55, -0.3, g); } // floodlights on top of the sign
+  // entrance board (totem) at the approach road, both faces
+  { const g = new THREE.Group(); g.position.set(13, 0.2, -78); G.add(g);
+    for (const x of [-3.6, 3.6]) bx(0.5, 8.6, 0.5, '#343a40', x, 4.3, 0, g);
+    bx(8.4, 4.6, 0.4, '#343a40', 0, 6.2, 0, g);
+    for (const ry of [0, Math.PI]) pl(8, 4.2, nameM, 0, 6.2, ry ? 0.21 : -0.21, ry ? 0 : Math.PI, g);
+    bx(9.2, 0.5, 1.2, ORANGE, 0, 8.7, 0, g); bx(2.4, 0.6, 2.4, '#adb5bd', -3.6, 0.3, 0, g); bx(2.4, 0.6, 2.4, '#adb5bd', 3.6, 0.3, 0, g); }
   for (let x = -80; x <= 80; x += 20) { // flag poles along the plaza edge, orange + blue city banners
     cy(0.08, 10, '#ced4da', x, 5.2, -68); const f = pl(2.6, 1.5, word('شرحوت', '#fff', (x / 20) % 2 ? BLUE : ORANGE, 256, 148, `900 70px ${FONT}`), x - 1.3, 9.2, -68, Math.PI, G); }
   // plaza lamp posts
@@ -3209,39 +3226,41 @@ const STD_INFO = {seats: 0};
   for (const [x, z] of [[-7.8, -84], [7.8, -84], [-7.8, -76], [7.8, -76], [-60, -66], [-40, -66], [-20, -66], [20, -66], [40, -66], [60, -66], [-86, -40], [-86, 0], [-86, 40], [86, -40], [86, 0], [86, 40], [-60, 66], [0, 66], [60, 66]]) {
     cy(0.12, 9, lampG, x, 4.6, z); const h = bx(0.5, 0.18, 1.4, lampHead, x, 9.1, z); h.castShadow = false; lampHeads.push(h); LAMPS.push([STD.x + x, STD.z + z]); }
 
-  // ---- the match: شرحوت (orange) vs visitors (blue), referee + assistants, the ball ----
+  // ---- the line-up before kick-off: both teams standing in a 4-3-3 in their own half, facing the other goal ----
+  // شرحوت (orange, left half) vs the visitors (blue, right half); each goalkeeper in his own colour (green / yellow) with
+  // gloves; the ball on the centre spot, the referee beside it, the two assistants on the touchlines with their flags.
   const ballTex = canvasTex(256, 128, (c) => { c.fillStyle = '#fafafa'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#1d1d1f'; for (let i = 0; i < 12; i++) { const x = (i % 6) * 43 + (i < 6 ? 10 : 31), y = i < 6 ? 35 : 93; c.beginPath(); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2; c.lineTo(x + Math.cos(a) * 13, y + Math.sin(a) * 15); } c.fill(); } });
-  const MATCH = new THREE.Group(); G.add(MATCH);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 12), toon({map: ballTex})); ball.castShadow = true; ball.userData.noBake = true; MATCH.add(ball);
-  const FORM = [[-50, 0], [-38, -20], [-40, -7], [-40, 7], [-38, 20], [-22, -14], [-24, 0], [-22, 14], [-8, -22], [-6, 0], [-8, 22]]; // 4-3-3 (home attacks +x)
-  const team = [];
-  FORM.forEach(([fx, fz], i) => { for (const s of [1, -1]) { const p = PEOPLE(s > 0 ? 'pro1' : 'pro2', 'pl' + s + i); p.g.position.set(s * fx, 0.24, fz); MATCH.add(p.g); team.push({p, hx: s * fx, hz: fz, s, gk: i === 0, ph: random('ph' + s + i) * 6, x: s * fx, z: fz}); } });
-  const ref = PEOPLE('ref', 'ref'), ar1 = PEOPLE('ref', 'ar1'), ar2 = PEOPLE('ref', 'ar2');
-  for (const p of [ref, ar1, ar2]) MATCH.add(p.g);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 12), toon({map: ballTex})); ball.castShadow = true; ball.position.set(0, 0.35, 0); G.add(ball);
+  const F433 = [[-50, 0], [-36, -22], [-38, -8], [-38, 8], [-36, 22], [-24, -14], [-26, 0], [-24, 14], [-10, -20], [-4, 0], [-10, 20]]; // GK, 4 defenders, 3 midfield, 3 forwards
+  const stand1 = (kind, seed, x, z, ry) => { const p = PEOPLE(kind, seed); animatePerson(p, 0, false); p.g.position.set(x, 0.24, z); p.g.rotation.y = ry; G.add(p.g); return p; };
+  for (const s of [1, -1]) F433.forEach(([fx, fz], i) => {
+    const kind = i === 0 ? (s > 0 ? 'gk1' : 'gk2') : s > 0 ? 'pro1' : 'pro2';
+    const p = stand1(kind, 'pl' + s + i, s * fx, s * fz, s > 0 ? Math.PI / 2 : -Math.PI / 2);
+    if (i === 0) for (const arm of p.arms) { const gl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), tm(s > 0 ? '#f8f9fa' : '#1d1d1f')); gl.scale.set(1, 1.3, 0.7); gl.position.set(0, -0.6, 0); arm.add(gl); } // keeper gloves
+  });
+  stand1('ref', 'ref', 1.2, 2.6, -2.6);
   const flagM = toon({color: '#ffd43b', side: THREE.DoubleSide});
-  for (const p of [ar1, ar2]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.28), flagM); f.position.set(0.18, -0.55, 0.05); p.arms[0].add(f); }
-  const ballAt = (t) => { const u = t * 0.11; return [Math.sin(u) * 34 + Math.sin(u * 2.7) * 9, Math.sin(u * 1.6 + 1) * 22 + Math.cos(u * 3.1) * 5]; };
-  const step = (o, tx, tz, dt, v) => { const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz); const m = Math.min(d, v * dt); if (d > 0.01) { o.x += dx / d * m; o.z += dz / d * m; } return {moving: d > 0.4, ry: Math.atan2(dx, dz)}; };
-  const refO = {x: 0, z: 8}, a1 = {x: 0, z: -HW - 1}, a2 = {x: 0, z: HW + 1};
-  let clock = 0, scoreAcc = 0;
-  stadTick = (t, dt) => {
-    // far away (outside the stadium's view) the match is a few pixels: skip the people
-    const near = camera.position.distanceTo(TMPV.set(STD.x, 0, STD.z)) < (PHONE ? 230 : 330); MATCH.visible = near;
-    clock = (clock + dt) % 5400; scoreAcc += dt; if (scoreAcc > 1) { scoreAcc = 0; drawScore(clock); }
-    if (!near) return;
-    const [bxp, bzp] = ballAt(t), [bx2, bz2] = ballAt(t + 0.05);
-    ball.position.set(bxp, 0.35 + Math.abs(Math.sin(t * 3.3)) * 0.05, bzp); ball.rotation.set(t * 6, 0, -t * 4);
-    for (const q of team) {
-      const pull = q.gk ? 0.08 : 0.38, tx = q.gk ? q.hx : q.hx + (bxp - q.hx) * pull + (bxp * 0.35), tz = q.hz + (bzp - q.hz) * pull;
-      const r = step(q, Math.max(-HL + 1, Math.min(HL - 1, tx)), Math.max(-HW + 1, Math.min(HW - 1, tz)), dt, 5.5);
-      q.p.g.position.set(q.x, 0.24 + animatePerson(q.p, t * 9 + q.ph, r.moving), q.z); q.p.g.rotation.y = r.moving ? r.ry : Math.atan2(bxp - q.x, bzp - q.z);
-      if (!r.moving) animatePerson(q.p, 0, false);
-    }
-    const rr = step(refO, bxp - 6, bzp + 9, dt, 5); ref.g.position.set(refO.x, 0.24 + animatePerson(ref, t * 8, rr.moving), refO.z); ref.g.rotation.y = Math.atan2(bxp - refO.x, bzp - refO.z);
-    const r1 = step(a1, Math.max(0, Math.min(HL, bxp)), -HW - 1, dt, 5), r2 = step(a2, Math.min(0, Math.max(-HL, bxp)), HW + 1, dt, 5);
-    ar1.g.position.set(a1.x, 0.24 + animatePerson(ar1, t * 8, r1.moving), a1.z); ar1.g.rotation.y = 0; ar2.g.position.set(a2.x, 0.24 + animatePerson(ar2, t * 8 + 1, r2.moving), a2.z); ar2.g.rotation.y = Math.PI;
-  };
-  const TMPV = new THREE.Vector3();
+  for (const [x, z, ry] of [[-HL / 2, -HW - 1, 0], [HL / 2, HW + 1, Math.PI]]) { const p = stand1('ref', 'ar' + x, x, z, ry); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.28), flagM); f.position.set(0.18, -0.55, 0.05); p.arms[0].add(f); }
+
+  // ---- شرحوت flags on poles along the outer edge of every roof, flapping in the wind ----
+  // flag cloth 3:2: the logo (not stretched) on the hoist side, «شرحوت» + the handle on the fly side; the back face gets a
+  // mirrored copy so the writing reads right from both sides
+  const fcv = document.createElement('canvas'); fcv.width = 960; fcv.height = 640; const stFlagTex = new THREE.CanvasTexture(fcv); stFlagTex.colorSpace = THREE.SRGBColorSpace;
+  const fImg = new Image(); fImg.onload = () => { const c = fcv.getContext('2d'), gr = c.createLinearGradient(0, 0, 0, 640); gr.addColorStop(0, '#ffb53a'); gr.addColorStop(1, '#f08a12'); c.fillStyle = gr; c.fillRect(0, 0, 960, 640);
+    c.fillStyle = '#1f3b63'; c.fillRect(0, 0, 960, 34); c.fillRect(0, 606, 960, 34);
+    c.save(); c.beginPath(); c.arc(250, 320, 215, 0, Math.PI * 2); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.beginPath(); c.arc(250, 320, 203, 0, Math.PI * 2); c.clip(); c.drawImage(fImg, 140, 20, 800, 800, 47, 117, 406, 406); c.restore();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.font = `900 140px ${FONT}`; c.lineWidth = 12; c.strokeStyle = '#1f3b63'; c.strokeText('شرحوت', 690, 285); c.fillText('شرحوت', 690, 285);
+    c.direction = 'ltr'; c.font = '800 54px Arial, sans-serif'; c.fillStyle = '#1f3b63'; c.fillText('@shar7oot', 690, 440); stFlagTex.needsUpdate = true; stFlagTexB.needsUpdate = true; };
+  const stFlagTexB = stFlagTex.clone(); stFlagTexB.repeat.x = -1; stFlagTexB.offset.x = 1; fImg.src = './img/flag.jpg';
+  const stFlagM = toon({map: stFlagTex}), stFlagMB = toon({map: stFlagTexB, side: THREE.BackSide}), poleM = tm('#dee2e6');
+  const roofFlags = [], RE = DEPTH + 1.6, FY = ROOFY + 0.6;
+  const spots = []; for (let x = -54; x <= 54; x += 18) spots.push([x, -SIDE0 - RE], [x, SIDE0 + RE]); for (let z = -30; z <= 30; z += 15) spots.push([-END0 - RE, z], [END0 + RE, z]);
+  spots.forEach(([x, z], i) => { const g = new THREE.Group(); g.position.set(x, FY, z); g.scale.setScalar(1.7); G.add(g);
+    cy(0.09, 7, poleM, 0, 3.5, 0, g); const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), tm('#f5a623')); ball.position.y = 7.05; g.add(ball);
+    const geo = new THREE.PlaneGeometry(3.3, 2.2, 10, 3); geo.translate(1.65, 0, 0); const f = new THREE.Mesh(geo, stFlagM); f.position.y = 5.8; f.rotation.y = -0.5; f.castShadow = true; f.userData.noBake = true; g.add(f); const fb = new THREE.Mesh(geo, stFlagMB); fb.position.copy(f.position); fb.rotation.copy(f.rotation); fb.userData.noBake = true; g.add(fb);
+    roofFlags.push({geo, ph: i * 0.7}); });
+  stadTick = (t) => { if (camera.position.distanceTo(new THREE.Vector3(STD.x, 20, STD.z)) > (PHONE ? 300 : 420)) return;
+    for (const {geo, ph} of roofFlags) { const pos = geo.attributes.position; for (let k = 0; k < pos.count; k++) { const x = pos.getX(k), y = pos.getY(k); pos.setZ(k, (Math.sin(x * 1.9 - t * 5 + ph) * 0.32 + Math.sin(x * 3.1 - t * 7.3 + ph + y) * 0.08) * x / 3.3); } pos.needsUpdate = true; } };
 
   // ---- night: floodlights on (lamp faces, beams, the pitch lit), name + ads + rig lamps glow ----
   stadNight = (on) => {
@@ -4820,7 +4839,7 @@ landmarks.push(SHAR.item);
 landmarks.push({n: 'محطة باصات شرحوت', h: '', kind: 'معلم', icon: '🚏', note: '٣ أرصفة · شاشة الرحلات · تاكسي 🚕 · ادفع بالبطاقة بلمسة 💳', b: {x: 197, z: 0, w: 58, d: 60, f: 2.6}});
 landmarks.push(busItem);
 landmarks.push({n: 'محطة شرحوت', h: '', kind: 'معلم', icon: '⛽', note: '٦ مضخات: ٩١ · ٩٥ · ديزل · سوبرماركت · مسجد · مغسلة · تغيير زيوت · هواء وماء', b: {x: GS.x, z: GS.z, w: 62, d: 46, f: 2.6}, front: 52, up: 24, ty: 4});
-landmarks.push({n: 'ملعب مدينة شرحوت', h: '', kind: 'معلم', icon: '🏟️', note: `${STD_INFO.seats.toLocaleString('ar-SA')} مقعد · سقف يظلل · تكييف تحت الكراسي · كشافات ٤٥ م · كاميرات خط المرمى · ثمان بوابات · لمبات للعشب ⚽`, b: {x: STD.x, z: STD.z, w: 160, d: 120, f: 2.6}, front: -175, up: 95, noRing: true, ty: 6});
+landmarks.push({n: 'استاد شرحوت الدولي', h: '', kind: 'معلم', icon: '🏟️', note: `${STD_INFO.seats.toLocaleString('ar-SA')} مقعد · سقف يظلل · تكييف تحت الكراسي · كشافات ٤٥ م · كاميرات خط المرمى · ثمان بوابات · لمبات للعشب ⚽`, b: {x: STD.x, z: STD.z, w: 160, d: 120, f: 2.6}, front: -175, up: 95, noRing: true, ty: 6});
 landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'المدير: جواد @JX7-e8 · فصول · مكتبة · مختبرات · مقصف · ملعب 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
