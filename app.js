@@ -545,6 +545,9 @@ for (let i = palms.length - 1; i >= 0; i--) if (palms[i][0] > 68 && palms[i][0] 
   for (let i = palms.length - 1; i >= 0; i--) if (lamps.some(([x, z]) => Math.hypot(palms[i][0] - x, palms[i][1] - z) < 2.5)) palms.splice(i, 1); }
 for (let x = -227; x <= -175; x += 8) palms.push([x, -50.4, random('gp' + x)]); // محطة شرحوت (Day 15): palms behind the back row and along the sides
 for (const x of [-233.4, -168.6]) for (let z = -44; z <= -12; z += 8) palms.push([x, z, random('gq' + x + z)]);
+const STD = {x: 0, z: 258}; // ملعب مدينة شرحوت (Day 16): plot centre, south of the city past the ring road
+for (let z = 172; z <= 184; z += 6) for (const x of [-11, 11]) palms.push([STD.x + x, z, random('sdp' + x + z)]); // the approach road
+for (let x = -84; x <= 84; x += 12) { if (Math.abs(x) > 14) palms.push([STD.x + x, STD.z - 70.5, random('sdn' + x)]); palms.push([STD.x + x, STD.z + 70.5, random('sds' + x)]); } // plaza edges
 {
   // date palms: a slightly bent trunk with diamond bark scars, a crown of 11 arching fronds with leaflets (alpha
   // texture), a dark heart and, on some palms, hanging date clusters
@@ -737,6 +740,7 @@ const natureFx = {mist: [], ripples: []};
     if (x < -164 && x > -246 && z > -8 && z < 62) continue; // clearing for مزرعة أمين للدواجن (FARM, west of the main street's end)
     if (x > 163 && x < 234 && Math.abs(z) < 38) continue;   // محطة باصات شرحوت (Day 14, past the east end of the main street)
     if (x > -242 && x < -160 && z > -58 && z < 6) continue;  // محطة شرحوت (Day 15) + the road west to it
+    if (Math.abs(x - STD.x) < 128 && z > 166 && z < STD.z + 82) continue; // ملعب مدينة شرحوت (Day 16) + its car parks
     if (Math.abs(x) < 34 && z < -330) continue;             // the lake / waterfall
     const s = 0.8 + random('fs' + n) * 0.9;
     (random('ft' + n) < 0.6 ? pines : rounds).push([x, z, s, random('fc' + n)]);
@@ -781,7 +785,8 @@ const natureFx = {mist: [], ripples: []};
     const m = new THREE.Mesh(geo, mtnMat); m.position.set(x, -3, z); m.rotation.y = seed * 2; m.frustumCulled = false; city.add(m);
   };
   for (let k = 0; k < 46; k++) {
-    const a = (k / 46) * Math.PI * 2 + random('ma' + k) * 0.1, r = 360 + random('mr' + k) * 90;
+    const a = (k / 46) * Math.PI * 2 + random('ma' + k) * 0.1, r0 = 360 + random('mr' + k) * 90;
+    const r = -Math.cos(a) > 0.55 ? r0 + 120 : r0; // pushed back behind the stadium (Day 16)
     const x = Math.sin(a) * r, z = -Math.cos(a) * r;
     if (Math.abs(x) < 40 && z < 0) continue; // gap for the waterfall (straight behind the sign)
     mountain(x, z, 70 + random('mh' + k) * 90, 70 + random('mw' + k) * 50, random('mc' + k) * 10);
@@ -879,10 +884,10 @@ const PEOPLE = (() => {
   const hand = (parent, skin, y) => { const h = new THREE.Group(); h.position.y = y; parent.add(h); part(G.sph, skin, [0, -0.05, 0.005], [0.038, 0.07, 0.022], [0, 0, 0], h); part(G.sph, skin, [0.03, -0.03, 0.015], [0.014, 0.03, 0.014], [0, 0, 0.5], h); return h; };
   return (kind, seed) => {
     const g = new THREE.Group(), r = (k) => random('pp' + seed + k);
-    const sport = kind.startsWith('sport'); // school football kit: sport1 = green team, sport2 = blue team
-    const kid = kind === 'boy' || kind === 'girl' || sport;
+    const sport = kind.startsWith('sport') || kind.startsWith('pro') || kind === 'ref'; // football kit: sport1/2 = school teams (kids); pro1 = شرحوت (orange), pro2 = visitors (blue), ref = referee (Day 16)
+    const kid = kind === 'boy' || kind === 'girl' || kind.startsWith('sport');
     const skin = tm(SKIN[Math.floor(r('s') * SKIN.length)]);
-    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' ? tm('#1971c2') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'fuel' ? tm('#1f3b63') : kind === 'police' || kind === 'traffic' ? tm('#b9a37b') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
+    const robe = kind === 'sport1' ? tm('#2b8a3e') : kind === 'sport2' || kind === 'pro2' ? tm('#1971c2') : kind === 'pro1' ? tm('#f39a2b') : kind === 'ref' ? tm('#17171b') : kind === 'abaya' ? M.black : kind === 'cd' ? tm('#22325a') : kind === 'fuel' ? tm('#1f3b63') : kind === 'police' || kind === 'traffic' ? tm('#b9a37b') : kind === 'suit' ? tm(['#2A2D34', '#343a40', '#1c3d5a', '#3b3b3b'][Math.floor(r('su') * 4)]) : kind === 'girl' ? tm(['#e64980', '#f783ac', '#7048e8', '#ffd43b', '#4dabf7'][Math.floor(r('dr') * 5)]) : kind === 'doctor' ? tm('#fbfbfb') : kind === 'nurse' ? tm(['#1f4e79', '#2c7a7b', '#3b5bdb'][Math.floor(r('nu') * 3)]) : kind === 'surgeon' ? tm('#2f8f7a') : kind === 'patient' ? tm('#a5c8e4') : tm(['#f8f9fa', '#f3f3ef', '#eef2f6', '#e9e4da'][Math.floor(r('th') * 4)]);
     const legs = [], arms = [];
     const body = new THREE.Group(); g.add(body);
     // body
@@ -945,7 +950,7 @@ const PEOPLE = (() => {
         part(G.limb, pants, [0, -0.4, 0], [kind === 'patient' ? 0.05 : 0.074, 0.8, kind === 'patient' ? 0.05 : 0.074], [0, 0, 0], hip);
         part(G.box, shoe, [0, -0.81, 0.04], [0.095, 0.07, 0.24], [0, 0, 0], hip); legs.push(hip); }
     } else if (sport) { // jersey with a white collar + back number, shorts, white socks, trainers
-      const JER = tm(kind === 'sport1' ? '#2b8a3e' : '#1971c2'), SH = tm(kind === 'sport1' ? '#f8f9fa' : '#0b2e59'), SOCK = tm('#f8f9fa');
+      const JER = tm(kind === 'sport1' ? '#2b8a3e' : kind === 'pro1' ? '#f39a2b' : kind === 'ref' ? '#17171b' : '#1971c2'), SH = tm(kind === 'sport1' || kind === 'pro1' ? '#f8f9fa' : kind === 'ref' ? '#17171b' : '#0b2e59'), SOCK = tm(kind === 'ref' ? '#17171b' : '#f8f9fa');
       part(G.jacket, robe, [0, 0, 0], [1, 1, 0.72], [0, 0, 0], body);
       part(G.limb, JER, [0, 0.83, 0], [0.205, 0.08, 0.15], [0, 0, 0], body); // hem tucked over the shorts
       part(G.ring, M.white, [0, 1.44, 0.01], [0.085, 0.085, 0.07], [Math.PI / 2, 0, 0], body); // collar
@@ -1079,7 +1084,7 @@ const sitDown = (p, drop) => {
   p.body.children.forEach((c, i) => { if (i && c.position.y < hipY - 0.06) c.visible = false; });
   p.legs.forEach((l) => { l.visible = false; });
   const thighM = long || p.kind === 'girl' ? p.robe : p.legs[0].children[0]?.material ?? p.robe;
-  const shinM = long ? p.robe : p.kind === 'girl' || p.kind === 'patient' || p.kind.startsWith('sport') ? p.skin : thighM;
+  const shinM = long ? p.robe : p.kind === 'girl' || p.kind === 'patient' || p.kind.startsWith('sport') || p.kind.startsWith('pro') || p.kind === 'ref' ? p.skin : thighM;
   const knee = 0.44, top = hipY - 0.02, bot = Math.max(0.04, hipY - (drop ? drop / p.g.scale.y : hipY));
   const add = (geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; p.g.add(o); return o; };
   const BOX = SIT_GEO.get('box') ?? SIT_GEO.set('box', new THREE.BoxGeometry(1, 1, 1)).get('box'), CY = SIT_GEO.get('cyl') ?? SIT_GEO.set('cyl', new THREE.CylinderGeometry(1, 0.9, 1, 10)).get('cyl');
@@ -2943,6 +2948,310 @@ let gasTick = null, gasNight = null, cashTick = null, doorTick = null;
   let acc = 0;
   gasTick = (t, dt) => { moveCars(Math.min(dt, 0.1)); washTick(t); walkTick(t); cashTick(t); doorTick(Math.min(dt, 0.1)); acc += dt; if (acc < 0.25) return; acc = 0; for (const o of screens) if (o.dirty) { o.dirty = false; drawScreen(o); } };
 }
+// ---------- ملعب مدينة شرحوت (Day 16): south of the city, past the ring road, same stadium as the episode ----------
+// Real sizes: pitch 105 × 68 m with full FIFA markings (box 40.32 × 16.5, six-yard box, D, spots, 9.15 m circle, corner
+// arcs + flags), goals 7.32 × 2.44 with nets, a linear drain around the pitch. Four stands of 22 stepped rows (0.8 m tread,
+// 0.4 m rise) with seats in orange / blue sections, white top rows, yellow aisle stairs and fans in their seats; ad boards
+// on the front wall. A cantilever roof on steel trusses at 24 m over every stand, four 45 m floodlight towers in the
+// corners (light beams + a lit pitch at night), 7 goal-line cameras under the roof behind each goal, a scoreboard whose
+// match clock runs, the players' tunnel «غرف التبديل», two dugouts with subs and coaches, grow-light rigs parked behind
+// the east goal (they glow at night). Outside: the façade with 8 numbered gates, turnstiles, ticket booths, the big lit
+// name «ملعب مدينة شرحوت», a plaza with lamps and palms, two car parks, and the approach road off the ring road.
+// A match is on: شرحوت (orange) vs the visitors (blue), referee + two assistants following the ball.
+let stadTick = null, stadNight = null;
+const STD_INFO = {seats: 0};
+{
+  const G = new THREE.Group(); G.position.set(STD.x, 0, STD.z); city.add(G);
+  const B = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+  const mat = (m) => typeof m === 'string' ? tm(m) : m;
+  const bx = (w, h, d, m, x, y, z, par = G, ry = 0) => { const o = new THREE.Mesh(B, mat(m)); o.scale.set(w, h, d); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; par.add(o); return o; };
+  const cy = (r, h, m, x, y, z, par = G, rx = 0, rz = 0) => { const o = new THREE.Mesh(CYL, mat(m)); o.scale.set(r, h, r); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.castShadow = true; par.add(o); return o; };
+  const pl = (w, h, map, x, y, z, ry = 0, par = G, tr = false) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), map.isMaterial ? map : new THREE.MeshBasicMaterial({map, transparent: tr, depthWrite: !tr})); o.position.set(x, y, z); o.rotation.y = ry; par.add(o); return o; };
+  const flat = (w, d, m, x, y, z, par = G) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); o.receiveShadow = true; par.add(o); return o; };
+  const glow = (c) => new THREE.MeshBasicMaterial({color: c});
+  const word = (txt, col, bg, w = 1024, h = 256, font = `900 150px ${FONT}`) => canvasTex(w, h, (c) => { if (bg) { c.fillStyle = bg; c.fillRect(0, 0, w, h); } else c.clearRect(0, 0, w, h); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = col; c.fillText(txt, w / 2, h / 2 + 6); });
+  const ORANGE = '#f39a2b', BLUE = '#1f5fbf', NAVY = '#1f3b63', AR = (n) => n.toLocaleString('ar-SA');
+  const PL = 105, PW = 68, HL = PL / 2, HW = PW / 2;
+  const SIDE0 = 40, END0 = 60.5, ROWS = 22, TREAD = 0.8, RISE = 0.4, WALL = 1.6, DEPTH = ROWS * TREAD, TOPH = WALL + ROWS * RISE;
+  const SIDE1 = SIDE0 + DEPTH, END1 = END0 + DEPTH, ROOFY = 24;
+  const nightMats = []; // [material, emissive strength at night]
+  const lit = (o, k) => { nightMats.push([o, k]); return o; };
+
+  // ---- approach road off the ring road + the plaza ----
+  { const road = bx(14, 0.2, 20, '#3a3d44', 0, 0.1, -80); road.castShadow = false;
+    for (let z = -88; z < -71; z += 6) bx(0.18, 0.02, 3, glow('#f1f3f5'), 0, 0.205, z);
+    for (const s of [-1, 1]) { bx(3, 0.24, 20, '#d9d3c7', s * 8.5, 0.12, -80); bx(0.3, 0.3, 20, '#bfb9ad', s * 7.1, 0.15, -80); } }
+  const plazaTex = canvasTex(512, 512, (c) => { c.fillStyle = '#d8d3c8'; c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 2200; i++) { c.fillStyle = `rgba(0,0,0,${0.02 + random('sp' + i) * 0.04})`; c.fillRect(random('sx' + i) * 512, random('sy' + i) * 512, 2, 2); }
+    c.strokeStyle = '#c2bcb0'; c.lineWidth = 3; for (let i = 0; i <= 8; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64, 512); c.stroke(); c.beginPath(); c.moveTo(0, i * 64); c.lineTo(512, i * 64); c.stroke(); } }, true);
+  plazaTex.repeat.set(22, 18);
+  { const s = new THREE.Mesh(B, toon({map: plazaTex})); s.scale.set(180, 0.2, 144); s.position.set(0, 0.1, 0); s.receiveShadow = true; G.add(s); }
+  for (const z of [-72, 72]) bx(180, 0.3, 0.3, '#bfb9ad', 0, 0.2, z);
+  for (const x of [-90, 90]) bx(0.3, 0.3, 144, '#bfb9ad', x, 0.2, 0);
+
+  // ---- car parks east and west: painted bays, cars ----
+  const bayTex = canvasTex(512, 256, (c) => { c.fillStyle = '#45474c'; c.fillRect(0, 0, 512, 256); c.fillStyle = '#f4f4f4'; for (let x = 0; x <= 512; x += 32) { c.fillRect(x, 0, 4, 100); c.fillRect(x, 156, 4, 100); } c.fillStyle = '#f5c343'; for (let x = 8; x < 512; x += 64) c.fillRect(x, 126, 34, 5); }, true);
+  bayTex.wrapS = THREE.RepeatWrapping; bayTex.repeat.set(140 / 51.2 * 1, 1);
+  const parked = [];
+  for (const sx of [-1, 1]) {
+    const lot = new THREE.Mesh(new THREE.PlaneGeometry(140, 26), toon({map: bayTex})); lot.rotation.set(-Math.PI / 2, 0, Math.PI / 2); lot.position.set(sx * 104, 0.21, 0); lot.receiveShadow = true; G.add(lot);
+    bx(0.3, 0.3, 140, '#bfb9ad', sx * 117.2, 0.2, 0);
+    for (let i = 0; i < 44; i++) { const row = i % 2, k = Math.floor(i / 2), z = -66 + k * 6.25 + row * 3.1;
+      if (random('pk' + sx + i) < (PHONE ? 0.55 : 0.25)) continue;
+      const car = carMesh(null, 'std' + sx + i); car.position.set(sx * (104 + (row ? 1 : -1) * 7.6), 0.21, z); car.rotation.y = row ? Math.PI : 0; G.add(car); parked.push(car); } }
+
+  // ---- the bowl floor and the pitch: mown stripes, full markings ----
+  flat(2 * END0, 2 * SIDE0, toon({color: '#3d8636'}), 0, 0.22, 0);
+  const grassTex = canvasTex(2048, 1328, (c) => {
+    const w = 2048, h = 1328, sx = w / (PL + 8), sz = h / (PW + 8), ox = 4 * sx, oz = 4 * sz;
+    for (let i = 0; i < 18; i++) { c.fillStyle = i % 2 ? '#3f8f3a' : '#4a9c42'; c.fillRect(i * w / 18, 0, w / 18 + 1, h); }
+    for (let i = 0; i < 22000; i++) { c.fillStyle = `rgba(${random('gq' + i) < 0.5 ? '20,60,20' : '120,190,90'},0.1)`; c.fillRect(random('gx' + i) * w, random('gy' + i) * h, 2, 3); }
+    c.strokeStyle = 'rgba(255,255,255,0.95)'; c.fillStyle = '#fff'; c.lineWidth = 0.12 * sx;
+    const R = (x, z, ww, hh) => c.strokeRect(ox + x * sx, oz + z * sz, ww * sx, hh * sz);
+    const dot = (x, z) => { c.beginPath(); c.arc(ox + x * sx, oz + z * sz, 0.22 * sx, 0, 7); c.fill(); };
+    R(0, 0, PL, PW); c.beginPath(); c.moveTo(ox + HL * sx, oz); c.lineTo(ox + HL * sx, oz + PW * sz); c.stroke();
+    c.beginPath(); c.ellipse(ox + HL * sx, oz + HW * sz, 9.15 * sx, 9.15 * sz, 0, 0, 7); c.stroke(); dot(HL, HW);
+    for (const e of [0, 1]) {
+      R(e ? PL - 16.5 : 0, HW - 20.16, 16.5, 40.32); R(e ? PL - 5.5 : 0, HW - 9.16, 5.5, 18.32);
+      const px = e ? PL - 11 : 11; dot(px, HW);
+      c.beginPath(); c.ellipse(ox + px * sx, oz + HW * sz, 9.15 * sx, 9.15 * sz, 0, e ? Math.PI - 0.927 : -0.927, e ? Math.PI + 0.927 : 0.927); c.stroke();
+    }
+    for (const [x, z, a] of [[0, 0, 0], [PL, 0, Math.PI / 2], [PL, PW, Math.PI], [0, PW, -Math.PI / 2]]) { c.beginPath(); c.ellipse(ox + x * sx, oz + z * sz, sx, sz, 0, a, a + Math.PI / 2); c.stroke(); }
+    // technical areas in front of the dugouts (north side), dashed
+    c.setLineDash([0.5 * sx, 0.4 * sx]); for (const x of [HL - 22, HL + 10]) c.strokeRect(ox + x * sx, oz - 3.6 * sz, 12 * sx, 3.2 * sz); c.setLineDash([]);
+  });
+  const grassM = toon({map: grassTex, emissive: '#ffffff', emissiveMap: grassTex, emissiveIntensity: 0});
+  lit(grassM, 0.55);
+  flat(PL + 8, PW + 8, grassM, 0, 0.24, 0);
+  // linear drain (slot channel) all round the pitch: the rain water runs off the grass into it and out to the storm drain
+  const grate = canvasTex(64, 16, (c) => { c.fillStyle = '#5c6066'; c.fillRect(0, 0, 64, 16); c.fillStyle = '#1d1f22'; for (let x = 2; x < 64; x += 6) c.fillRect(x, 3, 3, 10); }, true);
+  for (const [w, d, x, z] of [[PL + 9, 0.3, 0, -(HW + 4.6)], [PL + 9, 0.3, 0, HW + 4.6], [0.3, PW + 9, -(HL + 4.6), 0], [0.3, PW + 9, HL + 4.6, 0]]) {
+    const t = grate.clone(); t.needsUpdate = true; t.repeat.set(Math.max(w, d) / 1.2, 1); const m = flat(Math.max(w, d), 0.3, toon({map: t}), x, 0.245, z); if (d > w) m.rotation.z = Math.PI / 2; }
+  // goals: posts + crossbar (12 cm), net box (back, sides, roof), stanchions
+  const netTex = canvasTex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2; for (let i = 0; i <= 128; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, 128); c.stroke(); c.beginPath(); c.moveTo(0, i); c.lineTo(128, i); c.stroke(); } }, true);
+  netTex.repeat.set(10, 3);
+  const netM = new THREE.MeshBasicMaterial({map: netTex, transparent: true, side: THREE.DoubleSide, depthWrite: false});
+  const postM = toon({color: '#ffffff'});
+  for (const s of [-1, 1]) {
+    const g = new THREE.Group(); g.position.set(s * HL, 0.24, 0); g.rotation.y = s > 0 ? 0 : Math.PI; G.add(g);
+    for (const z of [-3.72, 3.72]) cy(0.06, 2.5, postM, 0, 1.25, z, g);
+    cy(0.06, 7.56, postM, 0, 2.5, 0, g, Math.PI / 2);
+    for (const z of [-3.72, 3.72]) { cy(0.025, 2.3, '#dee2e6', 1.9, 1.15, z, g); const t = cy(0.025, 1.9, '#dee2e6', 0.95, 2.48, z, g, 0, Math.PI / 2); t.rotation.z = Math.PI / 2 + 0.1; }
+    const back = pl(7.44, 2.3, netM, 1.95, 1.17, 0, Math.PI / 2, g); back.rotation.z = -0.08;
+    for (const z of [-3.72, 3.72]) pl(1.95, 2.45, netM, 0.98, 1.22, z, 0, g);
+    const top = pl(1.95, 7.44, netM, 0.98, 2.46, 0, 0, g); top.rotation.set(-Math.PI / 2, 0, 0);
+  }
+  // corner flags
+  for (const [x, z] of [[-HL, -HW], [HL, -HW], [-HL, HW], [HL, HW]]) { cy(0.025, 1.5, '#f8f9fa', x, 0.99, z); const f = pl(0.4, 0.3, word('', '#fff', ORANGE, 64, 48), x + 0.2, 1.55, z, 0, G); f.material.side = THREE.DoubleSide; }
+
+  // ---- the four stands: stepped concrete, ad boards, aisles, back façade ----
+  const concrete = toon({color: '#c9c4ba'}), concreteDk = toon({color: '#9d988f'});
+  lit(concrete, 0.18);
+  const profile = () => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0, WALL);
+    for (let r = 0; r < ROWS; r++) { s.lineTo(r * TREAD, WALL + r * RISE); s.lineTo((r + 1) * TREAD, WALL + r * RISE); }
+    s.lineTo(DEPTH, WALL + (ROWS - 1) * RISE + 1.2); s.lineTo(DEPTH + 0.4, WALL + (ROWS - 1) * RISE + 1.2); s.lineTo(DEPTH + 0.4, 0); s.closePath(); return s; };
+  const ADS = [['مدينة شرحوت', ORANGE], ['محطة شرحوت', BLUE], ['سوق الفهم', '#2b2d33'], ['باصات شرحوت', '#2e7d32'], ['مستشفى عمرو', '#c62828'], ['مدرسة شرحوت', ORANGE]];
+  const adTex = canvasTex(2048, 128, (c) => { ADS.forEach(([t, col], i) => { c.fillStyle = col; c.fillRect(i * 2048 / 6, 0, 2048 / 6, 128); c.fillStyle = '#fff'; c.font = `900 62px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText(t, i * 2048 / 6 + 2048 / 12, 68); }); }, true);
+  const adM = toon({map: adTex, emissive: '#ffffff', emissiveMap: adTex, emissiveIntensity: 0}); lit(adM, 0.9);
+  const facTex = canvasTex(1024, 256, (c) => { c.fillStyle = '#e9e4da'; c.fillRect(0, 0, 1024, 256); c.fillStyle = '#d6cfc2'; for (let x = 0; x < 1024; x += 48) c.fillRect(x, 0, 5, 256); c.fillStyle = 'rgba(40,50,60,0.35)'; for (let x = 18; x < 1024; x += 96) c.fillRect(x, 40, 34, 60); c.fillStyle = ORANGE; c.fillRect(0, 210, 1024, 18); c.fillStyle = BLUE; c.fillRect(0, 230, 1024, 8); }, true);
+  const cladTex = canvasTex(256, 512, (c) => { c.fillStyle = '#b8c0c7'; c.fillRect(0, 0, 256, 512); for (let y = 0; y < 512; y += 24) { c.fillStyle = '#9aa3ab'; c.fillRect(0, y, 256, 8); c.fillStyle = '#d0d6db'; c.fillRect(0, y + 8, 256, 3); } c.fillStyle = '#8a939b'; c.fillRect(0, 0, 6, 512); }, true);
+  const seatSlots = [];
+  const stand = (cx, cz, len, rot, side) => {
+    const g = new THREE.Group(); g.position.set(cx, 0.2, cz); g.rotation.y = rot; G.add(g);
+    const geo = new THREE.ExtrudeGeometry(profile(), {depth: len, bevelEnabled: false}); geo.translate(0, 0, -len / 2); geo.rotateY(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, [concrete, concreteDk]); m.castShadow = m.receiveShadow = true; g.add(m);
+    const t = adM.map.clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(len / 60)), 1);
+    const am = adM.clone(); am.map = t; am.emissiveMap = t; lit(am, 0.9);
+    pl(len, WALL - 0.35, am, 0, (WALL - 0.35) / 2 + 0.15, -0.03, Math.PI, g);
+    for (let x = -len / 2 + 6; x < len / 2; x += 12) for (let r = 0; r < ROWS; r++) bx(1.1, 0.03, TREAD, '#f2c94c', x, WALL + r * RISE + 0.015, r * TREAD + TREAD / 2, g); // yellow aisle steps
+    const ft = facTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.round(len / 24), 1);
+    pl(len, TOPH + 1.2, toon({map: ft}), 0, (TOPH + 1.2) / 2, DEPTH + 0.42, 0, g);
+    bx(len, 1.1, 0.12, '#adb5bd', 0, WALL + (ROWS - 1) * RISE + 1.75, DEPTH + 0.2, g); // rear rail
+    { const ct = cladTex.clone(); ct.needsUpdate = true; ct.repeat.set(Math.round(len / 6), 1); const hh = ROOFY + 0.3 - (TOPH + 1.2); pl(len, hh, toon({map: ct, side: THREE.DoubleSide}), 0, TOPH + 1.2 + hh / 2, DEPTH + 0.44, 0, g); } // back cladding up to the roof (closes the bowl)
+    bx(len, 0.08, 0.06, '#dee2e6', 0, WALL + 1.05, 0.02, g); // front rail
+    for (let r = 0; r < ROWS; r++) for (let x = -len / 2 + 0.6; x < len / 2 - 0.4; x += 0.5) {
+      if (Math.abs(((x + len / 2) % 12) - 6) < 0.75) continue;
+      const p = new THREE.Vector3(x, WALL + r * RISE + 0.2, r * TREAD + 0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot).add(new THREE.Vector3(cx, 0, cz));
+      seatSlots.push([p, rot, r, side, x]);
+    }
+    return g;
+  };
+  stand(0, SIDE0, 121, 0, 0); stand(0, -SIDE0, 121, Math.PI, 1); stand(END0, 0, 82, Math.PI / 2, 2); stand(-END0, 0, 82, -Math.PI / 2, 3);
+  // corner infills: concrete wedges behind the open corners so the bowl reads closed from outside
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bx(DEPTH, 6, DEPTH, '#d6cfc2', x * (END0 + DEPTH / 2), 3.2, z * (SIDE0 + DEPTH / 2));
+  // seats: one instanced mesh per stand (seat + backrest), fans in ~70% of them (fewer on phones)
+  const seatG = (() => { const a = new THREE.BoxGeometry(0.44, 0.08, 0.4).translate(0, 0.42, 0.04).toNonIndexed(), b = new THREE.BoxGeometry(0.44, 0.38, 0.05).translate(0, 0.62, 0.24).toNonIndexed();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([...a.attributes.position.array, ...b.attributes.position.array]), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([...a.attributes.normal.array, ...b.attributes.normal.array]), 3)); return g; })();
+  const fanG = new THREE.BoxGeometry(0.36, 0.62, 0.26).translate(0, 0.78, 0.06), headG = new THREE.IcosahedronGeometry(0.12, 1).translate(0, 1.22, 0.02);
+  const seatM = toon({color: '#ffffff'}), fanM = toon({color: '#ffffff'});
+  lit(seatM, 0.12); lit(fanM, 0.12);
+  const SEATC = ['#f39a2b', '#1f5fbf', '#f8f9fa'].map((c) => new THREE.Color(c)), SKIN = ['#d9a77a', '#c68e5f', '#e2b48c', '#b07a4f'].map((c) => new THREE.Color(c));
+  const FANC = ['#f8f9fa', '#f8f9fa', '#f8f9fa', '#f39a2b', '#f39a2b', '#1f5fbf', '#1d1d1f', '#c62828', '#f8f9fa', '#43a047'].map((c) => new THREE.Color(c));
+  const FILL = PHONE ? 0.45 : 0.72, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), ONE = new THREE.Vector3(1, 1, 1);
+  for (let side = 0; side < 4; side++) {
+    const slots = seatSlots.filter((s) => s[3] === side), fans = slots.filter((s, i) => random('fan' + side + '_' + i) < FILL);
+    const S = new THREE.InstancedMesh(seatG, seatM, slots.length), F = new THREE.InstancedMesh(fanG, fanM, fans.length), H = new THREE.InstancedMesh(headG, fanM, fans.length);
+    slots.forEach(([p, rot, r, sd, x], i) => { Q.setFromAxisAngle(Y, rot); M4.compose(p, Q, ONE); S.setMatrixAt(i, M4); S.setColorAt(i, SEATC[r > 15 ? 2 : (Math.floor((x + 60) / 12) + sd) % 2]); });
+    fans.forEach(([p, rot], i) => { Q.setFromAxisAngle(Y, rot); M4.compose(p, Q, ONE); F.setMatrixAt(i, M4); H.setMatrixAt(i, M4); F.setColorAt(i, FANC[Math.floor(random('fc' + side + i) * FANC.length)]); H.setColorAt(i, SKIN[Math.floor(random('fs' + side + i) * 4)]); });
+    for (const im of [S, F, H]) { im.castShadow = false; im.receiveShadow = true; im.position.y = 0; G.add(im); }
+    S.computeBoundingSphere(); F.boundingSphere = S.boundingSphere.clone(); F.boundingSphere.radius += 2; H.boundingSphere = F.boundingSphere.clone();
+    STD_INFO.seats += slots.length;
+  }
+
+  // ---- roof: membrane on steel trusses, columns behind the stands, orange fascia with a light strip ----
+  const membrane = toon({color: '#f4f4f2', side: THREE.DoubleSide}), steel = new THREE.MeshPhongMaterial({color: '#9aa2aa', shininess: 80, specular: '#dee2e6'});
+  const stripM = new THREE.MeshBasicMaterial({color: '#6c757d'});
+  const roof = (cx, cz, len, rot) => {
+    const g = new THREE.Group(); g.position.set(cx, 0.2, cz); g.rotation.y = rot; G.add(g); const D = DEPTH + 4.5;
+    const s = bx(len, 0.5, D, membrane, 0, ROOFY, D / 2 - 2.5, g); s.rotation.x = -0.04;
+    for (let x = -len / 2 + 4; x <= len / 2 - 4; x += 10) {
+      const t = bx(0.35, 2.2, D, steel, x, ROOFY + 1.4, D / 2 - 2.5, g); t.rotation.x = -0.04;
+      cy(0.45, ROOFY + 3, steel, x, (ROOFY + 3) / 2, DEPTH + 1.8, g);
+      const tie = bx(0.15, 0.15, 9, steel, x, ROOFY + 3.4, DEPTH - 2.5, g); tie.rotation.x = 0.36;
+    }
+    bx(len, 1.4, 0.5, ORANGE, 0, ROOFY - 0.4, -2.6, g);
+    const st = bx(len, 0.12, 0.3, stripM, 0, ROOFY - 1.15, -2.3, g); st.castShadow = false;
+  };
+  roof(0, SIDE0, 121, 0); roof(0, -SIDE0, 121, Math.PI); roof(END0, 0, 82, Math.PI / 2); roof(-END0, 0, 82, -Math.PI / 2);
+  // cooling: grilles in the riser under the seats (cold air comes out at the fans' feet), shown on the north stand
+  { const ventT = canvasTex(64, 16, (c) => { c.fillStyle = '#6f7880'; c.fillRect(0, 0, 64, 16); c.fillStyle = '#2b2f33'; for (let x = 3; x < 64; x += 5) c.fillRect(x, 3, 2, 10); }, true);
+    ventT.repeat.set(30, 1); const vm = toon({map: ventT});
+    for (let r = 1; r < ROWS; r++) { const m = pl(119, 0.1, vm, 0, 0.2 + WALL + (r - 1) * RISE + 0.2, -SIDE0 - r * TREAD + 0.02, 0, G); m.castShadow = false; } }
+
+  // ---- floodlight towers (45 m) in the four open corners: lamp banks aimed at the centre, beams at night ----
+  const lampOff = toon({color: '#dfe4e8'}), lampOn = new THREE.MeshBasicMaterial({color: '#fffbe8'});
+  const lampMeshes = [], beams = [];
+  const beamM = new THREE.MeshBasicMaterial({color: '#fff6da', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide});
+  for (const [x, z] of [[-74, -56], [74, -56], [-74, 56], [74, 56]]) {
+    const g = new THREE.Group(); g.position.set(x, 0.2, z); G.add(g);
+    cy(0.7, 2, '#adb5bd', 0, 1, 0, g); const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.3, 45, 14), steel); mast.position.y = 22.5; mast.castShadow = true; g.add(mast);
+    for (let y = 6; y < 44; y += 6) { const ld = bx(0.08, 6, 0.08, '#6c757d', 0.75 - y * 0.008, y, 0, g); ld.castShadow = false; } // service ladder
+    const head = new THREE.Group(); head.position.set(0, 46, 0); g.add(head); head.lookAt(new THREE.Vector3(STD.x, 0, STD.z)); head.rotateX(0.35);
+    bx(9.4, 6.4, 0.5, steel, 0, 0, -0.1, head); bx(9.6, 0.25, 1.4, '#6c757d', 0, -3.4, 0.4, head);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const l = cy(0.58, 0.32, lampOff, -3.75 + i * 1.5, -2.25 + j * 1.5, 0.4, head, Math.PI / 2); lampMeshes.push(l); }
+    const to = new THREE.Vector3(-x * 0.25, 0.3, -z * 0.25), from = new THREE.Vector3(x, 46, z), L = from.distanceTo(to);
+    const cg = new THREE.ConeGeometry(24, L, 28, 1, true); cg.translate(0, -L / 2, 0);
+    const beam = new THREE.Mesh(cg, beamM); beam.position.copy(from); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize()); beam.visible = false; beam.userData.noBake = true; beam.frustumCulled = false; G.add(beam); beams.push(beam);
+  }
+
+  // ---- goal-line technology: 7 cameras under the roof behind each goal, aimed at the goal mouth ----
+  const camM = toon({color: '#2b2d33'}), lensM = toon({color: '#0b0c0e'}), recM = new THREE.MeshBasicMaterial({color: '#ff1744'});
+  for (const s of [-1, 1]) for (let i = 0; i < 7; i++) {
+    const p = i < 3 ? new THREE.Vector3(s * (END0 - 2.2), ROOFY - 1.3, (i - 1) * 11) : new THREE.Vector3(s * (i < 5 ? HL - 12 : HL + 3), ROOFY - 1.3, (i % 2 ? 1 : -1) * (SIDE0 - 2.2)); // under the front edge of the end roof (3) and the side roofs (4)
+    const g = new THREE.Group(); g.position.copy(p); G.add(g); g.lookAt(new THREE.Vector3(STD.x + s * HL, 0.3, STD.z));
+    bx(0.6, 0.45, 1.0, camM, 0, 0, 0, g); cy(0.16, 0.3, lensM, 0, 0, 0.62, g, Math.PI / 2); const r = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), recM); r.position.set(0.22, 0.25, 0.3); g.add(r);
+    bx(0.08, 1.2, 0.08, '#6c757d', 0, 0.8, 0, g);
+  }
+
+  // ---- scoreboard under the west roof: the clock runs ----
+  const scoreC = document.createElement('canvas'); scoreC.width = 1024; scoreC.height = 420;
+  const scoreT = new THREE.CanvasTexture(scoreC); scoreT.colorSpace = THREE.SRGBColorSpace;
+  const drawScore = (sec) => { const c = scoreC.getContext('2d'), w = 1024, h = 420;
+    c.fillStyle = '#05080d'; c.fillRect(0, 0, w, h); c.strokeStyle = ORANGE; c.lineWidth = 12; c.strokeRect(6, 6, w - 12, h - 12);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = '#fff'; c.font = `900 82px ${FONT}`; c.fillText('شرحوت', w * 0.8, 120); c.fillText('الضيوف', w * 0.2, 120);
+    c.fillStyle = ORANGE; c.fillRect(w * 0.68, 180, w * 0.24, 10); c.fillStyle = '#4dabf7'; c.fillRect(w * 0.08, 180, w * 0.24, 10);
+    c.direction = 'ltr'; c.fillStyle = '#ffd84d'; c.font = `900 170px ${FONT}`; c.fillText('1 - 2', w / 2, 150);
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60); c.fillStyle = '#7cff9b'; c.font = '900 84px Arial, sans-serif'; c.fillText(`${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`, w / 2, 330);
+    scoreT.needsUpdate = true; };
+  drawScore(0);
+  { const g = new THREE.Group(); g.position.set(-END0 - 1.2, ROOFY - 6, 0); G.add(g);
+    bx(1.0, 9.6, 23, '#1d1d1f', 0, 0, 0, g); pl(22.2, 9.1, new THREE.MeshBasicMaterial({map: scoreT, toneMapped: false}), 0.52, 0, 0, Math.PI / 2, g);
+    for (const z of [-8, 8]) bx(0.15, 7, 0.15, steel, 0, 8, z, g); }
+  pl(9, 3.7, word('ملعب مدينة شرحوت', '#fff', '#1f3b63', 1024, 420, `900 120px ${FONT}`), END0 + 1.0, ROOFY - 6, 0, -Math.PI / 2, G); // matching panel on the east end
+
+  // ---- players' tunnel «غرف التبديل» + two dugouts with subs and coaches (north side, in front of the main stand) ----
+  { const g = new THREE.Group(); g.position.set(0, 0.2, -SIDE0 + 0.3); g.rotation.y = Math.PI; G.add(g);
+    bx(7, 3.2, 3, '#2b2d33', 0, 1.6, -1.2, g); bx(5, 2.6, 0.2, '#0b0d10', 0, 1.3, -2.75, g);
+    const t = pl(5, 0.9, word('غرف التبديل', '#fff', ORANGE, 1024, 180, `900 120px ${FONT}`), 0, 3.05, -2.72, Math.PI, g);
+    bx(7.4, 0.22, 0.4, ORANGE, 0, 3.72, -2.75, g); }
+  const tubeM = new THREE.MeshPhongMaterial({color: '#cfe8f5', shininess: 120, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false});
+  const seatedP = (kind, seed, x, z, ry, y, par) => { const p = PEOPLE(kind, seed); animatePerson(p, 0, false); sitDown(p, 0.65); p.g.position.set(x, y + 0.67 - p.g.scale.y * (p.legs[0]?.position.y ?? 0.84), z); p.g.rotation.y = ry; par.add(p.g); return p; };
+  for (const [sx, team] of [[-1, 'pro1'], [1, 'pro2']]) {
+    const g = new THREE.Group(); g.position.set(sx * 12, 0.24, -(HW + 3.4)); G.add(g);
+    bx(9, 0.15, 1.8, '#9aa2aa', 0, 0.08, 0, g);
+    for (let k = 0; k < 10; k++) bx(0.5, 0.5, 0.5, team === 'pro1' ? ORANGE : BLUE, -4.2 + k * 0.93, 0.4, -0.35, g);
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 9, 24, 1, true, Math.PI / 2, Math.PI), tubeM); shell.rotation.z = Math.PI / 2; shell.position.set(0, 0.15, 0); shell.userData.noBake = true; g.add(shell);
+    for (let k = 0; k < 6; k++) seatedP(team, 'sub' + sx + k, -3.7 + k * 1.4, -0.35, 0, 0.0, g);
+    const coach = PEOPLE('suit', 'coach' + sx); animatePerson(coach, 0, false); coach.g.position.set(sx * -6.2, 0, 2.4); coach.g.rotation.y = 0; coach.arms[0].rotation.x = -0.4; g.add(coach.g);
+  }
+
+  // ---- grow-light rigs parked behind the east goal: the roof shades the grass, so at night these roll over it ----
+  const rigLamp = toon({color: '#fff4d6', emissive: '#ffd08a', emissiveIntensity: 0}); lit(rigLamp, 2.2);
+  const rigY = '#f5c343';
+  for (const z of [-15, 15]) {
+    const g = new THREE.Group(); g.position.set(HL + 5, 0.24, z); g.rotation.y = Math.PI / 2; G.add(g); const Lr = 18, Wr = 4.6;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { cy(0.08, 3.2, rigY, sx * (Lr / 2 - 0.3), 1.8, sz * Wr / 2, g); cy(0.35, 0.22, '#1d1d1f', sx * (Lr / 2 - 0.3), 0.35, sz * Wr / 2, g, Math.PI / 2); }
+    for (const sz of [-1, 1]) bx(Lr, 0.2, 0.2, rigY, 0, 3.4, sz * Wr / 2, g);
+    for (let k = 0; k < 9; k++) { bx(0.15, 0.2, Wr, rigY, -Lr / 2 + 1 + k * 2, 3.4, 0, g); for (const zz of [-1.1, 1.1]) bx(1.2, 0.22, 0.7, rigLamp, -Lr / 2 + 1 + k * 2, 3.17, zz, g); }
+    bx(1.2, 1.0, 0.9, '#495057', Lr / 2 - 1.2, 0.8, 0, g); // generator / control box
+  }
+
+  // ---- outside: façade gates (north, facing the city), turnstiles, ticket booths, the name, flags ----
+  const GATEX = [-48, -34, -20, -6, 6, 20, 34, 48];
+  GATEX.forEach((x, i) => {
+    const g = new THREE.Group(); g.position.set(x, 0.2, -SIDE1 - 0.45); g.rotation.y = Math.PI; G.add(g);
+    bx(5.4, 4.4, 0.3, '#2b2d33', 0, 2.2, 0.05, g); bx(5.2, 0.5, 0.2, '#aab2ba', 0, 4.15, 0.12, g); // open roller shutter (rolled up)
+    const n = pl(2.4, 1.1, word(`بوابة ${AR(i + 1)}`, '#fff', BLUE, 512, 236, `900 110px ${FONT}`), 0, 5.1, 0.25, 0, g);
+    for (let k = -2; k <= 2; k++) { if (!k) continue; bx(0.12, 1.0, 1.1, '#adb5bd', k * 1.0, 0.5, 1.6, g); cy(0.03, 0.8, '#ced4da', k * 1.0 + 0.3, 0.95, 1.6, g, 0, Math.PI / 2); } // turnstiles
+  });
+  for (const x of [-27, 27]) { // ticket booths
+    const g = new THREE.Group(); g.position.set(x, 0.2, -SIDE1 - 9); G.add(g);
+    bx(4, 2.8, 2.4, '#f8f9fa', 0, 1.4, 0, g); bx(4.4, 0.25, 2.8, ORANGE, 0, 2.92, 0, g); bx(3.2, 1.0, 0.05, toon({color: '#9fc6de'}), 0, 1.7, -1.22, g);
+    pl(3.4, 0.7, word('التذاكر 🎟️', '#fff', NAVY, 512, 104, `900 64px ${FONT}`), 0, 3.4, -1.25, Math.PI, g); }
+  const nameT = canvasTex(2048, 300, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 2048, 300); c.fillStyle = ORANGE; c.fillRect(0, 260, 2048, 40); c.fillStyle = '#2A2D34'; c.font = `900 170px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillText('ملعب مدينة شرحوت', 1024, 140); });
+  const nameM = toon({map: nameT, emissive: '#ffffff', emissiveMap: nameT, emissiveIntensity: 0}); lit(nameM, 1.0);
+  { const n = new THREE.Mesh(B, [concrete, concrete, concrete, concrete, concrete, nameM]); n.scale.set(46, 6.6, 0.4); n.position.set(0, TOPH + 4.6, -SIDE1 - 0.9); G.add(n); n.castShadow = true; }
+  for (let x = -80; x <= 80; x += 20) { // flag poles along the plaza edge, orange + blue city banners
+    cy(0.08, 10, '#ced4da', x, 5.2, -68); const f = pl(2.6, 1.5, word('شرحوت', '#fff', (x / 20) % 2 ? BLUE : ORANGE, 256, 148, `900 70px ${FONT}`), x - 1.3, 9.2, -68, Math.PI, G); }
+  // plaza lamp posts
+  const lampG = toon({color: '#495057'}), lampHead = new THREE.MeshBasicMaterial({color: '#ced4da'});
+  const lampHeads = [];
+  for (const [x, z] of [[-7.8, -84], [7.8, -84], [-7.8, -76], [7.8, -76], [-60, -66], [-40, -66], [-20, -66], [20, -66], [40, -66], [60, -66], [-86, -40], [-86, 0], [-86, 40], [86, -40], [86, 0], [86, 40], [-60, 66], [0, 66], [60, 66]]) {
+    cy(0.12, 9, lampG, x, 4.6, z); const h = bx(0.5, 0.18, 1.4, lampHead, x, 9.1, z); h.castShadow = false; lampHeads.push(h); LAMPS.push([STD.x + x, STD.z + z]); }
+
+  // ---- the match: شرحوت (orange) vs visitors (blue), referee + assistants, the ball ----
+  const ballTex = canvasTex(256, 128, (c) => { c.fillStyle = '#fafafa'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#1d1d1f'; for (let i = 0; i < 12; i++) { const x = (i % 6) * 43 + (i < 6 ? 10 : 31), y = i < 6 ? 35 : 93; c.beginPath(); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2; c.lineTo(x + Math.cos(a) * 13, y + Math.sin(a) * 15); } c.fill(); } });
+  const MATCH = new THREE.Group(); G.add(MATCH);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 12), toon({map: ballTex})); ball.castShadow = true; ball.userData.noBake = true; MATCH.add(ball);
+  const FORM = [[-50, 0], [-38, -20], [-40, -7], [-40, 7], [-38, 20], [-22, -14], [-24, 0], [-22, 14], [-8, -22], [-6, 0], [-8, 22]]; // 4-3-3 (home attacks +x)
+  const team = [];
+  FORM.forEach(([fx, fz], i) => { for (const s of [1, -1]) { const p = PEOPLE(s > 0 ? 'pro1' : 'pro2', 'pl' + s + i); p.g.position.set(s * fx, 0.24, fz); MATCH.add(p.g); team.push({p, hx: s * fx, hz: fz, s, gk: i === 0, ph: random('ph' + s + i) * 6, x: s * fx, z: fz}); } });
+  const ref = PEOPLE('ref', 'ref'), ar1 = PEOPLE('ref', 'ar1'), ar2 = PEOPLE('ref', 'ar2');
+  for (const p of [ref, ar1, ar2]) MATCH.add(p.g);
+  const flagM = toon({color: '#ffd43b', side: THREE.DoubleSide});
+  for (const p of [ar1, ar2]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.28), flagM); f.position.set(0.18, -0.55, 0.05); p.arms[0].add(f); }
+  const ballAt = (t) => { const u = t * 0.11; return [Math.sin(u) * 34 + Math.sin(u * 2.7) * 9, Math.sin(u * 1.6 + 1) * 22 + Math.cos(u * 3.1) * 5]; };
+  const step = (o, tx, tz, dt, v) => { const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz); const m = Math.min(d, v * dt); if (d > 0.01) { o.x += dx / d * m; o.z += dz / d * m; } return {moving: d > 0.4, ry: Math.atan2(dx, dz)}; };
+  const refO = {x: 0, z: 8}, a1 = {x: 0, z: -HW - 1}, a2 = {x: 0, z: HW + 1};
+  let clock = 0, scoreAcc = 0;
+  stadTick = (t, dt) => {
+    // far away (outside the stadium's view) the match is a few pixels: skip the people
+    const near = camera.position.distanceTo(TMPV.set(STD.x, 0, STD.z)) < (PHONE ? 230 : 330); MATCH.visible = near;
+    clock = (clock + dt) % 5400; scoreAcc += dt; if (scoreAcc > 1) { scoreAcc = 0; drawScore(clock); }
+    if (!near) return;
+    const [bxp, bzp] = ballAt(t), [bx2, bz2] = ballAt(t + 0.05);
+    ball.position.set(bxp, 0.35 + Math.abs(Math.sin(t * 3.3)) * 0.05, bzp); ball.rotation.set(t * 6, 0, -t * 4);
+    for (const q of team) {
+      const pull = q.gk ? 0.08 : 0.38, tx = q.gk ? q.hx : q.hx + (bxp - q.hx) * pull + (bxp * 0.35), tz = q.hz + (bzp - q.hz) * pull;
+      const r = step(q, Math.max(-HL + 1, Math.min(HL - 1, tx)), Math.max(-HW + 1, Math.min(HW - 1, tz)), dt, 5.5);
+      q.p.g.position.set(q.x, 0.24 + animatePerson(q.p, t * 9 + q.ph, r.moving), q.z); q.p.g.rotation.y = r.moving ? r.ry : Math.atan2(bxp - q.x, bzp - q.z);
+      if (!r.moving) animatePerson(q.p, 0, false);
+    }
+    const rr = step(refO, bxp - 6, bzp + 9, dt, 5); ref.g.position.set(refO.x, 0.24 + animatePerson(ref, t * 8, rr.moving), refO.z); ref.g.rotation.y = Math.atan2(bxp - refO.x, bzp - refO.z);
+    const r1 = step(a1, Math.max(0, Math.min(HL, bxp)), -HW - 1, dt, 5), r2 = step(a2, Math.min(0, Math.max(-HL, bxp)), HW + 1, dt, 5);
+    ar1.g.position.set(a1.x, 0.24 + animatePerson(ar1, t * 8, r1.moving), a1.z); ar1.g.rotation.y = 0; ar2.g.position.set(a2.x, 0.24 + animatePerson(ar2, t * 8 + 1, r2.moving), a2.z); ar2.g.rotation.y = Math.PI;
+  };
+  const TMPV = new THREE.Vector3();
+
+  // ---- night: floodlights on (lamp faces, beams, the pitch lit), name + ads + rig lamps glow ----
+  stadNight = (on) => {
+    for (const [m, k] of nightMats) m.emissiveIntensity !== undefined ? (m.emissiveIntensity = on * k) : null;
+    lampMeshes.forEach((l) => { l.material = on > 0.3 ? lampOn : lampOff; });
+    beams.forEach((b) => { b.visible = on > 0.05; }); beamM.opacity = on * 0.07;
+    stripM.color.set(on > 0.3 ? '#fff8e1' : '#6c757d');
+    lampHeads.forEach((h) => h.material.color.set(on > 0.3 ? '#ffe6a3' : '#ced4da'));
+  };
+}
 // ---------- مستشفى عمرو (Day 11): on the empty frontage west of the cross street, same place as the episode ----------
 // x -106..-67, z 13..25, three floors (11.4 m): glass ground floor showing the clinic, X-ray, emergency, operating room and
 // blood bank; pharmacy + lab signs on the 2nd floor, helipad with a medical helicopter on the roof; ER canopy with an
@@ -4511,6 +4820,7 @@ landmarks.push(SHAR.item);
 landmarks.push({n: 'محطة باصات شرحوت', h: '', kind: 'معلم', icon: '🚏', note: '٣ أرصفة · شاشة الرحلات · تاكسي 🚕 · ادفع بالبطاقة بلمسة 💳', b: {x: 197, z: 0, w: 58, d: 60, f: 2.6}});
 landmarks.push(busItem);
 landmarks.push({n: 'محطة شرحوت', h: '', kind: 'معلم', icon: '⛽', note: '٦ مضخات: ٩١ · ٩٥ · ديزل · سوبرماركت · مسجد · مغسلة · تغيير زيوت · هواء وماء', b: {x: GS.x, z: GS.z, w: 62, d: 46, f: 2.6}, front: 52, up: 24, ty: 4});
+landmarks.push({n: 'ملعب مدينة شرحوت', h: '', kind: 'معلم', icon: '🏟️', note: `${STD_INFO.seats.toLocaleString('ar-SA')} مقعد · سقف يظلل · تكييف تحت الكراسي · كشافات ٤٥ م · كاميرات خط المرمى · ثمان بوابات · لمبات للعشب ⚽`, b: {x: STD.x, z: STD.z, w: 160, d: 120, f: 2.6}, front: -175, up: 95, noRing: true, ty: 6});
 landmarks.push({n: 'مدرسة شرحوت', h: '', kind: 'معلم', icon: '🏫', note: 'المدير: جواد @JX7-e8 · فصول · مكتبة · مختبرات · مقصف · ملعب 🚌', b: {x: -33.3, z: 18.7, w: 32.6, d: 18, f: 2.6}, front: -34, up: 14, ty: 4});
 landmarks.push({n: hospOwner.n.replace(/^ال(?=مستشفى)/, ''), h: hospOwner.h, kind: 'معلم', icon: '🏥', note: 'عيادة · أشعة · طوارئ · عمليات · بنك دم · صيدلية · مختبر · مهبط طيارة 🚑', b: {x: -86.5, z: 19, w: 39, d: 12, f: 3.6}, front: -46, up: 18, ty: 6});
 if (flagOwner) landmarks.push({n: flagOwner.n, h: flagOwner.h, kind: 'معلم', icon: '🚩', note: 'علم مدينة شرحوت على الشارع الرئيسي', b: {x: FLAG2.x, z: FLAG2.z, w: 3, d: 3, f: 2.5}, front: 16, up: 6, ty: 5});
@@ -4885,6 +5195,7 @@ const NIGHT = (() => {
     lampGlow.color.lerpColors(DAY.lamp, NGT.lamp, on);
     poolMat.opacity = on * 0.9; pools.visible = on > 0;
     if (gasNight) gasNight(on);
+    if (stadNight) stadNight(on);
     starMat.opacity = on; stars.visible = on > 0;
     const sk = Math.min(1, k * 2), mk = Math.max(0, k * 2 - 1); // sun goes down in the first half, moon comes up in the second
     sunRise = 1 - sk; sunS.visible = sk < 1; sunMat.color.lerpColors(DAY.sunDisc, DUSK.sunDisc, sk);
@@ -4966,13 +5277,15 @@ const BAKE = (() => {
 // phones: the sun's shadow only covers the area around what you are looking at (fewer shadow draws, sharper shadows)
 const SHADOW_NEAR = PHONE ? 75 : 0, SUN_OFF = sun.position.clone();
 if (PHONE) { Object.assign(sun.shadow.camera, {left: -SHADOW_NEAR, right: SHADOW_NEAR, top: SHADOW_NEAR, bottom: -SHADOW_NEAR}); sun.shadow.camera.updateProjectionMatrix(); scene.add(sun.target); }
-const followSun = () => { if (!PHONE) return; const s = (2 * SHADOW_NEAR) / sun.shadow.mapSize.x, x = Math.round(controls.target.x / s) * s, z = Math.round(controls.target.z / s) * s;
+scene.add(sun.target);
+const followSun = () => { if (!PHONE) { const far = Math.hypot(controls.target.x, controls.target.z) > 150, x = far ? Math.round(controls.target.x / 8) * 8 : 0, z = far ? Math.round(controls.target.z / 8) * 8 : 0; sun.target.position.set(x, 0, z); sun.position.set(x + SUN_OFF.x, SUN_OFF.y, z + SUN_OFF.z); return; } /* desktop: the ±200 m shadow box follows you out to the stadium */ const s = (2 * SHADOW_NEAR) / sun.shadow.mapSize.x, x = Math.round(controls.target.x / s) * s, z = Math.round(controls.target.z / s) * s;
   sun.target.position.set(x, 0, z); sun.position.set(x + SUN_OFF.x, SUN_OFF.y, z + SUN_OFF.z); };
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
   NIGHT.tick(dt);
   if (schoolTick) schoolTick(t, dt);
   if (gasTick) gasTick(t, dt);
+  if (stadTick) stadTick(t, dt);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / 1.6);
     const e = fly.k < 0.5 ? 4 * fly.k ** 3 : 1 - (-2 * fly.k + 2) ** 3 / 2;
