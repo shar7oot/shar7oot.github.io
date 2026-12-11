@@ -3235,9 +3235,12 @@ const STD_INFO = {seats: 0};
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 12), toon({map: ballTex})); ball.castShadow = true; ball.position.set(0, 0.35, 0); G.add(ball);
   const F433 = [[-50, 0], [-36, -22], [-38, -8], [-38, 8], [-36, 22], [-24, -14], [-26, 0], [-24, 14], [-10, -20], [-4, 0], [-10, 20]]; // GK, 4 defenders, 3 midfield, 3 forwards
   const stand1 = (kind, seed, x, z, ry) => { const p = PEOPLE(kind, seed); animatePerson(p, 0, false); p.g.position.set(x, 0.24, z); p.g.rotation.y = ry; G.add(p.g); return p; };
+  const badgeM = (src) => { const t = new THREE.TextureLoader().load(src); t.colorSpace = THREE.SRGBColorSpace; return toon({map: t, transparent: true, alphaTest: 0.3}); };
+  const BADGE_G = new THREE.PlaneGeometry(0.17, 0.17), BADGE_S = badgeM('./img/club-sharhoot.png'), BADGE_F = badgeM('./img/club-suqoor.png');
   for (const s of [1, -1]) F433.forEach(([fx0, fz0], i) => { const [fx, fz] = i === 9 ? (s > 0 ? [-0.5, 0.5] : [-10.5, 0]) : i === 8 && s > 0 ? [-3, -9] : i === 10 && s > 0 ? [-3, 9] : [fx0, fz0];
     const kind = i === 0 ? (s > 0 ? 'gk1' : 'gk2') : s > 0 ? 'pro1' : 'pro2';
     const p = stand1(kind, 'pl' + s + i, s * fx, s * fz, s > 0 ? Math.PI / 2 : -Math.PI / 2);
+    { const b = new THREE.Mesh(BADGE_G, s > 0 ? BADGE_S : BADGE_F); b.position.set(-0.085, 1.31, 0.16); p.g.add(b); } // club crest on the left chest
     if (i === 0) for (const arm of p.arms) { const gl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), tm(s > 0 ? '#f8f9fa' : '#1d1d1f')); gl.scale.set(1, 1.3, 0.7); gl.position.set(0, -0.6, 0); arm.add(gl); } // keeper gloves
   });
   stand1('ref', 'ref', 1.2, 2.6, -2.6);
