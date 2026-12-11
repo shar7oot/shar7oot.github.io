@@ -3162,10 +3162,13 @@ const STD_INFO = {seats: 0};
     ventT.repeat.set(30, 1); const vm = toon({map: ventT});
     for (let r = 1; r < ROWS; r++) { const m = pl(119, 0.1, vm, 0, 0.2 + WALL + (r - 1) * RISE + 0.2, -SIDE0 - r * TREAD + 0.02, 0, G); m.castShadow = false; } }
 
-  // ---- floodlight towers (45 m) in the four open corners: lamp banks aimed at the centre, beams at night ----
+  // ---- floodlight towers (45 m) in the four open corners: lamp banks aimed at the centre; at night real spotlights light the bowl ----
   const lampOff = toon({color: '#dfe4e8'}), lampOn = new THREE.MeshBasicMaterial({color: '#fffbe8'});
-  const lampMeshes = [], beams = [];
-  const beamM = new THREE.MeshBasicMaterial({color: '#fff6da', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide});
+  const lampMeshes = [], floods = [], halos = [];
+  const haloT = canvasTex(128, 128, (c) => { const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.18, 'rgba(255,240,200,0.75)'); gr.addColorStop(0.5, 'rgba(255,225,170,0.18)'); gr.addColorStop(1, 'rgba(255,220,160,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); });
+  const haloM = new THREE.SpriteMaterial({map: haloT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending});
+  const hazeM = new THREE.SpriteMaterial({map: haloT, color: '#ffe9c4', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending});
+  const haze = new THREE.Sprite(hazeM); haze.scale.set(230, 150, 1); haze.position.set(0, 30, 0); haze.visible = false; haze.userData.noBake = true; G.add(haze); // the glow over a lit stadium at night
   for (const [x, z] of [[-74, -56], [74, -56], [-74, 56], [74, 56]]) {
     const g = new THREE.Group(); g.position.set(x, 0.2, z); G.add(g);
     cy(0.7, 2, '#adb5bd', 0, 1, 0, g); const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.3, 45, 14), steel); mast.position.y = 22.5; mast.castShadow = true; g.add(mast);
@@ -3173,9 +3176,9 @@ const STD_INFO = {seats: 0};
     const head = new THREE.Group(); head.position.set(0, 46, 0); g.add(head); head.lookAt(new THREE.Vector3(STD.x, 0, STD.z)); head.rotateX(0.35);
     bx(9.4, 6.4, 0.5, steel, 0, 0, -0.1, head); bx(9.6, 0.25, 1.4, '#6c757d', 0, -3.4, 0.4, head);
     for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const l = cy(0.58, 0.32, lampOff, -3.75 + i * 1.5, -2.25 + j * 1.5, 0.4, head, Math.PI / 2); lampMeshes.push(l); }
-    const to = new THREE.Vector3(-x * 0.25, 0.3, -z * 0.25), from = new THREE.Vector3(x, 46, z), L = from.distanceTo(to);
-    const cg = new THREE.ConeGeometry(24, L, 28, 1, true); cg.translate(0, -L / 2, 0);
-    const beam = new THREE.Mesh(cg, beamM); beam.position.copy(from); beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize()); beam.visible = false; beam.userData.noBake = true; beam.frustumCulled = false; G.add(beam); beams.push(beam);
+    // real light: a spotlight per mast aimed at the centre spot (on at night), plus a soft halo round the lamp bank
+    if (!PHONE || x * z > 0) { const sp = new THREE.SpotLight('#fff3dc', 0, 230, 0.62, 0.55, 0); sp.position.set(STD.x + x, 46, STD.z + z); sp.target.position.set(STD.x, 0, STD.z); sp.visible = false; scene.add(sp, sp.target); floods.push(sp); }
+    const halo = new THREE.Sprite(haloM); halo.scale.set(26, 26, 1); halo.position.set(x, 46.3, z); halo.visible = false; halo.userData.noBake = true; G.add(halo); halos.push(halo);
   }
 
   // ---- goal-line technology: 7 cameras under the roof behind each goal, aimed at the goal mouth ----
@@ -3320,7 +3323,7 @@ const STD_INFO = {seats: 0};
   stadNight = (on) => {
     for (const [m, k] of nightMats) m.emissiveIntensity !== undefined ? (m.emissiveIntensity = on * k) : null;
     lampMeshes.forEach((l) => { l.material = on > 0.3 ? lampOn : lampOff; });
-    beams.forEach((b) => { b.visible = on > 0.05; }); beamM.opacity = on * 0.07;
+    floods.forEach((f) => { f.visible = on > 0.3; f.intensity = on * (PHONE ? 1.5 : 0.95); }); halos.forEach((h) => { h.visible = on > 0.05; }); haloM.opacity = on; haze.visible = on > 0.05; hazeM.opacity = on * 0.08;
     stripM.color.set(on > 0.3 ? '#fff8e1' : '#6c757d');
     lampHeads.forEach((h) => h.material.color.set(on > 0.3 ? '#ffe6a3' : '#ced4da'));
   };
