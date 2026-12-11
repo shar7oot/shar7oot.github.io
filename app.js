@@ -3059,6 +3059,11 @@ const STD_INFO = {seats: 0};
   const adM = toon({map: adTex, emissive: '#ffffff', emissiveMap: adTex, emissiveIntensity: 0}); lit(adM, 0.9);
   const facTex = canvasTex(1024, 256, (c) => { c.fillStyle = '#e9e4da'; c.fillRect(0, 0, 1024, 256); c.fillStyle = '#d6cfc2'; for (let x = 0; x < 1024; x += 48) c.fillRect(x, 0, 5, 256); c.fillStyle = 'rgba(40,50,60,0.35)'; for (let x = 18; x < 1024; x += 96) c.fillRect(x, 40, 34, 60); c.fillStyle = ORANGE; c.fillRect(0, 210, 1024, 18); c.fillStyle = BLUE; c.fillRect(0, 230, 1024, 8); }, true);
   const cladTex = canvasTex(256, 512, (c) => { c.fillStyle = '#b8c0c7'; c.fillRect(0, 0, 256, 512); for (let y = 0; y < 512; y += 24) { c.fillStyle = '#9aa3ab'; c.fillRect(0, y, 256, 8); c.fillStyle = '#d0d6db'; c.fillRect(0, y + 8, 256, 3); } c.fillStyle = '#8a939b'; c.fillRect(0, 0, 6, 512); }, true);
+  // night: warm uplight wash on the outer façades (a row of light cones from the ground)
+  const washT = canvasTex(512, 256, (c) => { c.clearRect(0, 0, 512, 256); for (let i = 0; i < 8; i++) { const x = 32 + i * 64, gr = c.createRadialGradient(x, 256, 0, x, 256, 230); gr.addColorStop(0, 'rgba(255,214,150,0.95)'); gr.addColorStop(0.35, 'rgba(255,200,130,0.45)'); gr.addColorStop(1, 'rgba(255,190,120,0)'); c.fillStyle = gr; c.fillRect(x - 64, 0, 128, 256); } }, true);
+  washT.repeat.set(6, 1);
+  const washM = new THREE.MeshBasicMaterial({map: washT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending});
+  const washes = [];
   const seatSlots = [];
   const stand = (cx, cz, len, rot, side) => {
     const g = new THREE.Group(); g.position.set(cx, 0.2, cz); g.rotation.y = rot; G.add(g);
@@ -3073,6 +3078,7 @@ const STD_INFO = {seats: 0};
     bx(len, 1.1, 0.12, '#adb5bd', 0, WALL + (ROWS - 1) * RISE + 1.75, DEPTH + 0.2, g); // rear rail
     { const ct = cladTex.clone(); ct.needsUpdate = true; ct.repeat.set(Math.round(len / 6), 1); const hh = ROOFY + 0.3 - (TOPH + 1.2); pl(len, hh, toon({map: ct, side: THREE.DoubleSide}), 0, TOPH + 1.2 + hh / 2, DEPTH + 0.44, 0, g); } // back cladding up to the roof (closes the bowl)
     bx(len, 0.08, 0.06, '#dee2e6', 0, WALL + 1.05, 0.02, g); // front rail
+    { const w = pl(len, TOPH + 1.2, washM, 0, (TOPH + 1.2) / 2, DEPTH + 0.5, 0, g); w.visible = false; w.userData.noBake = true; w.renderOrder = 2; washes.push(w); } // façade uplights at night
     for (let r = 0; r < ROWS; r++) for (let x = -len / 2 + 0.6; x < len / 2 - 0.4; x += 0.5) {
       if (Math.abs(((x + len / 2) % 12) - 6) < 0.75) continue;
       const p = new THREE.Vector3(x, WALL + r * RISE + 0.2, r * TREAD + 0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot).add(new THREE.Vector3(cx, 0, cz));
@@ -3145,6 +3151,7 @@ const STD_INFO = {seats: 0};
   // ---- roof: membrane on steel trusses, columns behind the stands, orange fascia with a light strip ----
   const membrane = toon({color: '#f4f4f2', side: THREE.DoubleSide}), steel = new THREE.MeshPhongMaterial({color: '#9aa2aa', shininess: 80, specular: '#dee2e6'});
   const stripM = new THREE.MeshBasicMaterial({color: '#6c757d'});
+  const outStripM = new THREE.MeshBasicMaterial({color: '#868e96', toneMapped: false});
   const roof = (cx, cz, len, rot) => {
     const g = new THREE.Group(); g.position.set(cx, 0.2, cz); g.rotation.y = rot; G.add(g); const D = DEPTH + 4.5;
     const s = bx(len, 0.5, D, membrane, 0, ROOFY, D / 2 - 2.5, g); s.rotation.x = -0.04;
@@ -3155,6 +3162,7 @@ const STD_INFO = {seats: 0};
     }
     bx(len, 1.4, 0.5, ORANGE, 0, ROOFY - 0.4, -2.6, g);
     const st = bx(len, 0.12, 0.3, stripM, 0, ROOFY - 1.15, -2.3, g); st.castShadow = false;
+    const os = bx(len, 0.3, 0.12, outStripM, 0, ROOFY - 0.15, D - 2.45, g); os.castShadow = false; os.userData.noBake = true; // LED strip on the outer roof edge
   };
   roof(0, SIDE0, 121, 0); roof(0, -SIDE0, 121, Math.PI); roof(END0, 0, 82, Math.PI / 2); roof(-END0, 0, 82, -Math.PI / 2);
   // cooling: grilles in the riser under the seats (cold air comes out at the fans' feet), shown on the north stand
@@ -3164,7 +3172,10 @@ const STD_INFO = {seats: 0};
 
   // ---- floodlight towers (45 m) in the four open corners: lamp banks aimed at the centre; at night real spotlights light the bowl ----
   const lampOff = toon({color: '#dfe4e8'}), lampOn = new THREE.MeshBasicMaterial({color: '#fffbe8'});
-  const lampMeshes = [], floods = [], halos = [];
+  const lampMeshes = [], floods = [], halos = [], glares = [];
+  const LENS_G = new THREE.PlaneGeometry(0.88, 0.78), lensMat = new THREE.MeshBasicMaterial({color: '#cfd4d8', toneMapped: false});
+  const glareT = canvasTex(64, 64, (c) => { const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,250,1)'); gr.addColorStop(0.3, 'rgba(255,246,220,0.55)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64); });
+  const glareM = new THREE.SpriteMaterial({map: glareT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending});
   const haloT = canvasTex(128, 128, (c) => { const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.18, 'rgba(255,240,200,0.75)'); gr.addColorStop(0.5, 'rgba(255,225,170,0.18)'); gr.addColorStop(1, 'rgba(255,220,160,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); });
   const haloM = new THREE.SpriteMaterial({map: haloT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending});
   const hazeM = new THREE.SpriteMaterial({map: haloT, color: '#ffe9c4', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending});
@@ -3174,8 +3185,14 @@ const STD_INFO = {seats: 0};
     cy(0.7, 2, '#adb5bd', 0, 1, 0, g); const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.3, 45, 14), steel); mast.position.y = 22.5; mast.castShadow = true; g.add(mast);
     for (let y = 6; y < 44; y += 6) { const ld = bx(0.08, 6, 0.08, '#6c757d', 0.75 - y * 0.008, y, 0, g); ld.castShadow = false; } // service ladder
     const head = new THREE.Group(); head.position.set(0, 46, 0); g.add(head); head.lookAt(new THREE.Vector3(STD.x, 0, STD.z)); head.rotateX(0.35);
-    bx(9.4, 6.4, 0.5, steel, 0, 0, -0.1, head); bx(9.6, 0.25, 1.4, '#6c757d', 0, -3.4, 0.4, head);
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const l = cy(0.58, 0.32, lampOff, -3.75 + i * 1.5, -2.25 + j * 1.5, 0.4, head, Math.PI / 2); lampMeshes.push(l); }
+    // lamp bank: steel frame with 5 rails of 8 LED floodlights (housing + yoke + lens), catwalk under it
+    bx(10.6, 7.4, 0.3, '#5c636a', 0, 0, -0.45, head); for (let j = 0; j < 5; j++) bx(10.4, 0.16, 0.3, '#adb5bd', 0, -2.9 + j * 1.45 - 0.55, -0.15, head);
+    for (const xx of [-5.2, 5.2]) bx(0.2, 7.6, 0.3, '#adb5bd', xx, 0, -0.15, head);
+    bx(11, 0.2, 1.8, '#6c757d', 0, -4.0, 0.5, head); bx(11, 0.7, 0.05, '#adb5bd', 0, -3.6, 1.4, head); // catwalk + rail
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 5; j++) { const lx = -4.55 + i * 1.3, ly = -2.9 + j * 1.45;
+      const hs = bx(1.05, 0.95, 0.42, '#3d4247', lx, ly, 0.12, head); hs.castShadow = false; hs.rotation.x = (j - 2) * 0.05; hs.rotation.y = (i - 3.5) * -0.03;
+      const lens = new THREE.Mesh(LENS_G, lensMat); lens.position.set(lx, ly, 0.34); lens.rotation.copy(hs.rotation); lens.userData.noBake = true; head.add(lens);
+      if (!PHONE) { const gl = new THREE.Sprite(glareM); gl.scale.set(2.6, 2.6, 1); gl.position.set(lx, ly, 0.9); gl.visible = false; gl.userData.noBake = true; head.add(gl); glares.push(gl); } }
     // real light: a spotlight per mast aimed at the centre spot (on at night), plus a soft halo round the lamp bank
     if (!PHONE || x * z > 0) { const sp = new THREE.SpotLight('#fff3dc', 0, 230, 0.62, 0.55, 0); sp.position.set(STD.x + x, 46, STD.z + z); sp.target.position.set(STD.x, 0, STD.z); sp.visible = false; scene.add(sp, sp.target); floods.push(sp); }
     const halo = new THREE.Sprite(haloM); halo.scale.set(26, 26, 1); halo.position.set(x, 46.3, z); halo.visible = false; halo.userData.noBake = true; G.add(halo); halos.push(halo);
@@ -3271,6 +3288,14 @@ const STD_INFO = {seats: 0};
   for (const [x, z] of [[-7.8, -84], [7.8, -84], [-7.8, -76], [7.8, -76], [-60, -66], [-40, -66], [-20, -66], [20, -66], [40, -66], [60, -66], [-86, -40], [-86, 0], [-86, 40], [86, -40], [86, 0], [86, 40], [-60, 66], [0, 66], [60, 66]]) {
     cy(0.12, 9, lampG, x, 4.6, z); const h = bx(0.5, 0.18, 1.4, lampHead, x, 9.1, z); h.castShadow = false; lampHeads.push(h); LAMPS.push([STD.x + x, STD.z + z]); }
 
+  // tall 14 m double-headed lights all round the plaza and over both car parks (each throws a light pool at night)
+  const tallHeadM = new THREE.MeshBasicMaterial({color: '#ced4da'}), tallHeads = [];
+  const tall = (x, z) => { cy(0.18, 14, lampG, x, 7.2, z); bx(3.2, 0.14, 0.14, '#495057', x, 14, z);
+    for (const sx of [-1.5, 1.5]) { const h = bx(0.9, 0.22, 0.6, tallHeadM, x + sx, 13.85, z); h.castShadow = false; h.userData.noBake = true; tallHeads.push(h); LAMPS.push([STD.x + x + sx * 2, STD.z + z]); } };
+  for (let x = -96; x <= 96; x += 24) { if (x !== 0) tall(x, -74); tall(x, 74); } // x = 0 is the approach road
+  for (const z of [-55, -20, 20, 55]) { tall(-89, z); tall(89, z); }
+  for (const sx of [-1, 1]) for (const z of [-45, -15, 15, 45]) tall(sx * 104, z);
+
   // ---- the line-up before kick-off: both teams standing in a 4-3-3 in their own half, facing the other goal ----
   // شرحوت (orange, left half) vs the visitors (blue, right half); each goalkeeper in his own colour (green / yellow) with
   // gloves; the ball on the centre spot, the referee beside it, the two assistants on the touchlines with their flags.
@@ -3323,6 +3348,9 @@ const STD_INFO = {seats: 0};
   stadNight = (on) => {
     for (const [m, k] of nightMats) m.emissiveIntensity !== undefined ? (m.emissiveIntensity = on * k) : null;
     lampMeshes.forEach((l) => { l.material = on > 0.3 ? lampOn : lampOff; });
+    lensMat.color.set(on > 0.3 ? '#fffdf2' : '#cfd4d8'); glares.forEach((g) => { g.visible = on > 0.05; }); glareM.opacity = on * 0.9;
+    washM.opacity = on * 0.85; washes.forEach((w) => { w.visible = on > 0.05; }); outStripM.color.set(on > 0.3 ? '#ffd27a' : '#868e96');
+    tallHeads.forEach((h) => { h.visible = true; }); tallHeadM.color.set(on > 0.3 ? '#fff3d0' : '#ced4da');
     floods.forEach((f) => { f.visible = on > 0.3; f.intensity = on * (PHONE ? 1.5 : 0.95); }); halos.forEach((h) => { h.visible = on > 0.05; }); haloM.opacity = on; haze.visible = on > 0.05; hazeM.opacity = on * 0.08;
     stripM.color.set(on > 0.3 ? '#fff8e1' : '#6c757d');
     lampHeads.forEach((h) => h.material.color.set(on > 0.3 ? '#ffe6a3' : '#ced4da'));
